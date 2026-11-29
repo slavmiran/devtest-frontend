@@ -2,7 +2,7 @@
    GUARANTEED CLOSED TEST WIZARD - 3-SCREEN MODULE
    Step 1 of 2: App Details
    Step 2 of 2: Testing Link
-   Final Step: Payment (+ stepper flow per method)
+   Final Step: Telegram Stars payment
    ========================================================= */
 
 (function () {
@@ -18,29 +18,15 @@
     var TESTING_GUIDE_REVIEW_IMG = "./images/Review.png";
     var PASTE_ICON_SRC = "./images/content_paste_go_24dp_1F1F1F_FILL0_wght400_GRAD0_opsz24.png";
     var TESTER_GROUP_EMAIL = "google-play-dev-test@googlegroups.com";
-    var PAYPAL_EMAIL = "pay.hubstation@gmail.com";
-    var TELEGRAM_SUPPORT = "garantxchange";
-    var PAYPAL_PAY_URL = "https://paypal.me/devtesthub/23USD";
-    var PAYPAL_OPEN_URL = "https://www.paypal.com/myaccount/transfer/homepage/pay";
-
-    var CRYPTO_EXCHANGES = [
-        { id: 'binance', name: 'Binance', label: 'ID', value: '967321648', initials: 'BN', logo: './images/Binance.webp', website: 'https://www.binance.com' },
-        { id: 'bybit', name: 'ByBit', label: 'UID', value: '30291060', initials: 'BY', logo: './images/Bybit.webp', website: 'https://www.bybit.com' },
-        { id: 'okx', name: 'OKX', label: 'UID', value: '323906492761830368', initials: 'OK', logo: './images/OKX.webp', website: 'https://www.okx.com' },
-        { id: 'htx', name: 'HTX', label: 'UID', value: '442101593', initials: 'HT', logo: './images/HTX.webp', website: 'https://www.htx.com' },
-        { id: 'gate', name: 'Gate', label: 'UID', value: '8536355', initials: 'GT', logo: './images/Gate.webp', website: 'https://www.gate.io' }
-    ];
-    var FIAT_CURRENCIES = [
-        { code: 'TRY', en: 'Turkey (Lira)', ru: 'Турция (Лира)' },
-        { code: 'BYN', en: 'Belarus (Belarusian ruble)', ru: 'Беларусь (Бел. рубль)' },
-        { code: 'KZT', en: 'Kazakhstan (Tenge)', ru: 'Казахстан (Тенге)' },
-        { code: 'KGS', en: 'Kyrgyzstan (Som)', ru: 'Кыргызстан (Сом)' },
-        { code: 'VND', en: 'Vietnam (Dong)', ru: 'Вьетнам (Донг)' },
-        { code: 'RUB', en: 'Russia (Ruble)', ru: 'Россия (Рубль)' }
-    ];
+    var TELEGRAM_SUPPORT = 'garantXchange';
 
     /* [en, ru] copy for every user-visible string of the paid flow. */
     var COPY = {
+        starsTotal: ['Total in Stars: ⭐️ {stars} Stars', 'К оплате: ⭐️ {stars} Stars'],
+        starsPay: ['⭐️ Pay {stars} Stars', '⭐️ Оплатить {stars} Stars'],
+        starsRule: ['Per Telegram rules, payments inside the bot are accepted only in Telegram Stars.', 'По правилам Telegram оплата внутри бота принимается только в Telegram Stars.'],
+        starsManager: ['💬 Contact manager', '💬 Написать менеджеру'],
+        starsManagerHint: ['Questions about Play Console setup or ordering?', 'Есть вопросы по настройке Play Console или оформлению?'],
         headerTitle: ['Private Testing', 'Приватное тестирование'],
         stepOf: ['Step {n} of 2', 'Шаг {n} из 2'],
         paymentStep: ['Payment', 'Оплата'],
@@ -54,12 +40,10 @@
         paste: ['Paste from clipboard', 'Вставить из буфера'],
         pasteFailed: ['Could not read clipboard. Paste manually.', 'Не удалось прочитать буфер. Вставьте вручную.'],
         clear: ['Clear', 'Очистить'],
-
         autoFill: ['From project', 'Из проекта'],
         manualInput: ['Manual input', 'Ручной ввод'],
         autoFillHint: ['Project data is used', 'Используются данные проекта'],
         manualHint: ['You fill the fields yourself', 'Вы заполняете поля сами'],
-
         appNameLabel: ['App name', 'Название приложения'],
         appNamePlaceholder: ['For example, Focus Timer', 'Например, Focus Timer'],
         appNameHelper: ['Exactly as it appears in Google Play Console.', 'Точно так, как оно указано в Google Play Console.'],
@@ -73,7 +57,6 @@
         ],
         confirmDetailsWarn: ['Confirm the prefilled details.', 'Подтвердите заполненные данные.'],
         continue: ['Continue', 'Продолжить'],
-
         licenseTitle: ['License Testing setup', 'Настройка License Testing'],
         licenseSubtitle: [
             'Lets testers install a paid app without paying for it.',
@@ -89,7 +72,6 @@
         licenseStep3Short: ['Add our tester group email:', 'Добавьте почту нашей группы тестировщиков:'],
         licenseStep4: ['Keep <strong>RESPOND_NORMALLY</strong> and save', 'Оставьте <strong>RESPOND_NORMALLY</strong> и сохраните'],
         setupGuide: ['Setup guide', 'Инструкция по настройке'],
-
         linkLabel: ['Testing link', 'Ссылка на тестирование'],
         linkPlaceholder: ['https://play.google.com/apps/testing/com.example.app', 'https://play.google.com/apps/testing/com.example.app'],
         linkHelper: [
@@ -108,7 +90,6 @@
         ],
         confirmLink: ['I confirm the testing link is correct.', 'Подтверждаю, что ссылка на тестирование верна.'],
         confirmLinkWarn: ['Confirm the prefilled link.', 'Подтвердите заполненную ссылку.'],
-
         checklistLead: [
             'Confirm that Play Console is already configured for this project:',
             'Подтвердите, что Play Console уже настроен для этого проекта:'
@@ -125,7 +106,6 @@
             'Confirm every Play Console item, including the DevTestHub Google Group.',
             'Отметьте все пункты настройки Play Console, включая Google-группу DevTestHub.'
         ],
-
         howToSetUp: ['How to set it up', 'Как настроить'],
         instr1Title: ['Add testers', 'Добавьте тестировщиков'],
         instr1Text: [
@@ -151,133 +131,16 @@
             'Find <strong>“How testers join your test”</strong> and copy the <strong>“Join on Android”</strong> link.',
             'Найдите блок <strong>«How testers join your test»</strong> и скопируйте ссылку <strong>«Join on Android»</strong>.'
         ],
-        guideCardTitle: ['Testing guide', 'Гайд по тестированию'],
-        guideCardDesc: ['Full setup walkthrough', 'Полная инструкция по настройке'],
         proceedPayment: ['Proceed to payment', 'Перейти к оплате'],
-
         planLabel: ['Your plan', 'Ваш тариф'],
-        planTitle: ['Production Access Sprint', 'Спринт до production-доступа'],
-        planPriceNote: ['official price · crypto', 'официальная цена · крипто'],
-        planFeature1: ['<strong>12 real testers</strong> connected within 12 hours', '<strong>12 реальных тестировщиков</strong> подключаются в течение 12 часов'],
+        planFeature1: ['<strong>12+ real devices</strong> connected within 12 hours', '<strong>12+ реальных устройств</strong> подключаются в течение 12 часов'],
         planFeature2: ['<strong>15 days</strong> of managed closed testing', '<strong>15 дней</strong> закрытого тестирования с сопровождением'],
         planFeature3: ['<strong>Support</strong> with the production application', '<strong>Помощь</strong> с заявкой на production'],
         guaranteeTitle: ['Access guarantee', 'Гарантия доступа'],
         guaranteeText: [
-            'We stay with you until the app is ready for the production review.',
-            'Мы ведем проект, пока приложение не будет готово к заявке на production.'
+            'We support you until production access or refund your Stars.',
+            'Сопровождаем до допуска в Google Play или возвращаем Stars.'
         ],
-
-        methodLabel: ['Payment method', 'Способ оплаты'],
-        methodCrypto: ['Crypto transfer', 'Криптоперевод'],
-        methodPaypal: ['PayPal', 'PayPal'],
-        methodFiat: ['Bank / local currency', 'Банк / местная валюта'],
-        hintCrypto: ['Choose an exchange', 'Выберите биржу'],
-        hintSteps: ['Tap to open the payment steps', 'Нажмите, чтобы открыть шаги оплаты'],
-        selectMethod: ['Select a payment method', 'Выберите способ оплаты'],
-        selectExchange: ['Select an exchange', 'Выберите биржу'],
-        openSteps: ['Payment steps · ${amount}', 'Шаги оплаты · ${amount}'],
-        priceBase: ['$23', '$23'],
-        amountDueWithFee: [
-            '$23',
-            '$23'
-        ],
-
-        flowCryptoTitle: ['Crypto transfer · {name}', 'Криптоперевод · {name}'],
-        flowCryptoSubtitle: ['Send ${amount} as an internal transfer.', 'Отправьте ${amount} внутренним переводом.'],
-        flowCryptoStep: ['Internal transfer', 'Внутренний перевод'],
-        flowCryptoDesc: [
-            'Copy the {label} and send an internal transfer inside the exchange — not an on-chain withdrawal.',
-            'Скопируйте {label} и отправьте внутренний перевод внутри биржи — не вывод в сеть.'
-        ],
-        flowPaypalTitle: ['PayPal transfer', 'Перевод через PayPal'],
-        flowPaypalSubtitle: [
-            'Service $23. Pay $23 in PayPal, then attach the screenshot.',
-            'Услуга $23. Оплатите $23 в PayPal, затем приложите скриншот.'
-        ],
-        flowPaypalStep: ['Pay in PayPal', 'Оплатите в PayPal'],
-        flowPaypalDesc: [
-            'Tap the button — PayPal opens with $23 already filled in. After the transfer, come back and attach the screenshot.',
-            'Нажмите кнопку — откроется PayPal с уже указанной суммой $23. После перевода вернитесь и приложите скриншот.'
-        ],
-        payPaypal: ['Pay $23', 'Оплатить $23'],
-        paypalManual: ['Pay manually', 'оплатить вручную'],
-        paypalManualHint: [
-            'Copy the email, open PayPal and complete the transfer of $23.',
-            'Скопируйте почту, откройте PayPal и переведите $23.'
-        ],
-        openPaypal: ['Open PayPal', 'Открыть PayPal'],
-        flowFiatTitle: ['Bank / local currency', 'Банк / местная валюта'],
-        flowFiatSubtitle: [
-            'Service $23. The manager will convert $23 into your local currency.',
-            'Услуга $23. Менеджер пересчитает $23 в вашу местную валюту.'
-        ],
-        flowFiatStep: ['Get the payment details', 'Получите реквизиты'],
-        flowFiatDesc: [
-            'Choose your currency and bank before contacting the manager.',
-            'Выберите валюту и банк перед обращением к менеджеру.'
-        ],
-        fiatBankLabel: ['Your bank', 'Ваш банк'],
-        fiatBankPlaceholder: ['Ziraat, Kaspi, T-Bank…', 'Ziraat, Kaspi, Т-Банк…'],
-        fiatPersonal: ['Paying from a personal account', 'Оплачиваю с личного счета'],
-        fiatTip: [
-            '💡 The manager converts $23 into your currency at the current rate and sends the exact amount with payment details in chat.',
-            '💡 Менеджер пересчитает $23 в вашу валюту по текущему курсу и пришлёт точную сумму и реквизиты в чате.'
-        ],
-        fiatGetRequisites: ['Get payment details', 'Получить реквизиты'],
-        fiatRequisitesRequested: ['Details requested', 'Реквизиты запрошены'],
-        fiatWaitingTitle: [
-            'Waiting for payment details',
-            'Ожидаем реквизиты'
-        ],
-        fiatWaitingDesc: [
-            'We opened a chat with the manager. After you receive the details and pay, upload the screenshot below.',
-            'Мы открыли чат с менеджером. Когда получите реквизиты и оплатите — загрузите скриншот ниже.'
-        ],
-        fiatMissing: ['Choose a currency and enter your bank name.', 'Выберите валюту и укажите название банка.'],
-        fiatCreating: ['Requesting details…', 'Запрашиваем реквизиты…'],
-        fiatCreateFailed: ['Could not request payment details. Please try again.', 'Не удалось запросить реквизиты. Попробуйте ещё раз.'],
-        fiatToastRequested: [
-            'Opening chat with the manager…',
-            'Открываем чат с менеджером…'
-        ],
-        fiatUploadOpenFailed: [
-            'Could not open the payment receipt screen for this order.',
-            'Не удалось открыть экран загрузки чека для этого заказа.'
-        ],
-        fiatPersonalYes: ['Yes', 'Да'],
-        fiatPersonalNo: ['No', 'Нет'],
-        fiatDmMessage: [
-            'Hello! I want to pay for Private Testing ($23).\n📌 Order: #{code} ({app})\n💳 Payment currency: {currency}\n🏦 My bank: {bank}\n👤 Payment from personal account: {personal}\n💰 Amount: $23 (need equivalent in {currency})\n\nPlease calculate the exact amount in {currency} and send the payment details.',
-            'Здравствуйте! Хочу оплатить Приватное тестирование ($23).\n📌 Заказ: #{code} ({app})\n💳 Валюта оплаты: {currency}\n🏦 Мой банк: {bank}\n👤 Оплата с личного счета: {personal}\n💰 Сумма: $23 (нужен эквивалент в {currency})\n\nПожалуйста, рассчитайте точную сумму в {currency} и выдайте реквизиты.'
-        ],
-
-        uploadStepTitle: ['Payment screenshot', 'Скриншот оплаты'],
-        uploadStepDesc: ['Attach proof of the completed transfer.', 'Приложите подтверждение выполненного перевода.'],
-        uploadCta: ['Upload screenshot', 'Загрузить скриншот'],
-        uploadedTitle: ['Screenshot uploaded', 'Скриншот загружен'],
-        uploadedSubtitle: ['Tap ✕ to replace it', 'Нажмите ✕, чтобы заменить'],
-        screenshotSelected: ['Screenshot selected', 'Скриншот выбран'],
-        screenshotUploading: ['Uploading screenshot…', 'Загружаем скриншот…'],
-        screenshotRetry: ['Not uploaded yet. Submit to retry, or replace the file.', 'Файл ещё не загружен. Отправьте заявку для повтора или замените файл.'],
-        proofUploadFailed: ['Could not upload the screenshot. The file is kept — please retry.', 'Не удалось загрузить скриншот. Файл сохранён в этом окне — попробуйте ещё раз.'],
-        proofTooLarge: ['The screenshot must be no larger than 5 MB.', 'Размер скриншота должен быть не больше 5 МБ.'],
-        proofInvalidImage: ['Select a valid JPG, PNG or WebP screenshot.', 'Выберите корректный скриншот JPG, PNG или WebP.'],
-        proofDmUnavailable: ['Open the bot in Telegram private messages, press Start, then retry. Do not pay again.', 'Откройте бота в личных сообщениях Telegram, нажмите «Старт» и повторите отправку. Повторно платить не нужно.'],
-        proofRateLimited: ['Telegram is temporarily limiting uploads. Please retry shortly; do not pay again.', 'Telegram временно ограничил загрузку. Повторите отправку чуть позже; повторно платить не нужно.'],
-        submitOrder: ['Submit order · ${amount}', 'Отправить заявку · ${amount}'],
-        submitting: ['Sending…', 'Отправляем…'],
-        submitFallback: ['Submit order', 'Отправить заявку'],
-        toastSubmitted: [
-            'Order {code} submitted. The confirmation will arrive in Telegram.',
-            'Заявка {code} отправлена. Подтверждение придет в Telegram.'
-        ],
-        toastFailed: ['Could not submit the order. Please retry; do not pay again.', 'Не удалось отправить заявку. Повторите отправку; повторно платить не нужно.'],
-        toastProofFailed: ['Could not attach the payment proof. Please try again.', 'Не удалось прикрепить подтверждение оплаты. Попробуйте еще раз.'],
-        toastOrderAlreadyActive: [
-            'You already have an active order for this app. We attached the receipt to order {code}.',
-            'У вас уже есть активный заказ для этого приложения. Чек прикреплён к заказу {code}.'
-        ],
-        toastProofMissing: ['Upload the payment screenshot first.', 'Сначала загрузите скриншот оплаты.'],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [
             'Continue or delete each draft below.',
@@ -291,21 +154,6 @@
         gtGateDeletedDraft: ['Draft deleted.', 'Черновик удалён.'],
         gtGateDeletedOrder: ['Order #{code} cancelled.', 'Заказ #{code} отменён.'],
         gtGateDeleteFailed: ['Could not delete. Please try again.', 'Не удалось удалить. Попробуйте снова.'],
-        cryptoCopiedToast: [
-            'Copied. Make the transfer in {name}, then come back and upload the screenshot.',
-            'Скопировано. Сделайте перевод в {name}, затем вернитесь и загрузите скриншот.'
-        ],
-        cryptoPopupTitle: ['Transfer in {name}', 'Перевод в {name}'],
-        cryptoPopupLead: ['The ID is copied.', 'ID скопирован.'],
-        cryptoPopupText: [
-            'Complete the transfer inside {name} and come back to upload the payment screenshot.',
-            'Завершите перевод в {name} и вернитесь, чтобы загрузить скриншот оплаты.'
-        ],
-        cryptoPopupStay: ['Stay here', 'Остаться'],
-        cryptoPopupGo: ['Continue', 'Перейти'],
-        cryptoPopupOpenSite: ['Open website', 'Открыть сайт'],
-        selectedExchange: ['the selected exchange', 'выбранной бирже'],
-
         guidePageTitle: ['License Testing, step by step', 'License Testing: пошаговая настройка'],
         guidePageSubtitle: [
             'For paid apps and in-app purchases, configure License Testing so testers install without real charges.',
@@ -338,16 +186,8 @@
         appType: 'free',
         licenseTestingConfirmed: false,
         testingLink: '',
-        paymentMethod: null,
-        paymentExchange: null,
-        paymentStep1Done: false,
-        paymentScreenshotUrl: '',
-        paymentScreenshotFile: null,
-        fiatCurrency: '',
-        fiatBankName: '',
-        fiatPersonalAccount: true,
-        fiatOrderId: null,
-        fiatPublicCode: '',
+        orderId: null,
+
         prefillProject: null,
         detailsConfirmed: false,
         linkConfirmed: false,
@@ -363,16 +203,8 @@
             appType: 'free',
             licenseTestingConfirmed: false,
             testingLink: '',
-            paymentMethod: null,
-            paymentExchange: null,
-            paymentStep1Done: false,
-            paymentScreenshotUrl: '',
-            paymentScreenshotFile: null,
-            fiatCurrency: '',
-            fiatBankName: '',
-            fiatPersonalAccount: true,
-            fiatOrderId: null,
-            fiatPublicCode: '',
+            orderId: null,
+
             prefillProject: null,
             detailsConfirmed: false,
             linkConfirmed: false,
@@ -384,11 +216,6 @@
 
     var GT_DRAFT_STORAGE_KEY = 'dt_gt_wizard_draft';
     var GT_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-    var paypalManualExpanded = false;
-    var paymentUploadTask = null;
-    var paymentScreenshotGeneration = 0;
-    var paymentSubmitBusy = false;
-
     function paymentActorId() {
         var tgUser = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
         return Number((window.App && window.App.userId) || window.userId || (tgUser && tgUser.id) || 0);
@@ -396,35 +223,6 @@
 
     function getGuaranteedApiBase() {
         return (typeof API_BASE !== 'undefined' ? API_BASE : '') || (window.App && window.App.API_BASE) || '';
-    }
-
-    function paymentProofReference(value) {
-        var raw = String(value || '').trim();
-        // A local blob/data preview is not an uploaded receipt and cannot
-        // survive a reload. Only keep references returned by our upload API.
-        return /^\/(?:api\/)?telegram-media\/[A-Za-z0-9_-]+$/.test(raw) ? raw : '';
-    }
-
-    function clearPaymentScreenshot() {
-        paymentScreenshotGeneration += 1;
-        paymentUploadTask = null;
-        wizardState.paymentScreenshotFile = null;
-        wizardState.paymentScreenshotUrl = '';
-    }
-
-    function reportPaymentError(error, fallback) {
-        var code = String(error && error.message || '');
-        if (code === 'proof_upload_superseded') return;
-        var key = {
-            proof_missing: 'toastProofMissing',
-            proof_upload_failed: 'proofUploadFailed',
-            empty_file: 'proofInvalidImage',
-            invalid_image_type: 'proofInvalidImage',
-            file_too_large: 'proofTooLarge',
-            bot_dm_unavailable: 'proofDmUnavailable',
-            upload_rate_limited: 'proofRateLimited'
-        }[code] || fallback || 'proofUploadFailed';
-        if (typeof showToast === 'function') showToast(L(key));
     }
 
     function readGuaranteedTestWizardDraft() {
@@ -470,15 +268,8 @@
             app_type: wizardState.appType === 'paid' ? 'paid' : 'free',
             license_testing_confirmed: !!wizardState.licenseTestingConfirmed,
             testing_link: String(wizardState.testingLink || '').trim(),
-            payment_method: wizardState.paymentMethod || null,
-            payment_exchange: wizardState.paymentExchange || null,
-            payment_step1_done: !!wizardState.paymentStep1Done,
-            payment_screenshot_url: paymentProofReference(wizardState.paymentScreenshotUrl),
-            fiat_currency: String(wizardState.fiatCurrency || '').trim(),
-            selected_bank: String(wizardState.fiatBankName || '').trim(),
-            is_personal_account: wizardState.fiatPersonalAccount !== false,
-            fiat_order_id: wizardState.fiatOrderId || null,
-            fiat_public_code: String(wizardState.fiatPublicCode || '').trim(),
+            order_id: wizardState.orderId || null,
+
             details_confirmed: !!wizardState.detailsConfirmed,
             link_confirmed: !!wizardState.linkConfirmed,
             console_checklist: {
@@ -501,16 +292,7 @@
         wizardState.appType = draft.app_type === 'paid' ? 'paid' : 'free';
         wizardState.licenseTestingConfirmed = !!draft.license_testing_confirmed;
         wizardState.testingLink = String(draft.testing_link || '').trim();
-        wizardState.paymentMethod = draft.payment_method || null;
-        wizardState.paymentExchange = draft.payment_exchange || null;
-        wizardState.paymentStep1Done = !!draft.payment_step1_done;
-        wizardState.paymentScreenshotUrl = Number(draft.actor_id || 0) === paymentActorId()
-            ? paymentProofReference(draft.payment_screenshot_url) : '';
-        wizardState.fiatCurrency = String(draft.fiat_currency || '').trim();
-        wizardState.fiatBankName = String(draft.selected_bank || '').trim();
-        wizardState.fiatPersonalAccount = draft.is_personal_account !== false;
-        wizardState.fiatOrderId = draft.fiat_order_id || null;
-        wizardState.fiatPublicCode = String(draft.fiat_public_code || '').trim();
+        wizardState.orderId = Number(draft.order_id || draft.fiat_order_id || 0) || null;
         wizardState.detailsConfirmed = !!draft.details_confirmed;
         wizardState.linkConfirmed = !!draft.link_confirmed;
         wizardState.consoleChecklist = {
@@ -574,7 +356,6 @@
     }
 
     function resetWizardState(keepPrefill) {
-        clearPaymentScreenshot();
         var prefill = keepPrefill ? wizardState.prefillProject : null;
         var next = getDefaultWizardState();
         if (prefill) {
@@ -667,36 +448,10 @@
         return value;
     }
 
-    function getPaymentBaseAmount() {
-        return 23;
-    }
-
-    function getPaymentAmount(method) {
-        return getPaymentBaseAmount();
-    }
-
-    function buildFiatManagerMessage(orderCode, currencyCode, bankName) {
-        return L('fiatDmMessage', {
-            code: orderCode,
-            app: String(wizardState.appName || '').trim(),
-            currency: currencyCode,
-            bank: bankName,
-            personal: wizardState.fiatPersonalAccount ? L('fiatPersonalYes') : L('fiatPersonalNo')
-        });
-    }
-
-    function openFiatManagerChat(orderCode, currencyCode, bankName) {
-        openTelegramContact(buildFiatManagerMessage(orderCode, currencyCode, bankName));
-    }
-
     function getWizardLang() {
         return String(window.currentLang || (document.documentElement && document.documentElement.lang) || 'en').toLowerCase().indexOf('ru') === 0
             ? 'ru'
             : 'en';
-    }
-
-    function fiatCopy(en, ru) {
-        return getWizardLang() === 'ru' ? ru : en;
     }
 
     function L(key, vars) {
@@ -716,14 +471,6 @@
         div.textContent = String(value || '');
         return div.innerHTML;
     }
-
-    function getFiatCurrency(code) {
-        return FIAT_CURRENCIES.find(function (currency) { return currency.code === code; }) || null;
-    }
-
-    /* =========================================================
-       STEP 1 OF 2 HTML (App Details)
-       ========================================================= */
 
     function createWizardStep1HTML() {
         return `
@@ -996,26 +743,6 @@
         `;
     }
 
-    function createExchangePickerHTML() {
-        return CRYPTO_EXCHANGES.map(function (ex) {
-            return `
-                <div class="gtw-exchange-pick-row" data-exchange="${ex.id}" role="button" tabindex="0">
-                    <div class="gtw-exchange-pick-left">
-                        <div class="gtw-exchange-icon">
-                            <img src="${ex.logo}" alt="${ex.name}" class="gtw-exchange-logo" onerror="this.style.display='none'; this.parentNode.classList.add('is-fallback'); this.parentNode.textContent='${ex.initials}';" />
-                        </div>
-                        <span class="gtw-exchange-pick-name">${ex.name}</span>
-                    </div>
-                    <span class="gtw-exchange-pick-chevron">›</span>
-                </div>
-            `;
-        }).join('');
-    }
-
-    /* =========================================================
-       STEP 2 OF 2 HTML (Testing Link)
-       ========================================================= */
-
     function createWizardStep2HTML() {
         return `
         <div id="guaranteed-test-wizard-step2-overlay" class="gtw-overlay gtw-step2-overlay" style="display: none;" data-gtw-wizard="v3">
@@ -1205,124 +932,51 @@
        ========================================================= */
 
     function createWizardPaymentHTML() {
+        var price = window.GuaranteedStars.prices();
         return `
-        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay" style="display: none;">
+        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" style="display:none;">
             <div class="gtw-header">
-                <button type="button" class="gtw-back-btn" id="gtw-payment-back-btn" aria-label="${L('back')}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="15 18 9 12 15 6"></polyline>
-                    </svg>
-                </button>
+                <button type="button" class="gtw-back-btn" id="gtw-payment-back-btn" aria-label="${L('back')}">‹</button>
                 <h1 class="gtw-header-title">${L('headerTitle')}</h1>
                 <p class="gtw-header-subtitle">${L('paymentStep')}</p>
             </div>
-
             <div class="gtw-body">
                 <div class="gtw-plan-card">
                     <div class="gtw-plan-label">${L('planLabel')}</div>
-                    <h2 class="gtw-plan-title">${L('planTitle')}</h2>
-                    <div class="gtw-plan-price-row">
-                        <span class="gtw-plan-price">$23</span>
-                        <span class="gtw-plan-subtitle">${L('planPriceNote')}</span>
-                    </div>
+                    <h2 class="gtw-plan-title">${L('headerTitle')}</h2>
+                    <p id="gtw-stars-app-name" class="gtw-stars-app-name"></p>
+                    <div class="gtw-plan-price-row"><span class="gtw-plan-price" id="gtw-stars-usd">$${price.usd}</span></div>
+                    <p class="gtw-stars-total" id="gtw-stars-total">${L('starsTotal', {stars: price.stars})}</p>
                     <div class="gtw-plan-features">
-                        <div class="gtw-feature-item">
-                            <svg class="gtw-feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                            <span>${L('planFeature1')}</span>
-                        </div>
-                        <div class="gtw-feature-item">
-                            <svg class="gtw-feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                            <span>${L('planFeature2')}</span>
-                        </div>
-                        <div class="gtw-feature-item">
-                            <svg class="gtw-feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                            <span>${L('planFeature3')}</span>
-                        </div>
+                        <div class="gtw-feature-item">✓ <span>${L('planFeature1')}</span></div>
+                        <div class="gtw-feature-item">✓ <span>${L('planFeature2')}</span></div>
+                        <div class="gtw-feature-item">✓ <span>${L('planFeature3')}</span></div>
                     </div>
-                    <div class="gtw-guarantee-box">
-                        <svg class="gtw-guarantee-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                            <polyline points="9 12 11 14 15 10"></polyline>
-                        </svg>
-                        <div>
-                            <h4 class="gtw-guarantee-title">${L('guaranteeTitle')}</h4>
-                            <p class="gtw-guarantee-text">${L('guaranteeText')}</p>
-                        </div>
-                    </div>
+                    <div class="gtw-guarantee-box"><div>
+                        <h4 class="gtw-guarantee-title">${L('guaranteeTitle')}</h4>
+                        <p class="gtw-guarantee-text">${L('guaranteeText')}</p>
+                    </div></div>
                 </div>
-
-                <div class="gtw-form-group">
-                    <label class="gtw-label">${L('methodLabel')}</label>
-                    <div class="gtw-payment-methods">
-                        <div class="gtw-method-card" id="gtw-method-crypto" data-method="crypto">
-                            <div class="gtw-method-header">
-                                <div class="gtw-method-left">
-                                    <div class="gtw-method-radio"></div>
-                                    <div class="gtw-method-info">
-                                        <div class="gtw-method-title-row">
-                                            <span class="gtw-method-title">${L('methodCrypto')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <span class="gtw-method-price">$23</span>
-                            </div>
-                            <p class="gtw-method-action-hint">${L('hintCrypto')}</p>
-                            <div class="gtw-exchange-picker" id="gtw-exchange-picker">
-                                ${createExchangePickerHTML()}
-                            </div>
-                        </div>
-
-                        <div class="gtw-method-card" id="gtw-method-paypal" data-method="paypal">
-                            <div class="gtw-method-header">
-                                <div class="gtw-method-left">
-                                    <div class="gtw-method-radio"></div>
-                                    <div class="gtw-method-info">
-                                        <div class="gtw-method-title-row">
-                                            <span class="gtw-method-title">${L('methodPaypal')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <span class="gtw-method-price">$23</span>
-                            </div>
-                            <p class="gtw-method-action-hint">${L('hintSteps')}</p>
-                        </div>
-
-                        <div class="gtw-method-card" id="gtw-method-rub" data-method="rub">
-                            <div class="gtw-method-header">
-                                <div class="gtw-method-left">
-                                    <div class="gtw-method-radio"></div>
-                                    <div class="gtw-method-info">
-                                        <div class="gtw-method-title-row">
-                                            <span class="gtw-method-title">${L('methodFiat')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <span class="gtw-method-price">$23</span>
-                            </div>
-                            <p class="gtw-method-action-hint">${L('hintSteps')}</p>
-                        </div>
-                    </div>
-                </div>
+                <p class="gtw-stars-rule">${L('starsRule')}</p>
+                <button type="button" class="gtw-continue-btn" id="gtw-pay-btn">${L('starsPay', {stars: price.stars})}</button>
+                <button type="button" class="gtw-stars-manager" id="gtw-manager-btn">${L('starsManager')}</button>
+                <p class="gtw-stars-manager-hint">${L('starsManagerHint')}</p>
             </div>
-
-            <div class="gtw-fixed-footer">
-                <div class="gtw-footer-content">
-                    <button type="button" class="gtw-continue-btn" id="gtw-pay-btn" disabled>${L('selectMethod')}</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="gtw-payment-flow-overlay" class="gtw-payment-flow-overlay" aria-hidden="true">
-            <div class="gtw-payment-flow-sheet" id="gtw-payment-flow-sheet"></div>
-        </div>
-        `;
+        </div>`;
     }
+
+    function refreshStarsPayment() {
+        var price = window.GuaranteedStars.prices();
+        var usd = document.getElementById('gtw-stars-usd');
+        var total = document.getElementById('gtw-stars-total');
+        var button = document.getElementById('gtw-pay-btn');
+        var name = document.getElementById('gtw-stars-app-name');
+        if (usd) usd.textContent = '$' + price.usd;
+        if (total) total.textContent = L('starsTotal', {stars: price.stars});
+        if (button && button.getAttribute('aria-busy') !== 'true') button.textContent = L('starsPay', {stars: price.stars});
+        if (name) name.textContent = wizardState.appName;
+    }
+    window.addEventListener('private-test-price-updated', refreshStarsPayment);
 
     function ensureWizardInDOM() {
         var overlay1 = document.getElementById('guaranteed-test-wizard-step1-overlay');
@@ -1864,432 +1518,25 @@
     }
 
     function bindPaymentEvents() {
-        var backBtn = document.getElementById('gtw-payment-back-btn');
-        if (backBtn) {
-            backBtn.addEventListener('click', function () {
-                hideGuaranteedTestWizardPayment();
-                showGuaranteedTestWizardStep2();
-            });
-        }
-
-        var cryptoCard = document.getElementById('gtw-method-crypto');
-        var paypalCard = document.getElementById('gtw-method-paypal');
-        var rubCard = document.getElementById('gtw-method-rub');
-
-        if (cryptoCard) {
-            cryptoCard.addEventListener('click', function (e) {
-                if (e.target.closest('.gtw-exchange-pick-row')) return;
-                selectPaymentMethod('crypto');
-            });
-        }
-        if (paypalCard) {
-            paypalCard.addEventListener('click', function () {
-                selectPaymentMethod('paypal');
-                openPaymentFlow('paypal');
-            });
-        }
-        if (rubCard) {
-            rubCard.addEventListener('click', function () {
-                selectPaymentMethod('rub');
-                openPaymentFlow('rub');
-            });
-        }
-
-        var exchangeRows = document.querySelectorAll('.gtw-exchange-pick-row');
-        exchangeRows.forEach(function (row) {
-            row.addEventListener('click', function (e) {
-                e.stopPropagation();
-                var exchangeId = row.getAttribute('data-exchange');
-                selectPaymentMethod('crypto');
-                wizardState.paymentExchange = exchangeId;
-                openPaymentFlow('crypto', exchangeId);
-            });
-        });
-
-        var payBtn = document.getElementById('gtw-pay-btn');
-        if (payBtn) {
-            payBtn.addEventListener('click', function () {
-                if (wizardState.paymentMethod === 'crypto' && wizardState.paymentExchange) {
-                    openPaymentFlow('crypto', wizardState.paymentExchange);
+        document.getElementById('gtw-payment-back-btn').onclick = function () {
+            hideGuaranteedTestWizardPayment();
+            showGuaranteedTestWizardStep2();
+        };
+        document.getElementById('gtw-manager-btn').onclick = function () {
+            window.GuaranteedStars.contactManager(wizardState.appName);
+        };
+        document.getElementById('gtw-pay-btn').onclick = function () {
+            window.GuaranteedStars.pay({ app_name: wizardState.appName, app_type: wizardState.appType,
+                testing_link: wizardState.testingLink, notes: getGuaranteedOrderNotes() }, {
+                button: document.getElementById('gtw-pay-btn'),
+                onOrder: function (order) { wizardState.orderId = order.id; persistGuaranteedTestWizardDraft(); },
+                onPaid: function () {
+                    hideGuaranteedTestWizardPayment(); hideGuaranteedTestWizardStep2(); hideGuaranteedTestWizardStep1();
+                    clearGuaranteedTestWizardDraft();
                 }
             });
-        }
-
-        var flowOverlay = document.getElementById('gtw-payment-flow-overlay');
-        if (flowOverlay) {
-            flowOverlay.addEventListener('click', function (e) {
-                if (e.target === flowOverlay) closePaymentFlow();
-            });
-        }
+        };
     }
-
-    /* =========================================================
-       PAYMENT FLOW (stepper like play review)
-       ========================================================= */
-
-    function getExchangeById(id) {
-        return CRYPTO_EXCHANGES.find(function (ex) { return ex.id === id; }) || null;
-    }
-
-    function resetPaymentFlowState() {
-        wizardState.paymentStep1Done = false;
-        clearPaymentScreenshot();
-    }
-
-    function openPaymentFlow(method, exchangeId) {
-        var prevMethod = wizardState.paymentMethod;
-        var prevExchange = wizardState.paymentExchange;
-        wizardState.paymentMethod = method;
-        if (method === 'crypto') {
-            wizardState.paymentExchange = exchangeId || wizardState.paymentExchange;
-        }
-        if (method !== 'paypal') paypalManualExpanded = false;
-        var switched =
-            prevMethod !== method ||
-            (method === 'crypto' && prevExchange !== wizardState.paymentExchange);
-        if (switched && !wizardState.fiatOrderId && !wizardState.paymentScreenshotUrl) {
-            resetPaymentFlowState();
-        }
-        persistGuaranteedTestWizardDraft();
-        renderPaymentFlow();
-        var overlay = document.getElementById('gtw-payment-flow-overlay');
-        if (overlay) {
-            overlay.classList.add('is-open');
-            overlay.setAttribute('aria-hidden', 'false');
-        }
-    }
-
-    function closePaymentFlow() {
-        var overlay = document.getElementById('gtw-payment-flow-overlay');
-        if (overlay) {
-            overlay.classList.remove('is-open');
-            overlay.setAttribute('aria-hidden', 'true');
-        }
-    }
-
-    function markPaymentStep1Done() {
-        wizardState.paymentStep1Done = true;
-        persistGuaranteedTestWizardDraft();
-        renderPaymentFlow();
-    }
-
-    function renderPaymentFlow() {
-        var sheet = document.getElementById('gtw-payment-flow-sheet');
-        if (!sheet) return;
-
-        var method = wizardState.paymentMethod;
-        var amount = getPaymentAmount(method);
-        var step1Done = !!wizardState.paymentStep1Done;
-        var step2Done = !!paymentProofReference(wizardState.paymentScreenshotUrl);
-        var hasSelection = step2Done || !!wizardState.paymentScreenshotFile;
-        var uploading = !!paymentUploadTask;
-        var step1Class = step1Done ? 'is-done' : 'is-active';
-        var step2Class = step2Done ? 'is-done' : (step1Done ? 'is-active' : 'is-locked');
-        var step1Num = step1Done
-            ? '<svg class="step-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
-            : '1';
-        var step2Num = step2Done
-            ? '<svg class="step-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
-            : '2';
-
-        var title = L('paymentStep');
-        var subtitle = '';
-        var step1Title = '';
-        var step1Desc = '';
-        var step1Actions = '';
-
-        if (method === 'crypto') {
-            var exchange = getExchangeById(wizardState.paymentExchange);
-            var exName = exchange ? exchange.name : L('selectedExchange');
-            title = L('flowCryptoTitle', { name: exName });
-            subtitle = L('flowCryptoSubtitle', { amount: amount });
-            step1Title = L('flowCryptoStep');
-            step1Desc = L('flowCryptoDesc', { label: exchange ? exchange.label : 'ID' });
-            if (exchange) {
-                step1Actions = `
-                    <div class="gtw-credential-row">
-                        <div class="gtw-credential-icon-wrap">
-                            <img src="${exchange.logo}" alt="${exchange.name}" class="gtw-exchange-logo" onerror="this.style.display='none'; this.parentNode.classList.add('is-fallback'); this.parentNode.textContent='${exchange.initials}';" />
-                        </div>
-                        <div class="gtw-credential-box">
-                            <span class="gtw-credential-value">${exchange.label}: ${exchange.value}</span>
-                            <button type="button" class="gtw-copy-action-btn" id="gtw-flow-copy-btn">${L('copy')}</button>
-                        </div>
-                    </div>
-                `;
-            }
-        } else if (method === 'paypal') {
-            title = L('flowPaypalTitle');
-            subtitle = L('flowPaypalSubtitle', { amount: amount });
-            step1Title = L('flowPaypalStep');
-            step1Desc = L('flowPaypalDesc');
-            step1Actions = `
-                <button type="button" class="gtw-paypal-pay-btn" id="gtw-flow-pay-paypal-btn">
-                    <span>${L('payPaypal')}</span>
-                    <svg class="gtw-external-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                        <polyline points="15 3 21 3 21 9"></polyline>
-                        <line x1="10" y1="14" x2="21" y2="3"></line>
-                    </svg>
-                </button>
-                <button type="button" class="gtw-paypal-manual-toggle" id="gtw-paypal-manual-toggle" aria-expanded="${paypalManualExpanded ? 'true' : 'false'}">
-                    ${L('paypalManual')}
-                </button>
-                <div class="gtw-paypal-manual-panel${paypalManualExpanded ? ' is-open' : ''}" id="gtw-paypal-manual-panel"${paypalManualExpanded ? '' : ' hidden'}>
-                    <p class="gtw-paypal-manual-hint">${L('paypalManualHint')}</p>
-                    <div class="gtw-credential-box">
-                        <span class="gtw-credential-value">${PAYPAL_EMAIL}</span>
-                        <button type="button" class="gtw-copy-action-btn" id="gtw-flow-copy-btn">${L('copy')}</button>
-                    </div>
-                    <button type="button" class="gtw-open-external-btn" id="gtw-flow-open-paypal-btn">
-                        <span>${L('openPaypal')}</span>
-                        <svg class="gtw-external-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                            <polyline points="15 3 21 3 21 9"></polyline>
-                            <line x1="10" y1="14" x2="21" y2="3"></line>
-                        </svg>
-                    </button>
-                </div>
-            `;
-        } else if (method === 'rub') {
-            title = L('flowFiatTitle');
-            subtitle = L('flowFiatSubtitle', { amount: amount });
-            step1Title = L('flowFiatStep');
-            step1Desc = L('flowFiatDesc');
-            if (wizardState.fiatOrderId && step1Done) {
-                step1Actions = `
-                    <div class="gtw-fiat-waiting-card">
-                        <div class="gtw-fiat-waiting-title">${L('fiatWaitingTitle')}</div>
-                        <div class="gtw-fiat-waiting-desc">${L('fiatWaitingDesc')}</div>
-                        <button type="button" class="gtw-open-external-btn is-done" id="gtw-flow-open-tg-btn" disabled>
-                            ${L('fiatRequisitesRequested')}
-                        </button>
-                    </div>
-                `;
-            } else {
-                step1Actions = `
-                    <div class="gtw-fiat-currency-grid">
-                        ${FIAT_CURRENCIES.map(function (currency) {
-                            var isSelected = currency.code === wizardState.fiatCurrency;
-                            return `<button type="button" class="gtw-fiat-currency-card${isSelected ? ' is-selected' : ''}" data-fiat-currency="${currency.code}">
-                                <strong>${currency.code}</strong>
-                                <span>${getWizardLang() === 'ru' ? currency.ru : currency.en}</span>
-                            </button>`;
-                        }).join('')}
-                    </div>
-                    <div class="gtw-fiat-bank-field">
-                        <label for="gtw-fiat-bank-input">${L('fiatBankLabel')}</label>
-                        <input type="text" id="gtw-fiat-bank-input" class="gtw-input" value="${escapeHtml(wizardState.fiatBankName)}" placeholder="${L('fiatBankPlaceholder')}" autocomplete="organization" />
-                    </div>
-                    <label class="gtw-fiat-personal-account">
-                        <input type="checkbox" id="gtw-fiat-personal-account" ${wizardState.fiatPersonalAccount ? 'checked' : ''} />
-                        <span>${L('fiatPersonal')}</span>
-                    </label>
-                    <p class="gtw-fiat-tip">${L('fiatTip', { amount: amount })}</p>
-                    <div class="gtw-helper-text error" id="gtw-fiat-helper" style="display: none;"></div>
-                    <button type="button" class="gtw-open-external-btn" id="gtw-flow-open-tg-btn">
-                        ${L('fiatGetRequisites')}
-                    </button>
-                `;
-            }
-        }
-
-        var uploadHtml = '';
-        if (hasSelection) {
-            uploadHtml = `
-                <div class="play-review-screenshot-preview">
-                    <div class="preview-success-icon" ${step2Done ? '' : 'style="color:var(--tg-theme-hint-color,#94a3b8);background:transparent"'}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                            ${step2Done ? '<polyline points="20 6 9 17 4 12"/>' : '<path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"/>'}
-                        </svg>
-                    </div>
-                    <div class="preview-info">
-                        <div class="preview-title">${L(step2Done ? 'uploadedTitle' : (uploading ? 'screenshotUploading' : 'screenshotSelected'))}</div>
-                        <div class="preview-subtitle">${L(step2Done ? 'uploadedSubtitle' : 'screenshotRetry')}</div>
-                    </div>
-                    <button type="button" class="preview-remove-btn" id="gtw-flow-remove-screenshot">✕</button>
-                </div>
-            `;
-        } else {
-            var lockedClass = step1Done ? '' : ' is-locked';
-            uploadHtml = `
-                <div class="play-review-upload-zone${lockedClass}" id="gtw-flow-upload-zone">
-                    <input type="file" id="gtw-flow-file" accept="image/*" style="display: none;">
-                    <div class="upload-zone-content">
-                        <svg class="upload-zone-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                        <span class="upload-zone-text">${L('uploadCta')}</span>
-                    </div>
-                </div>
-            `;
-        }
-
-        var canSubmit = step1Done && hasSelection && !uploading && !paymentSubmitBusy;
-
-        sheet.innerHTML = `
-            <h2 class="gtw-payment-flow-title">${title}</h2>
-            <p class="gtw-payment-flow-subtitle">${subtitle}</p>
-
-            <div class="play-review-steps">
-                <div class="review-step step-1 ${step1Class}">
-                    <div class="review-step-num-container">
-                        <div class="review-step-line"></div>
-                        <div class="review-step-num">${step1Num}</div>
-                    </div>
-                    <div class="review-step-content">
-                        <div class="review-step-title">${step1Title}</div>
-                        <div class="review-step-desc">${step1Desc}</div>
-                        ${step1Actions}
-                    </div>
-                </div>
-
-                <div class="review-step step-2 ${step2Class}">
-                    <div class="review-step-num-container">
-                        <div class="review-step-num">${step2Num}</div>
-                    </div>
-                    <div class="review-step-content">
-                        <div class="review-step-title">${L('uploadStepTitle')}</div>
-                        <div class="review-step-desc">${L('uploadStepDesc')}</div>
-                        ${uploadHtml}
-                    </div>
-                </div>
-            </div>
-
-            <div class="gtw-payment-flow-footer">
-                <button type="button" class="gtw-continue-btn" id="gtw-flow-submit-btn" ${canSubmit ? '' : 'disabled'}>
-                    ${paymentSubmitBusy ? L('submitting') : (method === 'paypal' ? L('submitFallback') : L('submitOrder', { amount: amount }))}
-                </button>
-                <button type="button" class="gtw-payment-flow-cancel" id="gtw-flow-cancel-btn">${L('cancel')}</button>
-            </div>
-        `;
-
-        bindPaymentFlowEvents();
-    }
-
-    function bindPaymentFlowEvents() {
-        var copyBtn = document.getElementById('gtw-flow-copy-btn');
-        if (copyBtn) {
-            copyBtn.addEventListener('click', function () {
-                var textToCopy = PAYPAL_EMAIL;
-                if (wizardState.paymentMethod === 'crypto') {
-                    var exchange = getExchangeById(wizardState.paymentExchange);
-                    if (exchange) textToCopy = exchange.value;
-                }
-                copyTextWithFeedback(textToCopy, copyBtn);
-                if (wizardState.paymentMethod === 'crypto') {
-                    markPaymentStep1Done();
-                    handleCryptoCopyExitHint();
-                } else if (wizardState.paymentMethod === 'paypal') {
-                    markPaymentStep1Done();
-                }
-            });
-        }
-
-        var payPaypalBtn = document.getElementById('gtw-flow-pay-paypal-btn');
-        if (payPaypalBtn) {
-            payPaypalBtn.addEventListener('click', function () {
-                openExternalUrl(PAYPAL_PAY_URL);
-                markPaymentStep1Done();
-            });
-        }
-
-        var paypalManualToggle = document.getElementById('gtw-paypal-manual-toggle');
-        var paypalManualPanel = document.getElementById('gtw-paypal-manual-panel');
-        if (paypalManualToggle && paypalManualPanel) {
-            paypalManualToggle.addEventListener('click', function () {
-                paypalManualExpanded = !paypalManualExpanded;
-                paypalManualPanel.hidden = !paypalManualExpanded;
-                paypalManualPanel.classList.toggle('is-open', paypalManualExpanded);
-                paypalManualToggle.setAttribute('aria-expanded', paypalManualExpanded ? 'true' : 'false');
-            });
-        }
-
-        var openPaypalBtn = document.getElementById('gtw-flow-open-paypal-btn');
-        if (openPaypalBtn) {
-            openPaypalBtn.addEventListener('click', function () {
-                openExternalUrl(PAYPAL_OPEN_URL);
-                markPaymentStep1Done();
-            });
-        }
-
-        var openTgBtn = document.getElementById('gtw-flow-open-tg-btn');
-        if (openTgBtn) {
-            openTgBtn.addEventListener('click', function () {
-                createFiatOrderAndOpenTelegram(openTgBtn);
-            });
-        }
-
-        document.querySelectorAll('[data-fiat-currency]').forEach(function (currencyBtn) {
-            currencyBtn.addEventListener('click', function () {
-                wizardState.fiatCurrency = currencyBtn.getAttribute('data-fiat-currency') || '';
-                persistGuaranteedTestWizardDraft();
-                renderPaymentFlow();
-            });
-        });
-        var fiatBankInput = document.getElementById('gtw-fiat-bank-input');
-        if (fiatBankInput) {
-            fiatBankInput.addEventListener('input', function () {
-                wizardState.fiatBankName = String(fiatBankInput.value || '');
-                var helper = document.getElementById('gtw-fiat-helper');
-                if (helper) helper.style.display = 'none';
-                persistGuaranteedTestWizardDraft();
-            });
-        }
-        var personalAccount = document.getElementById('gtw-fiat-personal-account');
-        if (personalAccount) {
-            personalAccount.addEventListener('change', function () {
-                wizardState.fiatPersonalAccount = !!personalAccount.checked;
-                persistGuaranteedTestWizardDraft();
-            });
-        }
-
-        var uploadZone = document.getElementById('gtw-flow-upload-zone');
-        var fileInput = document.getElementById('gtw-flow-file');
-        if (uploadZone && fileInput && wizardState.paymentStep1Done) {
-            uploadZone.addEventListener('click', function () {
-                fileInput.click();
-            });
-            fileInput.addEventListener('change', function () {
-                var file = fileInput.files && fileInput.files[0];
-                if (!file || paymentSubmitBusy) return;
-                if (!file.size || (file.type && file.type.indexOf('image/') !== 0)) {
-                    reportPaymentError(new Error('invalid_image_type'));
-                    return;
-                }
-                if (file.size > 5 * 1024 * 1024) {
-                    reportPaymentError(new Error('file_too_large'));
-                    return;
-                }
-                clearPaymentScreenshot();
-                wizardState.paymentScreenshotFile = file;
-                persistGuaranteedTestWizardDraft();
-                uploadPaymentScreenshot().catch(function (error) { reportPaymentError(error); });
-            });
-        }
-
-        var removeBtn = document.getElementById('gtw-flow-remove-screenshot');
-        if (removeBtn) {
-            removeBtn.addEventListener('click', function () {
-                if (paymentSubmitBusy) return;
-                clearPaymentScreenshot();
-                persistGuaranteedTestWizardDraft();
-                renderPaymentFlow();
-            });
-        }
-
-        var cancelBtn = document.getElementById('gtw-flow-cancel-btn');
-        if (cancelBtn) cancelBtn.addEventListener('click', closePaymentFlow);
-
-        var submitBtn = document.getElementById('gtw-flow-submit-btn');
-        if (submitBtn) {
-            submitBtn.addEventListener('click', function () {
-                handleExecutePayment();
-            });
-        }
-    }
-
-    /* =========================================================
-       HANDLERS & CONTROLLERS
-       ========================================================= */
 
     function handleTapFreeApp() {
         wizardState.appType = 'free';
@@ -2475,51 +1722,6 @@
         showGuaranteedTestWizardPayment();
     }
 
-    function selectPaymentMethod(method) {
-        wizardState.paymentMethod = method;
-
-        var cryptoCard = document.getElementById('gtw-method-crypto');
-        var paypalCard = document.getElementById('gtw-method-paypal');
-        var rubCard = document.getElementById('gtw-method-rub');
-        var payBtn = document.getElementById('gtw-pay-btn');
-
-        if (cryptoCard) {
-            cryptoCard.classList.toggle('selected', method === 'crypto');
-            cryptoCard.classList.toggle('selected-crypto', method === 'crypto');
-        }
-        if (paypalCard) paypalCard.classList.toggle('selected', method === 'paypal');
-        if (rubCard) rubCard.classList.toggle('selected', method === 'rub');
-
-        if (payBtn) {
-            if (method === 'crypto') {
-                payBtn.disabled = !wizardState.paymentExchange;
-                payBtn.textContent = wizardState.paymentExchange
-                    ? L('openSteps', { amount: getPaymentAmount(method) })
-                    : L('selectExchange');
-            } else {
-                payBtn.disabled = false;
-                payBtn.textContent = L('openSteps', { amount: getPaymentAmount(method) });
-            }
-        }
-        persistGuaranteedTestWizardDraft();
-    }
-
-    async function handleExecutePayment() {
-        if (paymentSubmitBusy) return;
-        paymentSubmitBusy = true;
-        renderPaymentFlow();
-        try {
-            if (wizardState.paymentMethod === 'rub' && wizardState.fiatOrderId) {
-                await attachFiatProofAndComplete();
-            } else {
-                await submitGuaranteedOrderAndOpenTelegram();
-            }
-        } finally {
-            paymentSubmitBusy = false;
-            renderPaymentFlow();
-        }
-    }
-
     function getGuaranteedOrderNotes(extraParts) {
         var notesParts = (extraParts || []).slice();
         if (wizardState.prefillProject && wizardState.prefillProject.id) {
@@ -2544,301 +1746,12 @@
         return payload;
     }
 
-    function getOrderDetails(payload) {
-        return (payload && (payload.details || payload.detail)) || {};
-    }
-
-    async function createFiatOrderAndOpenTelegram(button) {
-        var currency = getFiatCurrency(wizardState.fiatCurrency);
-        var bankName = String(wizardState.fiatBankName || '').trim();
-        var helper = document.getElementById('gtw-fiat-helper');
-        if (!currency || !bankName) {
-            if (helper) {
-                helper.textContent = L('fiatMissing');
-                helper.style.display = 'block';
-            }
-            return;
-        }
-        if (wizardState.fiatOrderId) {
-            var existingCode = wizardState.fiatPublicCode || ('GT-' + (24766 + Number(wizardState.fiatOrderId || 0) * 41));
-            openFiatManagerChat(existingCode, currency.code, bankName);
-            markPaymentStep1Done();
-            return;
-        }
-
-        var originalText = button ? button.textContent : '';
-        if (button) {
-            button.disabled = true;
-            button.textContent = L('fiatCreating');
-        }
-        try {
-            var response = await fetch(getGuaranteedApiBase() + '/guaranteed-test-orders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(getInitDataPayload({
-                    app_name: wizardState.appName,
-                    app_type: wizardState.appType,
-                    testing_link: wizardState.testingLink,
-                    payment_method: 'rub',
-                    amount_usd: getPaymentAmount('rub'),
-                    create_mode: 'requisites',
-                    notes: getGuaranteedOrderNotes([
-                        'currency=' + currency.code,
-                        'bank=' + bankName,
-                        'personal_account=' + (wizardState.fiatPersonalAccount ? 'yes' : 'no'),
-                        'create_mode=requisites',
-                        'base_amount=23',
-                        'fee_amount=0'
-                    ])
-                }))
-            });
-            var payload = {};
-            try { payload = await response.json(); } catch (_) {}
-            var order = payload.order || {};
-            if (!response.ok || payload.status === 'error') {
-                var details = getOrderDetails(payload);
-                if ((payload.code || '') === 'order_already_active') {
-                    wizardState.fiatOrderId = details.id || details.order_id || null;
-                    wizardState.fiatPublicCode = String(details.public_code || details.order_code || '');
-                    if (!wizardState.fiatPublicCode && !wizardState.fiatOrderId) throw new Error('order_already_active');
-                } else {
-                    throw new Error((payload && (payload.code || payload.detail || payload.message)) || 'order_create_failed');
-                }
-            } else {
-                wizardState.fiatOrderId = order.id || payload.id || null;
-                wizardState.fiatPublicCode = String(order.public_code || payload.public_code || '');
-                if (!wizardState.fiatOrderId) {
-                    throw new Error('order_create_failed');
-                }
-            }
-
-            var orderCode = wizardState.fiatPublicCode || ('GT-' + (24766 + Number(wizardState.fiatOrderId || 0) * 41));
-            wizardState.fiatPublicCode = orderCode;
-            // Official NEW ORDER + receipt only after submit with proof.
-            openFiatManagerChat(orderCode, currency.code, bankName);
-            markPaymentStep1Done();
-            if (typeof showToast === 'function') {
-                showToast(L('fiatToastRequested'));
-            }
-        } catch (error) {
-            console.error('Fiat requisites request failed:', error);
-            helper = document.getElementById('gtw-fiat-helper');
-            if (helper) {
-                helper.textContent = L('fiatCreateFailed');
-                helper.style.display = 'block';
-            }
-            if (typeof showToast === 'function') {
-                showToast(L('fiatCreateFailed'));
-            }
-            if (button && document.body.contains(button)) {
-                button.disabled = false;
-                button.textContent = originalText || L('fiatGetRequisites');
-            } else {
-                renderPaymentFlow();
-            }
-        }
-    }
-
     function getOrderPublicCode(order, fallbackId) {
         var code = String((order && order.public_code) || '').trim();
         if (code) return code;
         var id = Number((order && order.id) || fallbackId || 0);
         if (id > 0) return 'GT-' + (24766 + id * 41);
         return '';
-    }
-
-    function finishGuaranteedOrderSubmit(publicCode, toastKey, toastVars, order) {
-        var savedOrder = Object.assign({ app_name: wizardState.appName, testing_link: wizardState.testingLink,
-            public_code: publicCode, status: 'pending', user_id: paymentActorId() }, order || {});
-        if (typeof window.openProjectsTab !== 'function' && typeof window.invalidateGuaranteedOrdersCache === 'function') {
-            window.invalidateGuaranteedOrdersCache();
-        }
-        closePaymentFlow();
-        hideGuaranteedTestWizardPayment();
-        hideGuaranteedTestWizardStep2();
-        hideGuaranteedTestWizardStep1();
-        clearGuaranteedTestWizardDraft();
-        clearPaymentScreenshot();
-        if (typeof showToast === 'function') {
-            showToast(L(toastKey || 'toastSubmitted', toastVars || { code: publicCode }));
-        }
-        // A failed UI transition must never turn a committed order into a
-        // payment error or trigger a second submission.
-        if (savedOrder.id && typeof window.openProjectsTab === 'function') {
-            try {
-                Promise.resolve(window.openProjectsTab({ focusOrderId: savedOrder.id, order: savedOrder, confirmation: true }))
-                    .catch(function(error) { console.warn('Order saved; dashboard transition failed:', error); });
-            } catch (error) { console.warn('Order saved; dashboard transition failed:', error); }
-        }
-    }
-
-    async function uploadPaymentScreenshot() {
-        var cached = paymentProofReference(wizardState.paymentScreenshotUrl);
-        if (cached) return cached;
-        if (paymentUploadTask) return paymentUploadTask.promise;
-        var file = wizardState.paymentScreenshotFile;
-        if (!file) throw new Error('proof_missing');
-        var generation = paymentScreenshotGeneration;
-        var task = { promise: null };
-        paymentUploadTask = task;
-        task.promise = performPaymentScreenshotUpload(file, generation).finally(function () {
-            if (paymentUploadTask === task) {
-                paymentUploadTask = null;
-                renderPaymentFlow();
-            }
-        });
-        renderPaymentFlow();
-        return task.promise;
-    }
-
-    async function performPaymentScreenshotUpload(file, generation) {
-        var formData = new FormData();
-        formData.append('file', file);
-        formData.append('upload_kind', 'payment_proof');
-        formData.append('user_id', String((window.App && window.App.userId) || window.userId || 0));
-        formData.append('init_data', getInitDataPayload({}).init_data || '');
-
-        try {
-            var resp = await fetch(getGuaranteedApiBase() + '/upload-icon', {
-                method: 'POST',
-                body: formData
-            });
-            var data = {};
-            try { data = await resp.json(); } catch (_) {}
-            if (generation !== paymentScreenshotGeneration) throw new Error('proof_upload_superseded');
-            var proofUrl = paymentProofReference(data.url);
-            if (!resp.ok || data.status !== 'success' || !proofUrl) throw new Error(data.code || 'proof_upload_failed');
-            wizardState.paymentScreenshotUrl = proofUrl;
-            persistGuaranteedTestWizardDraft();
-            return proofUrl;
-        } catch (e) {
-            if (generation !== paymentScreenshotGeneration) throw new Error('proof_upload_superseded');
-            var known = ['empty_file', 'file_too_large', 'invalid_image_type', 'bot_dm_unavailable', 'upload_rate_limited', 'proof_upload_superseded'];
-            throw new Error(known.indexOf(String(e && e.message)) >= 0 ? e.message : 'proof_upload_failed');
-        }
-    }
-
-    async function attachProofToGuaranteedOrder(orderId, publicCode, toastKey, existingProofUrl) {
-        var proofUrl = String(existingProofUrl || '').trim() || await uploadPaymentScreenshot();
-        if (!proofUrl) throw new Error('proof_upload_failed');
-        var response = await fetch(getGuaranteedApiBase() + '/guaranteed-test-orders/' + encodeURIComponent(orderId) + '/attach-proof', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(getInitDataPayload({ proof_url: proofUrl }))
-        });
-        var payload = {};
-        try { payload = await response.json(); } catch (_) {}
-        if (!response.ok || payload.status !== 'success' || !Number((payload.order || {}).id)) {
-            throw new Error((payload && (payload.code || payload.detail || payload.message)) || 'proof_attach_failed');
-        }
-        var order = payload.order || {};
-        var code = getOrderPublicCode(order, orderId) || publicCode || '';
-        finishGuaranteedOrderSubmit(code, toastKey || 'toastSubmitted', { code: code }, order);
-        return code;
-    }
-
-    async function submitGuaranteedOrderAndOpenTelegram() {
-        var method = wizardState.paymentMethod;
-        if (!method) return;
-
-        var submitBtn = document.getElementById('gtw-flow-submit-btn');
-        var originalBtnText = submitBtn ? submitBtn.textContent : '';
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = L('submitting');
-        }
-
-        try {
-            var amountUsd = getPaymentAmount(method);
-            var appName = wizardState.appName;
-            var appType = wizardState.appType;
-            var testingLink = wizardState.testingLink;
-            var projectNotes = getGuaranteedOrderNotes([]);
-            var exchange = getExchangeById(wizardState.paymentExchange);
-            var generation = paymentScreenshotGeneration;
-            var proofUrl = await uploadPaymentScreenshot();
-            if (generation !== paymentScreenshotGeneration) throw new Error('proof_upload_superseded');
-            var notesParts = [];
-            if (exchange) notesParts.push('exchange=' + exchange.name);
-            notesParts.push('proof=' + proofUrl);
-            if (projectNotes) notesParts.push(projectNotes);
-
-            var response = await fetch(getGuaranteedApiBase() + '/guaranteed-test-orders', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(getInitDataPayload({
-                    app_name: appName,
-                    app_type: appType,
-                    testing_link: testingLink,
-                    payment_method: method,
-                    amount_usd: amountUsd,
-                    create_mode: 'submit',
-                    notes: notesParts.join('; ')
-                }))
-            });
-            var payload = {};
-            try {
-                payload = await response.json();
-            } catch (_) {}
-
-            if (!response.ok || payload.status !== 'success') {
-                if ((payload.code || '') === 'order_already_active') {
-                    var details = getOrderDetails(payload);
-                    var existingId = Number(details.id || details.order_id || 0);
-                    var existingStatus = String(details.status || '').toLowerCase();
-                    var existingCode = String(details.public_code || details.order_code || '').trim();
-                    if (existingId > 0 && (existingStatus === 'awaiting_payment' || existingStatus === 'pending')) {
-                        await attachProofToGuaranteedOrder(existingId, existingCode, 'toastOrderAlreadyActive', proofUrl);
-                        return;
-                    }
-                }
-                throw new Error((payload && (payload.code || payload.detail || payload.message)) || 'order_create_failed');
-            }
-
-            var order = payload.order || {};
-            if (!Number(order.id)) throw new Error('order_create_failed');
-            var publicCode = getOrderPublicCode(order, order.id);
-            finishGuaranteedOrderSubmit(publicCode, 'toastSubmitted', { code: publicCode }, order);
-        } catch (error) {
-            console.error('Guaranteed order submit failed:', error);
-            reportPaymentError(error, 'toastFailed');
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = originalBtnText || L('submitFallback');
-            }
-        }
-    }
-
-    async function attachFiatProofAndComplete() {
-        var submitBtn = document.getElementById('gtw-flow-submit-btn');
-        var originalBtnText = submitBtn ? submitBtn.textContent : '';
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.textContent = L('submitting');
-        }
-        try {
-            await attachProofToGuaranteedOrder(
-                wizardState.fiatOrderId,
-                wizardState.fiatPublicCode,
-                'toastSubmitted'
-            );
-        } catch (error) {
-            console.error('Fiat proof attach failed:', error);
-            reportPaymentError(error, 'toastProofFailed');
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                submitBtn.textContent = originalBtnText || L('submitFallback');
-            }
-        }
-    }
-
-    function openTelegramContact(text) {
-        var targetUrl = 'https://t.me/' + TELEGRAM_SUPPORT + '?text=' + encodeURIComponent(text);
-        if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openTelegramLink === 'function') {
-            window.Telegram.WebApp.openTelegramLink(targetUrl);
-        } else {
-            window.open(targetUrl, '_blank');
-        }
     }
 
     function handleOpenLicenseSetupGuide() {
@@ -2870,87 +1783,6 @@
                     }, 1500);
                 }
             }).catch(function () {});
-        }
-    }
-
-    function collapseGuaranteedMiniApp() {
-        var tg = window.Telegram && window.Telegram.WebApp;
-        if (tg && typeof tg.minimize === 'function') {
-            try { tg.minimize(); } catch (_) {}
-        }
-    }
-
-    function hideCryptoExitHint() {
-        var overlay = document.getElementById('gtw-crypto-exit-overlay');
-        if (!overlay) return;
-        overlay.classList.remove('is-open');
-        overlay.setAttribute('aria-hidden', 'true');
-        overlay.style.display = 'none';
-    }
-
-    function handleCryptoCopyExitHint() {
-        var exchange = getExchangeById(wizardState.paymentExchange);
-        var exName = exchange ? exchange.name : L('selectedExchange');
-        var website = exchange && exchange.website ? exchange.website : '';
-        if (typeof showToast === 'function') {
-            showToast(L('cryptoCopiedToast', { name: exName }));
-        }
-
-        var overlay = document.getElementById('gtw-crypto-exit-overlay');
-        if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'gtw-crypto-exit-overlay';
-            overlay.className = 'gtw-crypto-exit-overlay';
-            overlay.setAttribute('role', 'dialog');
-            overlay.setAttribute('aria-modal', 'true');
-            document.body.appendChild(overlay);
-        }
-
-        overlay.innerHTML =
-            '<div class="gtw-crypto-exit-card">' +
-                '<h3 class="gtw-crypto-exit-title">' + escapeHtml(L('cryptoPopupTitle', { name: exName })) + '</h3>' +
-                '<p class="gtw-crypto-exit-desc">' +
-                    '<strong>' + escapeHtml(L('cryptoPopupLead')) + '</strong> ' +
-                    escapeHtml(L('cryptoPopupText', { name: exName })) +
-                '</p>' +
-                '<div class="gtw-crypto-exit-actions">' +
-                    '<button type="button" class="gtw-crypto-exit-close" id="gtw-crypto-exit-close">' +
-                        escapeHtml(L('cryptoPopupGo')) +
-                    '</button>' +
-                    '<button type="button" class="gtw-crypto-exit-stay" id="gtw-crypto-exit-stay">' +
-                        escapeHtml(L('cryptoPopupStay')) +
-                    '</button>' +
-                    (website
-                        ? '<button type="button" class="gtw-crypto-exit-site" id="gtw-crypto-exit-site">' +
-                            escapeHtml(L('cryptoPopupOpenSite')) +
-                          '</button>'
-                        : '') +
-                '</div>' +
-            '</div>';
-
-        overlay.style.display = 'flex';
-        overlay.setAttribute('aria-hidden', 'false');
-        requestAnimationFrame(function () { overlay.classList.add('is-open'); });
-
-        overlay.onclick = function (event) {
-            if (event.target === overlay) hideCryptoExitHint();
-        };
-
-        var closeBtn = overlay.querySelector('#gtw-crypto-exit-close');
-        var stayBtn = overlay.querySelector('#gtw-crypto-exit-stay');
-        var siteBtn = overlay.querySelector('#gtw-crypto-exit-site');
-        if (closeBtn) {
-            closeBtn.onclick = function () {
-                hideCryptoExitHint();
-                collapseGuaranteedMiniApp();
-            };
-        }
-        if (stayBtn) stayBtn.onclick = hideCryptoExitHint;
-        if (siteBtn && website) {
-            siteBtn.onclick = function () {
-                hideCryptoExitHint();
-                openExternalUrl(website);
-            };
         }
     }
 
@@ -3008,28 +1840,17 @@
         if (overlay2) overlay2.style.display = 'none';
     }
 
-    function showGuaranteedTestWizardPayment(options) {
-        options = options || {};
+    function showGuaranteedTestWizardPayment() {
         ensureWizardInDOM();
         wizardState.step = 3;
-        if (!options.keepState) {
-            wizardState.paymentMethod = null;
-            wizardState.paymentExchange = null;
-        }
-        var payBtn = document.getElementById('gtw-pay-btn');
-        if (options.keepState && wizardState.paymentMethod) {
-            selectPaymentMethod(wizardState.paymentMethod);
-        } else if (payBtn) {
-            payBtn.disabled = true;
-            payBtn.textContent = L('selectMethod');
-        }
         persistGuaranteedTestWizardDraft();
-        var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
-        if (overlayPay) overlayPay.style.display = 'flex';
+        refreshStarsPayment();
+        window.GuaranteedStars.ensureConfig().then(refreshStarsPayment);
+        var overlay = document.getElementById('guaranteed-test-wizard-payment-overlay');
+        if (overlay) overlay.style.display = 'flex';
     }
 
     function hideGuaranteedTestWizardPayment() {
-        closePaymentFlow();
         var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
         if (overlayPay) overlayPay.style.display = 'none';
     }
@@ -3044,10 +1865,6 @@
     // Shared by the native Telegram BackButton and the browser popstate fallback.
     // It mirrors the existing visible Back controls and preserves the wizard draft.
     function handleGuaranteedTestWizardBack() {
-        if (_gtwOverlayIsOpen('gtw-crypto-exit-overlay', 'is-open')) {
-            hideCryptoExitHint();
-            return true;
-        }
         if (_gtwOverlayIsOpen('gtw-start-gate-overlay', 'is-open')) {
             hideGuaranteedStartGate();
             return true;
@@ -3058,10 +1875,6 @@
         }
         if (_gtwOverlayIsOpen('gtw-license-guide-overlay')) {
             closeLicenseGuideModal();
-            return true;
-        }
-        if (_gtwOverlayIsOpen('gtw-payment-flow-overlay', 'is-open')) {
-            closePaymentFlow();
             return true;
         }
         if (_gtwOverlayIsOpen('guaranteed-test-wizard-payment-overlay')) {
@@ -3108,7 +1921,7 @@
 
     function draftMatchesAwaitingOrder(draft, order) {
         if (!draft || !order) return false;
-        var linkedId = Number(draft.fiat_order_id || 0);
+        var linkedId = Number(draft.order_id || draft.fiat_order_id || 0);
         var draftPackage = '', orderPackage = '';
         if (typeof getGuaranteedTestingPackage === 'function') {
             draftPackage = getGuaranteedTestingPackage(draft.testing_link);
@@ -3172,7 +1985,7 @@
                     key: 'draft',
                     appName: String(draft.app_name || '').trim(),
                     step: Number(draft.step || 1),
-                    fiatOrderId: draft.fiat_order_id || null
+
                 });
             }
         }
@@ -3285,8 +2098,8 @@
                         resumeGuaranteedTestWizardFromDraft();
                         return;
                     }
-                    if (conflict.orderId && typeof window.openGuaranteedFiatUploadFromOrder === 'function') {
-                        window.openGuaranteedFiatUploadFromOrder(conflict.orderId);
+                    if (conflict.orderId && typeof window.openGuaranteedStarsOrder === 'function') {
+                        window.openGuaranteedStarsOrder(conflict.orderId);
                     }
                 };
             }
@@ -3337,7 +2150,7 @@
             key: 'draft',
             appName: String(draft.app_name || '').trim(),
             step: Number(draft.step || 1),
-            fiatOrderId: draft.fiat_order_id || null
+
         }];
     }
 
@@ -3427,60 +2240,24 @@
         return orders.find(function (order) { return Number(order && order.id) === id; }) || null;
     }
 
-    function applyGuaranteedOrderForFiatUpload(order) {
-        var notes = parseGuaranteedOrderNotesMap(order && order.notes);
-        wizardState.step = 3;
-        wizardState.appName = String((order && order.app_name) || wizardState.appName || '').trim();
-        wizardState.appType = String((order && order.app_type) || wizardState.appType || 'free').toLowerCase() === 'paid' ? 'paid' : 'free';
-        wizardState.testingLink = String((order && order.testing_link) || wizardState.testingLink || '').trim();
-        wizardState.paymentMethod = 'rub';
-        wizardState.paymentExchange = null;
-        wizardState.fiatOrderId = Number(order && order.id) || null;
-        wizardState.fiatPublicCode = String((order && order.public_code) || '').trim();
-        if (!wizardState.fiatPublicCode && wizardState.fiatOrderId) {
-            wizardState.fiatPublicCode = 'GT-' + (24766 + Number(wizardState.fiatOrderId) * 41);
-        }
-        wizardState.fiatCurrency = String(notes.currency || wizardState.fiatCurrency || '').trim().toUpperCase();
-        wizardState.fiatBankName = String(notes.bank || wizardState.fiatBankName || '').trim();
-        if (Object.prototype.hasOwnProperty.call(notes, 'personal_account')) {
-            wizardState.fiatPersonalAccount = String(notes.personal_account || '').toLowerCase() !== 'no';
-        }
-        wizardState.paymentStep1Done = true;
-        clearPaymentScreenshot();
-        persistGuaranteedTestWizardDraft();
-    }
-
-    async function openGuaranteedFiatUploadFromOrder(orderId) {
-        var id = Number(orderId || 0);
-        if (!id) return false;
-        if (typeof window.hideGuaranteedTestOfferModal === 'function') {
-            window.hideGuaranteedTestOfferModal();
-        }
-        ensureWizardInDOM();
+    async function openGuaranteedStarsOrder(orderId) {
         try {
-            var order = await fetchMyGuaranteedOrderById(id);
-            if (!order) {
-                if (typeof showToast === 'function') showToast(L('fiatUploadOpenFailed'));
-                return false;
+            var order = await fetchMyGuaranteedOrderById(Number(orderId));
+            if (!order) return false;
+            if (order.payment_method !== 'stars' || order.status !== 'awaiting_payment') {
+                window.GuaranteedStars.contactManager(order.app_name);
+                return true;
             }
-            var status = String(order.status || '').toLowerCase();
-            if (status !== 'awaiting_payment' && status !== 'pending' && status !== 'paid') {
-                if (typeof showToast === 'function') showToast(L('fiatUploadOpenFailed'));
-                return false;
-            }
-            applyGuaranteedOrderForFiatUpload(order);
-            hideGuaranteedTestWizardStep1();
-            hideGuaranteedTestWizardStep2();
-            showGuaranteedTestWizardPayment({ keepState: true });
-            openPaymentFlow('rub');
-            wizardState.paymentStep1Done = true;
-            renderPaymentFlow();
+            resetWizardState(false);
+            wizardState.appName = String(order.app_name || '');
+            wizardState.appType = order.app_type === 'paid' ? 'paid' : 'free';
+            wizardState.testingLink = String(order.testing_link || '');
+            wizardState.orderId = order.id;
+            hideGuaranteedTestWizardStep1(); hideGuaranteedTestWizardStep2();
+            if (typeof window.hideGuaranteedTestOfferModal === 'function') window.hideGuaranteedTestOfferModal();
+            showGuaranteedTestWizardPayment();
             return true;
-        } catch (error) {
-            console.error('Failed to open fiat upload from deep link:', error);
-            if (typeof showToast === 'function') showToast(L('fiatUploadOpenFailed'));
-            return false;
-        }
+        } catch (_) { return false; }
     }
 
     window.showGuaranteedTestWizardStep1 = showGuaranteedTestWizardStep1;
@@ -3490,7 +2267,10 @@
     window.showGuaranteedTestWizardPayment = showGuaranteedTestWizardPayment;
     window.hideGuaranteedTestWizardPayment = hideGuaranteedTestWizardPayment;
     window.handleGuaranteedTestWizardBack = handleGuaranteedTestWizardBack;
-    window.openGuaranteedFiatUploadFromOrder = openGuaranteedFiatUploadFromOrder;
+    window.openGuaranteedStarsOrder = openGuaranteedStarsOrder;
+    // Old gt_upload deep links now open Stars or a neutral manager conversation.
+    window.openGuaranteedFiatUploadFromOrder = openGuaranteedStarsOrder;
+    window.cancelGuaranteedTestOrder = cancelGuaranteedTestOrder;
     window.guardGuaranteedPrivateTestStart = guardGuaranteedPrivateTestStart;
     window.getGuaranteedTestWizardDraft = readGuaranteedTestWizardDraft;
     window.clearGuaranteedTestWizardDraft = clearGuaranteedTestWizardDraft;

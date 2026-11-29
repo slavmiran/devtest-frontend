@@ -12,6 +12,7 @@ const playLink = pkg => 'https://play.google.com/apps/testing/' + pkg;
     const failures = [];
     async function fixture(language, options = {}) {
         const page = await browser.newPage({ viewport: { width: language === 'ru' ? 360 : 390, height: 844 }, isMobile: true, hasTouch: true });
+        page.setDefaultTimeout(5000);
         const state = { orders: options.orders || [], reads: 0, cancels: [], errors: [], cancelOk: true };
         page.on('pageerror', error => state.errors.push(error.message));
         await page.addInitScript(({ language, sdk }) => {
@@ -51,7 +52,7 @@ const playLink = pkg => 'https://play.google.com/apps/testing/' + pkg;
     }
     async function scenario(name, run) {
         try { await run(); checks++; }
-        catch (error) { failures.push(name + ': ' + error.message); }
+        catch (error) { console.error(name + ': ' + error.message); failures.push(name + ': ' + error.message); }
     }
     async function gateFixture(language, draft, order) {
         const fixtureResult = await fixture(language, { orders: [Object.assign({ id: 77, user_id: 880, status: 'awaiting_payment' }, order)] });

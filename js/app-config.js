@@ -270,6 +270,14 @@ async function ensureRuntimeConfigReady() {
 }
 
 function _applyRuntimeConfig(payload) {
+    window.App.privateTestPriceUsd = Number(payload.private_test_price_usd) || 23;
+    window.App.privateTestStarsPrice = Number(payload.private_test_stars_price) || 1800;
+    if (Number(payload.private_test_price_usd) > 0 && Number.isInteger(Number(payload.private_test_stars_price)) && Number(payload.private_test_stars_price) >= 1) {
+        window.App.privateTestStarsConfirmedApiBase = String(API_BASE || '').replace(/\/$/, '');
+    } else {
+        delete window.App.privateTestStarsConfirmedApiBase;
+    }
+    window.dispatchEvent(new CustomEvent('private-test-price-updated'));
     var runtimeBotUsername = _normalizeBotUsername(
         TELEGRAM_RUNTIME_BOT_USERNAME
         || (payload && payload.bot_username)

@@ -8279,8 +8279,10 @@ function getGuaranteedOrderCardMeta(order) {
     if (status === 'awaiting_payment') {
         return {
             variant: 'pending',
-            badge: getProjectUiText('gtStatusAwaitingPayment', 'Awaiting payment details'),
-            hint: getProjectUiText('gtHintAwaitingPayment', 'Payment details were requested. After you pay, attach the receipt and submit the order.')
+            badge: getProjectUiText('gtStatusAwaitingPayment', 'Awaiting payment'),
+            hint: order.payment_method === 'stars'
+                ? getProjectUiText('gtHintAwaitingStars', 'Pay with Telegram Stars to start your private testing order.')
+                : getProjectUiText('gtHintAwaitingPayment', 'Contact the manager about this order or cancel it.')
         };
     }
     if (status === 'pending') {
@@ -8293,7 +8295,7 @@ function getGuaranteedOrderCardMeta(order) {
     if (status === 'paid') {
         return {
             variant: 'pending',
-            badge: getProjectUiText('gtStatusPaid', 'Preparing the team'),
+            badge: getProjectUiText('gtStatusPaid', 'Paid · Preparing the team'),
             hint: getProjectUiText('gtHintPaid', 'Payment and settings are verified. We are forming your tester group.')
         };
     }
@@ -8424,6 +8426,15 @@ function buildGuaranteedOrderCardHtml(order, options) {
             (isCoordinator ? 'openGuaranteedOrderOwnerChat(' : (coordinatorId > 0 ? 'openGuaranteedOrderCoordinatorChat(' : 'openGuaranteedOrderSupport(')) + id + ')">' +
             window.escapeHTML(isCoordinator ? ownerLabel : (coordinatorId > 0 ? coordinatorLabel : getProjectUiText('gtContactManager', 'Contact manager'))) +
         '</button>';
+    var isAwaitingPayment = order.status === 'awaiting_payment' && !isCoordinator && !isArchivedView;
+    if (isAwaitingPayment) {
+        if (order.payment_method === 'stars') {
+            actions = '<button type="button" class="btn btn-primary guaranteed-order-action" onclick="payGuaranteedOrderStars(' + id + ', this)">' +
+                window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay Stars')) + '</button>' + actions;
+        }
+        actions += '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
+            window.escapeHTML(getProjectUiText('gtCancelOrder', 'Cancel')) + '</button>';
+    }
     if (isCompleted && !isArchivedView && !isCoordinator) {
         actions +=
             '<button type="button" class="btn btn-primary guaranteed-order-action" onclick="archiveGuaranteedTestOrder(' + id + ')">' +
@@ -8452,7 +8463,7 @@ function buildGuaranteedOrderCardHtml(order, options) {
         : '';
 
     var hasArchiveAction = isCompleted && !isArchivedView && !isCoordinator;
-    var actionsClass = 'guaranteed-order-card__actions' + (hasArchiveAction ? '' : ' guaranteed-order-card__actions--single');
+    var actionsClass = 'guaranteed-order-card__actions' + (hasArchiveAction || isAwaitingPayment ? '' : ' guaranteed-order-card__actions--single');
     var badge = '<span class="guaranteed-order-card__badge">' + window.escapeHTML(meta.badge) + '</span>';
     if (order.can_adjust_day === true && !isArchivedView) {
         badge = '<button type="button" class="guaranteed-order-card__badge guaranteed-order-card__badge--editable" onclick="openPrivateOrderDayModal(' + id + ')" aria-label="' +
@@ -8470,6 +8481,9 @@ function buildGuaranteedOrderCardHtml(order, options) {
                 '</div>' +
             '</div>' +
             codeRow +
+            (order.payment_method === 'stars' ? '<p class="guaranteed-order-card__price">$' +
+                window.escapeHTML(String(Number(order.amount_usd) || 23)) + ' · ⭐️ ' +
+                window.escapeHTML(String(Number(order.stars_amount) || window.GuaranteedStars.prices().stars)) + ' Stars</p>' : '') +
             '<p class="guaranteed-order-card__hint">' + window.escapeHTML(meta.hint) + '</p>' +
             progress +
             '<dl class="guaranteed-order-card__dates">' +
@@ -8611,11 +8625,31 @@ function getGuaranteedOrderById(orderId) {
     return all.find(function (order) { return Number(order && order.id) === Number(orderId); }) || null;
 }
 
+async function payGuaranteedOrderStars(orderId, button) {
+    var order = getGuaranteedOrderById(orderId);
+    if (!order || order.payment_method !== 'stars' || order.status !== 'awaiting_payment' || order.is_coordinator) return;
+    return window.GuaranteedStars.pay(order, { button: button });
+}
+window.payGuaranteedOrderStars = payGuaranteedOrderStars;
+
+async function cancelUnpaidPrivateOrder(orderId, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        var result = await window.cancelGuaranteedTestOrder(orderId);
+        if (!result.ok) throw new Error('cancel_failed');
+        invalidateGuaranteedOrdersCache();
+        await loadVisibleGuaranteedOrders(true);
+        if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
+    } catch (_) {
+        if (typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));
+    } finally { button.disabled = false; }
+}
+window.cancelUnpaidPrivateOrder = cancelUnpaidPrivateOrder;
+
 function openGuaranteedOrderSupport(orderId) {
-    _gtStatusModalOrder = getGuaranteedOrderById(orderId);
-    if (typeof window.openHandsFreeSupportChat === 'function') {
-        window.openHandsFreeSupportChat();
-    }
+    var order = getGuaranteedOrderById(orderId);
+    window.GuaranteedStars.contactManager(order && order.app_name);
 }
 window.openGuaranteedOrderSupport = openGuaranteedOrderSupport;
 

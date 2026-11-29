@@ -1,5 +1,5 @@
 /* =========================================================
-   PRIVATE TESTING ($20) — OFFER PAGE
+   PRIVATE TESTING ($23) — OFFER PAGE
    Same Telegram-native language as the order wizard.
    ========================================================= */
 
@@ -165,9 +165,10 @@
 /* ---- Price --------------------------------------------------- */
 
 .gto-price-section {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 1fr;
     align-items: baseline;
-    gap: 10px;
+    gap: 6px 14px;
     margin-bottom: 20px;
     padding: 14px 16px;
     background: var(--gt-surface);
@@ -185,6 +186,7 @@
 }
 
 .gto-price-label {
+    grid-column: 1 / -1;
     font-size: 14px;
     font-weight: 400;
     line-height: 19px;
@@ -304,3 +306,5 @@
 
 .gto-cta-btn:hover { background: var(--accent-primary-hover, #3B7BEF); transform: none; box-shadow: none; }
 .gto-cta-btn:active { opacity: 0.85; transform: none; }
+
+.gto-stars-price { margin: 0; white-space: nowrap; color: #f5cc65; font-size: 18px; font-weight: 650; }
