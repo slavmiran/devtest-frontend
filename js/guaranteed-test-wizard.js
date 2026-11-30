@@ -179,7 +179,10 @@
         guide5Title: ['Keep the default response', 'Оставьте ответ по умолчанию'],
         guide5Text: ['Under License response keep <strong>RESPOND_NORMALLY</strong>.', 'В License response оставьте <strong>RESPOND_NORMALLY</strong>.'],
         guide6Title: ['Save the changes', 'Сохраните изменения'],
-        guide6Text: ['Press <strong>Save changes</strong> at the bottom of the page.', 'Нажмите <strong>Save changes</strong> внизу страницы.']
+        guide6Text: ['Press <strong>Save changes</strong> at the bottom of the page.', 'Нажмите <strong>Save changes</strong> внизу страницы.'],
+        webPrefillPaid: ['This order is already paid. Open My Projects.', 'Этот заказ уже оплачен. Откройте «Мои проекты».'],
+        webPrefillExpired: ['The saved application expired. Fill in the form again.', 'Сохранённая заявка истекла. Заполните форму ещё раз.'],
+        webPrefillMissing: ['Could not open the saved application. Start from the first step.', 'Не удалось открыть сохранённую заявку. Начните с первого шага.']
     };
 
     var wizardState = {
@@ -2273,6 +2276,90 @@
         } catch (_) { return false; }
     }
 
+    function fillWizardFromApplication(appName, appType, testingLink, orderId) {
+        resetWizardState(false);
+        wizardState.appName = String(appName || '');
+        wizardState.appType = appType === 'paid' ? 'paid' : 'free';
+        wizardState.testingLink = String(testingLink || '');
+        wizardState.orderId = orderId || null;
+        wizardState.detailsConfirmed = true;
+        wizardState.linkConfirmed = true;
+        hideGuaranteedTestWizardStep1();
+        hideGuaranteedTestWizardStep2();
+        if (typeof window.hideGuaranteedTestOfferModal === 'function') window.hideGuaranteedTestOfferModal();
+        showGuaranteedTestWizardPayment();
+    }
+
+    async function launchFilledStarsPayment() {
+        if (!window.GuaranteedStars || typeof window.GuaranteedStars.pay !== 'function') return;
+        try {
+            await window.GuaranteedStars.pay({
+                id: wizardState.orderId,
+                app_name: wizardState.appName,
+                app_type: wizardState.appType,
+                testing_link: wizardState.testingLink,
+                notes: typeof getGuaranteedOrderNotes === 'function' ? getGuaranteedOrderNotes() : null
+            }, {
+                button: document.getElementById('gtw-pay-btn'),
+                onOrder: function (order) { wizardState.orderId = order.id; persistGuaranteedTestWizardDraft(); },
+                onPaid: function () {
+                    hideGuaranteedTestWizardPayment();
+                    hideGuaranteedTestWizardStep2();
+                    hideGuaranteedTestWizardStep1();
+                    clearGuaranteedTestWizardDraft();
+                }
+            });
+        } catch (_) { /* Step 3 stays open so the Stars button can be used manually. */ }
+    }
+
+    async function startGuaranteedTestFromWebPrefill(options) {
+        options = options || {};
+        ensureWizardInDOM();
+        if (options.orderId) {
+            var order = null;
+            try { order = await fetchMyGuaranteedOrderById(options.orderId); } catch (_) { order = null; }
+            if (!order) {
+                if (typeof showToast === 'function') showToast(L('webPrefillMissing'));
+                showGuaranteedTestWizardStep1();
+                return;
+            }
+            var status = String(order.status || '').toLowerCase();
+            if (status === 'paid' || status === 'in_progress' || status === 'completed') {
+                if (typeof showToast === 'function') showToast(L('webPrefillPaid'));
+                if (typeof window.openProjectsTab === 'function') await window.openProjectsTab({ order: order });
+                else if (typeof switchTab === 'function') switchTab('projects');
+                return;
+            }
+            fillWizardFromApplication(order.app_name, order.app_type, order.testing_link, order.id);
+            await launchFilledStarsPayment();
+            return;
+        }
+        if (options.prefillToken) {
+            var apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : '') || (window.App && window.App.API_BASE) || '';
+            var initData = '';
+            if (typeof withInitData === 'function') initData = String((withInitData({}) || {}).init_data || '');
+            else if (typeof getTelegramInitDataRaw === 'function') initData = String(getTelegramInitDataRaw() || '');
+            else if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) initData = String(window.Telegram.WebApp.initData || '');
+            var response = await fetch(apiBase + '/guaranteed-test-orders/prefill/' + encodeURIComponent(options.prefillToken) + '?init_data=' + encodeURIComponent(initData));
+            if (response.status === 404) {
+                if (typeof showToast === 'function') showToast(L('webPrefillExpired'));
+                showGuaranteedTestWizardStep1();
+                return;
+            }
+            var payload = {};
+            try { payload = await response.json(); } catch (_) {}
+            var draft = payload && payload.prefill;
+            if (!response.ok || !draft) {
+                if (typeof showToast === 'function') showToast(L('webPrefillMissing'));
+                showGuaranteedTestWizardStep1();
+                return;
+            }
+            fillWizardFromApplication(draft.app_name, draft.app_type, draft.testing_link, null);
+            await launchFilledStarsPayment();
+        }
+    }
+
+    window.startGuaranteedTestFromWebPrefill = startGuaranteedTestFromWebPrefill;
     window.showGuaranteedTestWizardStep1 = showGuaranteedTestWizardStep1;
     window.hideGuaranteedTestWizardStep1 = hideGuaranteedTestWizardStep1;
     window.showGuaranteedTestWizardStep2 = showGuaranteedTestWizardStep2;

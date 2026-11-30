@@ -1346,6 +1346,7 @@ function _parseInitialRouteTarget() {
     );
     var routeKind = '';
     var routeExtraId = 0;
+    var routeExtraToken = '';
     var candidateValues = [
         startParam,
         params.get('route') || '',
@@ -1465,6 +1466,18 @@ function _parseInitialRouteTarget() {
         }
         if (normalized === 'guaranteed_test' || normalized === 'guaranteed-test' || normalized === 'guaranteed_pass' || normalized === 'guaranteed-pass' || normalized === 'closed_test_help' || normalized === 'guaranteed' || normalized === 'order_gt') {
             routeKind = 'guaranteed_test';
+            break;
+        }
+        var gtPayMatch = raw.match(/^gt_pay_(\d+)$/i);
+        if (gtPayMatch) {
+            routeKind = 'gt_pay';
+            feedbackProjectId = Number(gtPayMatch[1] || 0);
+            break;
+        }
+        var gtPrefillMatch = raw.match(/^gt_prefill_([A-Za-z0-9]+)$/i);
+        if (gtPrefillMatch) {
+            routeKind = 'gt_prefill';
+            routeExtraToken = gtPrefillMatch[1];
             break;
         }
         if (normalized.indexOf('gt_upload_') === 0 || normalized.indexOf('gt-upload-') === 0) {
@@ -1643,6 +1656,12 @@ function _parseInitialRouteTarget() {
             gtOrderId: feedbackProjectId > 0 ? feedbackProjectId : null,
         };
     }
+    if (routeKind === 'gt_pay' && feedbackProjectId > 0) {
+        return { tab: 'projects', gtPayOrderId: feedbackProjectId };
+    }
+    if (routeKind === 'gt_prefill' && routeExtraToken) {
+        return { tab: 'projects', gtPrefillToken: routeExtraToken };
+    }
     return null;
 }
 
@@ -1652,6 +1671,32 @@ async function _handleInitialRoute() {
 
     var route = _parseInitialRouteTarget();
     if (!route) return;
+
+    if (route.gtPayOrderId || route.gtPrefillToken) {
+        try {
+            if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.ready === 'function') {
+                window.Telegram.WebApp.ready();
+            }
+            switchTab('projects');
+            _clearStartappQueryParam();
+            var attempts = 0;
+            var timer = setInterval(function () {
+                attempts += 1;
+                if (typeof window.startGuaranteedTestFromWebPrefill === 'function') {
+                    clearInterval(timer);
+                    window.startGuaranteedTestFromWebPrefill({
+                        orderId: route.gtPayOrderId || null,
+                        prefillToken: route.gtPrefillToken || null
+                    });
+                } else if (attempts >= 40) {
+                    clearInterval(timer);
+                }
+            }, 100);
+        } catch (error) {
+            console.error('Initial website Stars route error:', error);
+        }
+        return;
+    }
 
     if (route.openGuaranteedTest) {
         try {
