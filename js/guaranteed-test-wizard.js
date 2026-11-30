@@ -22,9 +22,11 @@
 
     /* [en, ru] copy for every user-visible string of the paid flow. */
     var COPY = {
-        starsTotal: ['Total in Stars: ⭐️ {stars} Stars', 'К оплате: ⭐️ {stars} Stars'],
+        starsTotal: ['Total', 'К оплате'],
+        starsConfirming: ['Confirming payment…', 'Подтверждаем оплату…'],
+        starsReceived: ['Payment received', 'Оплата получена'],
         starsPay: ['⭐️ Pay {stars} Stars', '⭐️ Оплатить {stars} Stars'],
-        starsRule: ['Per Telegram rules, payments inside the bot are accepted only in Telegram Stars.', 'По правилам Telegram оплата внутри бота принимается только в Telegram Stars.'],
+        starsRule: ['Inside the bot, we accept payments in Stars, in line with Telegram rules.', 'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'],
         starsManager: ['💬 Contact manager', '💬 Написать менеджеру'],
         starsManagerHint: ['Questions about Play Console setup or ordering?', 'Есть вопросы по настройке Play Console или оформлению?'],
         headerTitle: ['Private Testing', 'Приватное тестирование'],
@@ -134,12 +136,12 @@
         proceedPayment: ['Proceed to payment', 'Перейти к оплате'],
         planLabel: ['Your plan', 'Ваш тариф'],
         planFeature1: ['<strong>12+ real devices</strong> connected within 12 hours', '<strong>12+ реальных устройств</strong> подключаются в течение 12 часов'],
-        planFeature2: ['<strong>15 days</strong> of managed closed testing', '<strong>15 дней</strong> закрытого тестирования с сопровождением'],
+        planFeature2: ['<strong>15 days</strong> of closed testing', '<strong>15 дней</strong> закрытого тестирования'],
         planFeature3: ['<strong>Support</strong> with the production application', '<strong>Помощь</strong> с заявкой на production'],
         guaranteeTitle: ['Access guarantee', 'Гарантия доступа'],
         guaranteeText: [
-            'We support you until production access or refund your Stars.',
-            'Сопровождаем до допуска в Google Play или возвращаем Stars.'
+            'We see your app through to Google Play production access or refund your Stars.',
+            'Доводим до допуска в Google Play или возвращаем Stars.'
         ],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [
@@ -945,8 +947,14 @@
                     <div class="gtw-plan-label">${L('planLabel')}</div>
                     <h2 class="gtw-plan-title">${L('headerTitle')}</h2>
                     <p id="gtw-stars-app-name" class="gtw-stars-app-name"></p>
-                    <div class="gtw-plan-price-row"><span class="gtw-plan-price" id="gtw-stars-usd">$${price.usd}</span></div>
-                    <p class="gtw-stars-total" id="gtw-stars-total">${L('starsTotal', {stars: price.stars})}</p>
+                    <div class="gtw-stars-tariff">
+                        <span class="gtw-stars-total-label">${L('starsTotal')}</span>
+                        <div class="gt-stars-conversion">
+                            <span id="gtw-stars-total">⭐️${price.stars}</span>
+                            <span class="gt-stars-conversion__approx">~</span>
+                            <span id="gtw-stars-usd">$${price.usd}</span>
+                        </div>
+                    </div>
                     <div class="gtw-plan-features">
                         <div class="gtw-feature-item">✓ <span>${L('planFeature1')}</span></div>
                         <div class="gtw-feature-item">✓ <span>${L('planFeature2')}</span></div>
@@ -972,8 +980,13 @@
         var button = document.getElementById('gtw-pay-btn');
         var name = document.getElementById('gtw-stars-app-name');
         if (usd) usd.textContent = '$' + price.usd;
-        if (total) total.textContent = L('starsTotal', {stars: price.stars});
-        if (button && button.getAttribute('aria-busy') !== 'true') button.textContent = L('starsPay', {stars: price.stars});
+        if (total) total.textContent = '⭐️' + price.stars;
+        if (button && button.getAttribute('aria-busy') !== 'true') {
+            var current = window.GuaranteedStars.protectOrder({ id: wizardState.orderId, status: 'awaiting_payment' });
+            var received = current.payment_confirmation_pending || ['paid', 'in_progress', 'completed'].indexOf(current.status) !== -1;
+            button.disabled = !!received;
+            button.textContent = received ? L(current.payment_confirmation_pending ? 'starsConfirming' : 'starsReceived') : L('starsPay', {stars: price.stars});
+        }
         if (name) name.textContent = wizardState.appName;
     }
     window.addEventListener('private-test-price-updated', refreshStarsPayment);
@@ -1526,7 +1539,7 @@
             window.GuaranteedStars.contactManager(wizardState.appName);
         };
         document.getElementById('gtw-pay-btn').onclick = function () {
-            window.GuaranteedStars.pay({ app_name: wizardState.appName, app_type: wizardState.appType,
+            window.GuaranteedStars.pay({ id: wizardState.orderId, app_name: wizardState.appName, app_type: wizardState.appType,
                 testing_link: wizardState.testingLink, notes: getGuaranteedOrderNotes() }, {
                 button: document.getElementById('gtw-pay-btn'),
                 onOrder: function (order) { wizardState.orderId = order.id; persistGuaranteedTestWizardDraft(); },

@@ -8240,6 +8240,7 @@ window.getMutualCatalogCandidateCount = getMutualCatalogCandidateCount;
 var _gtActiveOrdersCache = null;
 var _gtActiveOrdersCacheAt = 0;
 var _gtActiveOrdersInFlight = null;
+var _gtActiveOrdersReadGeneration = 0;
 var _gtArchivedOrdersCache = null;
 var _gtArchivedOrdersCacheAt = 0;
 var _gtArchivedOrdersInFlight = null;
@@ -8247,6 +8248,7 @@ var _gtStatusModalOrder = null;
 var PRIVATE_TEST_DURATION_DAYS = 15;
 
 function invalidateGuaranteedOrdersCache() {
+    _gtActiveOrdersReadGeneration += 1;
     _gtActiveOrdersCache = null;
     _gtActiveOrdersCacheAt = 0;
     _gtArchivedOrdersCache = null;
@@ -8271,11 +8273,19 @@ function formatGuaranteedOrderDate(value) {
 }
 
 function getGuaranteedOrderCardMeta(order) {
+    if (window.GuaranteedStars) order = window.GuaranteedStars.protectOrder(order);
     var status = String((order && order.status) || '').toLowerCase();
     var startedAt = Date.parse(String((order && order.started_at) || ''));
     var completionDate = formatGuaranteedOrderDate(order && order.completion_date);
     var now = Date.now();
 
+    if (order && order.payment_confirmation_pending) {
+        return {
+            variant: 'pending',
+            badge: getProjectUiText('gtStatusPaymentReceived', 'Payment received · Updating status…'),
+            hint: getProjectUiText('gtHintPaymentReceived', 'Your Stars payment was received. We are waiting for Telegram confirmation to update the order.')
+        };
+    }
     if (status === 'awaiting_payment') {
         return {
             variant: 'pending',
@@ -8296,7 +8306,7 @@ function getGuaranteedOrderCardMeta(order) {
         return {
             variant: 'pending',
             badge: getProjectUiText('gtStatusPaid', 'Paid · Preparing the team'),
-            hint: getProjectUiText('gtHintPaid', 'Payment and settings are verified. We are forming your tester group.')
+            hint: getProjectUiText('gtHintPaid', 'Payment received. Within 12 hours, we will check access and assemble the team. We will contact you if Play Console changes are needed.')
         };
     }
     if (status === 'completed') {
@@ -8392,6 +8402,7 @@ function renderGuaranteedDraftBanner(container) {
 window.renderGuaranteedDraftBanner = renderGuaranteedDraftBanner;
 
 function buildGuaranteedOrderCardHtml(order, options) {
+    if (window.GuaranteedStars) order = window.GuaranteedStars.protectOrder(order);
     options = options || {};
     var meta = getGuaranteedOrderCardMeta(order);
     var id = Number(order && order.id);
@@ -8426,11 +8437,11 @@ function buildGuaranteedOrderCardHtml(order, options) {
             (isCoordinator ? 'openGuaranteedOrderOwnerChat(' : (coordinatorId > 0 ? 'openGuaranteedOrderCoordinatorChat(' : 'openGuaranteedOrderSupport(')) + id + ')">' +
             window.escapeHTML(isCoordinator ? ownerLabel : (coordinatorId > 0 ? coordinatorLabel : getProjectUiText('gtContactManager', 'Contact manager'))) +
         '</button>';
-    var isAwaitingPayment = order.status === 'awaiting_payment' && !isCoordinator && !isArchivedView;
+    var isAwaitingPayment = order.status === 'awaiting_payment' && !order.payment_confirmation_pending && !isCoordinator && !isArchivedView;
     if (isAwaitingPayment) {
         if (order.payment_method === 'stars') {
-            actions = '<button type="button" class="btn btn-primary guaranteed-order-action" onclick="payGuaranteedOrderStars(' + id + ', this)">' +
-                window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay Stars')) + '</button>' + actions;
+            actions = '<button type="button" class="btn btn-primary guaranteed-order-action guaranteed-order-action--pay" onclick="payGuaranteedOrderStars(' + id + ', this)">' +
+                window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay {stars} Stars', { stars: Number(order.stars_amount) || window.GuaranteedStars.prices().stars })) + '</button>' + actions;
         }
         actions += '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
             window.escapeHTML(getProjectUiText('gtCancelOrder', 'Cancel')) + '</button>';
@@ -8463,7 +8474,8 @@ function buildGuaranteedOrderCardHtml(order, options) {
         : '';
 
     var hasArchiveAction = isCompleted && !isArchivedView && !isCoordinator;
-    var actionsClass = 'guaranteed-order-card__actions' + (hasArchiveAction || isAwaitingPayment ? '' : ' guaranteed-order-card__actions--single');
+    var actionsClass = 'guaranteed-order-card__actions' + (isAwaitingPayment ? ' guaranteed-order-card__actions--awaiting' : '')
+        + (hasArchiveAction || isAwaitingPayment ? '' : ' guaranteed-order-card__actions--single');
     var badge = '<span class="guaranteed-order-card__badge">' + window.escapeHTML(meta.badge) + '</span>';
     if (order.can_adjust_day === true && !isArchivedView) {
         badge = '<button type="button" class="guaranteed-order-card__badge guaranteed-order-card__badge--editable" onclick="openPrivateOrderDayModal(' + id + ')" aria-label="' +
@@ -8481,9 +8493,9 @@ function buildGuaranteedOrderCardHtml(order, options) {
                 '</div>' +
             '</div>' +
             codeRow +
-            (order.payment_method === 'stars' ? '<p class="guaranteed-order-card__price">$' +
-                window.escapeHTML(String(Number(order.amount_usd) || 23)) + ' · ⭐️ ' +
-                window.escapeHTML(String(Number(order.stars_amount) || window.GuaranteedStars.prices().stars)) + ' Stars</p>' : '') +
+            (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? '<p class="guaranteed-order-card__price">⭐️' +
+                window.escapeHTML(String(Number(order.stars_amount) || window.GuaranteedStars.prices().stars)) + ' ~ $' +
+                window.escapeHTML(String(Number(order.amount_usd) || 23)) + '</p>' : '') +
             '<p class="guaranteed-order-card__hint">' + window.escapeHTML(meta.hint) + '</p>' +
             progress +
             '<dl class="guaranteed-order-card__dates">' +
@@ -8505,7 +8517,7 @@ function renderGuaranteedOrdersSection(container) {
 
     function paintOrders(orders) {
         if (!container.contains(section)) return;
-        var safeOrders = Array.isArray(orders) ? orders : [];
+        var safeOrders = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(orders) : (Array.isArray(orders) ? orders : []);
         if (typeof window.deferUntilProjectsScrollIdle === 'function' && window.deferUntilProjectsScrollIdle(
             'guaranteed-orders',
             function() { paintOrders(safeOrders.slice()); }
@@ -8551,29 +8563,37 @@ function renderGuaranteedOrdersSection(container) {
     });
 }
 
-async function loadVisibleGuaranteedOrders(forceRefresh) {
+async function loadVisibleGuaranteedOrders(forceRefresh, options) {
+    options = options || {};
     var now = Date.now();
     if (!forceRefresh && _gtActiveOrdersCache && (now - _gtActiveOrdersCacheAt) < 30000) {
-        return _gtActiveOrdersCache;
+        return window.GuaranteedStars ? window.GuaranteedStars.protectOrders(_gtActiveOrdersCache) : _gtActiveOrdersCache;
     }
-    if (_gtActiveOrdersInFlight) return _gtActiveOrdersInFlight;
+    if (_gtActiveOrdersInFlight && !options.freshRequest) return _gtActiveOrdersInFlight;
+    var generation = ++_gtActiveOrdersReadGeneration;
     var request = (async function() {
+        var controller = options.timeoutMs ? new AbortController() : null;
+        var timeout = controller && setTimeout(function() { controller.abort(); }, options.timeoutMs);
         try {
             var apiBase = (window.App && window.App.API_BASE) || window.API_BASE || '';
             var initData = (typeof getTelegramInitDataRaw === 'function')
                 ? getTelegramInitDataRaw()
                 : ((window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '');
-            var resp = await fetch(apiBase + '/guaranteed-test-orders/mine?init_data=' + encodeURIComponent(initData));
+            var resp = await fetch(apiBase + '/guaranteed-test-orders/mine?init_data=' + encodeURIComponent(initData), {
+                signal: controller ? controller.signal : undefined, cache: 'no-store'
+            });
             var data = await resp.json();
-            if (data && data.status === 'success' && Array.isArray(data.orders)) {
-                _gtActiveOrdersCache = data.orders;
+            if (generation === _gtActiveOrdersReadGeneration && resp.ok && data && data.status === 'success' && Array.isArray(data.orders)) {
+                _gtActiveOrdersCache = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(data.orders) : data.orders;
                 _gtActiveOrdersCacheAt = Date.now();
-                return _gtActiveOrdersCache;
+                return window.GuaranteedStars ? window.GuaranteedStars.protectOrders(_gtActiveOrdersCache) : _gtActiveOrdersCache;
             }
         } catch (e) {
             console.warn('Failed to load guaranteed orders:', e);
+        } finally {
+            if (timeout) clearTimeout(timeout);
         }
-        return _gtActiveOrdersCache || [];
+        return window.GuaranteedStars ? window.GuaranteedStars.protectOrders(_gtActiveOrdersCache) : (_gtActiveOrdersCache || []);
     })();
     _gtActiveOrdersInFlight = request;
     try {
@@ -8622,24 +8642,31 @@ function getGuaranteedOrderById(orderId) {
     var active = Array.isArray(_gtActiveOrdersCache) ? _gtActiveOrdersCache : [];
     var archived = Array.isArray(_gtArchivedOrdersCache) ? _gtArchivedOrdersCache : [];
     var all = active.concat(archived);
-    return all.find(function (order) { return Number(order && order.id) === Number(orderId); }) || null;
+    var order = all.find(function (row) { return Number(row && row.id) === Number(orderId); }) || null;
+    return window.GuaranteedStars ? window.GuaranteedStars.protectOrder(order) : order;
 }
 
 async function payGuaranteedOrderStars(orderId, button) {
     var order = getGuaranteedOrderById(orderId);
-    if (!order || order.payment_method !== 'stars' || order.status !== 'awaiting_payment' || order.is_coordinator) return;
+    if (!order || order.payment_confirmation_pending || order.payment_method !== 'stars' || order.status !== 'awaiting_payment' || order.is_coordinator) return;
     return window.GuaranteedStars.pay(order, { button: button });
 }
 window.payGuaranteedOrderStars = payGuaranteedOrderStars;
 
 async function cancelUnpaidPrivateOrder(orderId, button) {
+    var order = getGuaranteedOrderById(orderId);
+    if (order && (order.payment_confirmation_pending || order.status !== 'awaiting_payment')) return;
     if (button.disabled) return;
     button.disabled = true;
     try {
         var result = await window.cancelGuaranteedTestOrder(orderId);
         if (!result.ok) throw new Error('cancel_failed');
+        var remainingOrders = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
         invalidateGuaranteedOrdersCache();
-        await loadVisibleGuaranteedOrders(true);
+        _gtActiveOrdersCache = remainingOrders;
+        await loadVisibleGuaranteedOrders(true, { freshRequest: true, timeoutMs: 5000 });
+        // The cancellation response is authoritative even if the refresh failed.
+        _gtActiveOrdersCache = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
         if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
     } catch (_) {
         if (typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));

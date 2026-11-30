@@ -2164,15 +2164,23 @@
 /* Telegram Stars checkout: actions scroll together on compact screens. */
 .gtw-stars-payment .gtw-body { padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 .gtw-stars-payment .gtw-back-btn { font-size: 32px; line-height: 1; }
-.gtw-stars-total { color: #f5cc65; font-size: 18px; font-weight: 650; margin: 8px 0 20px; }
+.gtw-stars-tariff { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 18px; }
+.gtw-stars-total-label { font-size: 12px; color: var(--text-secondary, #aab4c4); }
+.gt-stars-conversion { display: inline-flex; align-items: center; gap: 8px; color: #fbbf24;
+    font-size: clamp(20px, 5.8vw, 25px); font-weight: 700; line-height: 1.3; white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+.gto-price-section .gto-price-value, .gto-price-section .gto-stars-price {
+    margin: 0; color: inherit; font: inherit; letter-spacing: inherit; line-height: inherit; }
+.gt-stars-conversion__approx { opacity: .8; font-size: .85em; }
 .gtw-stars-app-name { overflow-wrap: anywhere; color: var(--text-secondary, #aab4c4); }
-.gtw-stars-rule { padding: 12px 14px; border: 1px solid rgba(245, 204, 101, .18); border-radius: 12px;
-    background: rgba(245, 204, 101, .05); color: var(--text-secondary, #bac2ce); font-size: 13px; line-height: 1.5; margin: 16px 0; }
+.gtw-stars-rule { padding: 0; border: 0; border-radius: 0; background: none;
+    color: var(--text-tertiary, #717C89); font-size: 12px; line-height: 1.5; margin: 14px 2px; }
+
 .gtw-stars-manager { display: block; width: 100%; min-height: 48px; margin-top: 10px; padding: 10px 14px;
     border: 1px solid var(--gt-hairline); border-radius: 10px; background: var(--gt-surface-raised);
     color: var(--text-primary, #f4f6f8); font: inherit; cursor: pointer; }
 .gtw-stars-manager-hint { margin: 8px 0 0; text-align: center; color: var(--text-secondary, #aab4c4); font-size: 12px; line-height: 1.5; }
-.guaranteed-order-card__price { color: #f5cc65; font-weight: 600; font-size: 14px; margin: 0 0 10px; }
+.guaranteed-order-card__price { color: #fbbf24; font-weight: 600; font-size: 14px; margin: 0 0 10px; }
 
 /* Neutral close action shared with the existing order status dialog. */
 .gtw-payment-flow-cancel { width: 100%; min-height: 44px; border: none; background: transparent;

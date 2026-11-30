@@ -456,37 +456,9 @@ function isScreenshotProofUploadPending(appId) {
     return !!pending && (pending === true || _isCheckinProofContextCurrent(pending));
 }
 
-function getCheckinProofRetryDraft(test) {
-    if (!test || isScreenshotProofUploadPending(test.id)) return null;
-    var modes = ['standard', 'buffer_catchup'];
-    for (var i = 0; i < modes.length; i += 1) {
-        var draft = _checkinProofRetryDrafts.get(_proofDraftKey(test.progress_id, modes[i]));
-        if (!draft || Number(draft.appId) !== Number(test.id) || !_isCheckinProofContextCurrent(draft, test)) continue;
-        // A later server refresh can confirm a daily screenshot whose reply was lost.
-        if (test.status === 'done' && modes[i] === 'standard'
-            && !draft.catchupRequested && (!draft.reportKind || draft.reportKind === 'screenshot')) continue;
-        return draft;
-    }
-    return null;
-}
-
-async function retryCheckinProofUpload(appId) {
-    var draft = getCheckinProofRetryDraft(_checkinProofTest(appId));
-    if (!draft) return false;
-    if (draft.deliveryUncertain) {
-        _checkinProofPendingAppIds[Number(appId)] = draft;
-        if (typeof renderTests === 'function') renderTests(true);
-        var receipt = await _waitForReportReceipt(draft);
-        if (!_isCheckinProofContextCurrent(draft)) { _releaseCheckinProofJob(draft); return false; }
-        if (_finishRecoveredReport(draft, receipt)) return true;
-        _releaseCheckinProofJob(draft);
-        if (typeof renderTests === 'function') renderTests(true);
-        if (receipt && ['processing', 'staged'].indexOf(receipt.report_state) >= 0) return false;
-    }
-    return openCheckinProofUploadModal(appId, {
-        submissionMode: draft.submissionMode,
-        catchupRequested: draft.catchupRequested,
-    });
+function isReportConfirmationPending(appId) {
+    var job = _checkinProofPendingAppIds[Number(appId || 0)];
+    return !!(job && job.checkingReceipt && isScreenshotProofUploadPending(appId));
 }
 
 function chooseCheckinProofFile(source) {
@@ -961,6 +933,40 @@ async function _postCheckinProofScreenshot(url, form, onProgress, job) {
     }
 }
 
+async function _reconcileUnconfirmedReport(job) {
+    try {
+        var unconfirmedReads = 0;
+        while (_checkinProofPendingAppIds[job.appId] === job && _isCheckinProofContextCurrent(job)) {
+            var receipt = await _readReportReceipt(job);
+            if (_checkinProofPendingAppIds[job.appId] !== job || !_isCheckinProofContextCurrent(job)) return;
+            if (_finishRecoveredReport(job, receipt)) return;
+            var test = _checkinProofTest(job.appId);
+            if (test.status === 'done' && job.submissionMode === 'standard'
+                && !job.catchupRequested && job.reportKind === 'screenshot') {
+                _checkinProofRetryDrafts.delete(job.draftKey);
+                _clearCheckinProofKey(job.progressId);
+                return;
+            }
+            if (receipt && receipt.report_state === 'ready_to_retry') break;
+            // Only missing confirmations count against the wait budget.
+            // An explicit processing response means the server still owns the job.
+            var processing = receipt && ['processing', 'staged'].indexOf(receipt.report_state) >= 0;
+            unconfirmedReads = processing ? 0 : unconfirmedReads + 1;
+            if (unconfirmedReads >= 12) break;
+            await new Promise(function(resolve) { setTimeout(resolve, 5000); });
+        }
+        if (_checkinProofPendingAppIds[job.appId] === job && _isCheckinProofContextCurrent(job)
+            && typeof showToast === 'function') {
+            showToast(window.t('checkinProofConfirmationPending', {}, lang), 5000);
+        }
+    } finally {
+        if (_checkinProofPendingAppIds[job.appId] === job) {
+            _releaseCheckinProofJob(job);
+            if (typeof renderTests === 'function') renderTests(true);
+        }
+    }
+}
+
 async function _runCheckinProofUploadJob(job) {
     var confirmedResult = null;
     var confirmsDailyCheckin = false;
@@ -1023,7 +1029,7 @@ async function _runCheckinProofUploadJob(job) {
             if (code === 'proof_source_conflict' || code === 'invalid_idempotency_key') _clearCheckinProofKey(job.progressId);
             if (['open_required', 'open_invalid', 'open_mismatch', 'open_expired', 'day_boundary_moved'].indexOf(code) !== -1
                 && typeof invalidateCheckinOpenToken === 'function') invalidateCheckinOpenToken(job.appId);
-            throw { isApiError: true, retryable: sent.retryable,
+            throw { isApiError: true, retryable: sent.retryable, uncertain: response.status >= 500 && sent.retryable,
                 payload: result || { code: 'checkinProofUploadFailed' } };
         }
         confirmedResult = result;
@@ -1064,14 +1070,8 @@ async function _runCheckinProofUploadJob(job) {
             return;
         }
         var payload = error && error.isApiError ? error.payload : { code: error && error.message === 'report_upload_timeout' ? 'report_upload_timeout' : 'network_error' };
-        var ambiguous = !(error && error.isApiError) || ['report_upload_failed', 'report_server_response_invalid',
+        var ambiguous = !(error && error.isApiError) || error.uncertain || ['report_upload_failed', 'report_server_response_invalid',
             'report_confirmation_pending', 'proof_attach_incomplete', 'network_error', 'report_upload_timeout'].indexOf(payload.code) >= 0;
-        if (ambiguous) {
-            var receipt = payload.code === 'report_confirmation_pending' ? null : await _waitForReportReceipt(job);
-            if (!_isCheckinProofContextCurrent(job)) { _releaseCheckinProofJob(job); return; }
-            if (_finishRecoveredReport(job, receipt)) return;
-        }
-        job.deliveryUncertain = ambiguous;
         if (['duplicate_screenshot_in_run', 'duplicate_screenshot_selected', 'report_image_unreadable'].indexOf(payload.code) >= 0) {
             var indices = payload.details && (payload.details.duplicate_indices || payload.details.invalid_indices);
             // Older servers cannot identify an album member. Never mark good
@@ -1092,13 +1092,22 @@ async function _runCheckinProofUploadJob(job) {
         } else {
             _checkinProofRetryDrafts.delete(draftKey);
         }
-        _setCheckinProofBackgroundCard(job.appId, false);
-        if (typeof showToast === 'function') {
-            showToast(job.deliveryUncertain ? window.t('checkinProofConfirmationPending', {}, lang)
-                : _checkinProofErrorMessage(payload) + '\n' + window.t('checkinProofBackgroundRetry', {}, lang), 5000);
+        if (ambiguous) {
+            job.checkingReceipt = true;
+            if (typeof renderTests === 'function') renderTests(true);
+            _reconcileUnconfirmedReport(job).catch(function(error) {
+                console.warn('Report receipt check failed:', error);
+            });
+        } else {
+            _setCheckinProofBackgroundCard(job.appId, false);
+            if (typeof showToast === 'function') {
+                var hint = _checkinProofRetryDrafts.has(draftKey)
+                    ? '\n' + window.t('checkinProofBackgroundRetry', {}, lang) : '';
+                showToast(_checkinProofErrorMessage(payload) + hint, 5000);
+            }
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
         }
         setTimeout(function() { if (typeof loadTasks === 'function') loadTasks(true).catch(function() {}); }, 300);
-        if (!job.deliveryUncertain && tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
     }
 }
 
@@ -1164,5 +1173,4 @@ window.handleCheckinProofFileSelected = handleCheckinProofFileSelected;
 window.removeCheckinProofFile = removeCheckinProofFile;
 window.submitCheckinProofScreenshot = submitCheckinProofScreenshot;
 window.isScreenshotProofUploadPending = isScreenshotProofUploadPending;
-window.getCheckinProofRetryDraft = getCheckinProofRetryDraft;
-window.retryCheckinProofUpload = retryCheckinProofUpload;
+window.isReportConfirmationPending = isReportConfirmationPending;

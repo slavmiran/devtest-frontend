@@ -1278,21 +1278,22 @@
         }));
     }
 
-    async function hydrate(appId) {
+    async function hydrate(appId, force) {
         var safeAppId = Number(appId || 0);
         var current = getCacheEntry(safeAppId);
-        if (current && current.loading) return;
-        if (current && !current.error && (Date.now() - current.loadedAt) < CACHE_TTL_MS) return;
+        if (!force && current && current.loading) return;
+        if (!force && current && !current.error && (Date.now() - current.loadedAt) < CACHE_TTL_MS) return;
         var previous = current && !current.error ? current : null;
-        cache.set(safeAppId, {
+        var loadingEntry = {
             loadedAt: previous ? previous.loadedAt : 0,
             loading: true,
             error: false,
             control: previous ? previous.control : [],
             others: previous ? previous.others : [],
             catchupByProgress: previous ? previous.catchupByProgress : {},
-        });
-        if (!previous) {
+        };
+        cache.set(safeAppId, loadingEntry);
+        if (!previous && !force) {
             try {
                 paint(safeAppId);
             } catch (error) {
@@ -1311,6 +1312,7 @@
                     : Promise.resolve({ items: [] });
 
                 var results = await Promise.all([testersPromise, screenshotsPromise]);
+                if (cache.get(safeAppId) !== loadingEntry) return;
                 var thumbnailByProofId = {};
                 (results[1].items || []).forEach(function (shot) {
                     var proofId = Number(shot.proof_id || 0);
@@ -1373,6 +1375,7 @@
                 });
 
                 await attachFeedbackStatuses(control.concat(others));
+            if (cache.get(safeAppId) !== loadingEntry) return;
             var contentChanged = !previous
                 || JSON.stringify(previous.control || []) !== JSON.stringify(control)
                 || JSON.stringify(previous.others || []) !== JSON.stringify(others)
@@ -1383,6 +1386,7 @@
             });
             if (contentChanged) paint(safeAppId);
         } catch (error) {
+            if (cache.get(safeAppId) !== loadingEntry) return;
             console.warn('Project today hydration failed:', error);
             cache.set(safeAppId, previous
                 ? {
@@ -1394,7 +1398,7 @@
                     catchupByProgress: previous.catchupByProgress || {},
                 }
                 : { loadedAt: Date.now(), loading: false, error: true, control: [], others: [] });
-            if (!previous) paint(safeAppId);
+            if (!previous && !force) paint(safeAppId);
         }
         loadPendingThumbnails(safeAppId);
     }
@@ -5923,7 +5927,8 @@
             var days = (current.requestedDays || []).slice();
             if (days.indexOf(day) === -1) days.push(day);
             var rows = (current.requests || []).filter(function (row) { return Number(row.missed_testing_day) !== day; });
-            rows.push({ id: Number(request.request_id), missed_testing_day: day, state: 'requested' });
+            rows.push({ id: Number(request.request_id), missed_testing_day: day, state: 'requested',
+                requested_at: request.requested_at });
             var states = Object.assign({}, current.states || {});
             states[String(day)] = 'requested';
             var next = {
@@ -6149,8 +6154,16 @@
             if (!response.ok || payload.status !== 'success') throw new Error(payload.error || payload.detail || 'catchup_request_failed');
             if (typeof showToast === 'function') showToast(text('pcCatchupRequestSent', 'Proof request sent'));
             window.pcCloseCatchupProofRequestDialog();
-            deleteCacheEntry(Number(appId));
-            hydrate(appId);
+            var receipt = payload.request || {};
+            if (receipt.state === 'requested') {
+                window.pcApplySmartPingCatchups(appId, [{
+                    tester_id: testerId,
+                    day: receipt.missed_testing_day || missedDay,
+                    request_id: receipt.id,
+                    requested_at: receipt.requested_at,
+                }]);
+            }
+            hydrate(appId, true);
         } catch (_) {
             if (typeof showToast === 'function') showToast(text('pcCatchupRequestFailed', 'Could not request proof'));
             if (submit) {
@@ -6173,8 +6186,7 @@
             var payload = await response.json();
             if (!response.ok || payload.status !== 'success') throw new Error(payload.error || payload.detail || 'catchup_close_failed');
             if (typeof showToast === 'function') showToast(text('pcCatchupClosed', 'Proof request closed'));
-            deleteCacheEntry(Number(appId));
-            hydrate(appId);
+            hydrate(appId, true);
         } catch (_) {
             if (typeof showToast === 'function') showToast(text('pcCatchupCloseFailed', 'Could not close proof request'));
         }

@@ -56,8 +56,15 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
             }
             if (url.pathname.endsWith('/guaranteed-test-orders/mine')) {
                 state.reads++;
+                if (state.failMine) return route.fulfill({ status: 503, json: { status: 'error' } });
                 if (state.paidOnRead && state.reads >= state.paidOnRead) state.orders = state.orders.map(row => ({ ...row, status: 'paid' }));
-                return route.fulfill({ json: { status: 'success', orders: state.orders } });
+                if (state.paidAt && Date.now() >= state.paidAt) state.orders = state.orders.map(row => ({ ...row, status: 'paid' }));
+                const rows = structuredClone(state.orders);
+                if (state.nextMineDelay) {
+                    const delay = state.nextMineDelay; state.nextMineDelay = 0; state.delayedMineStarted = true;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+                return route.fulfill({ json: { status: 'success', orders: rows } });
             }
             if (/\/guaranteed-test-orders\/\d+\/cancel$/.test(url.pathname)) {
                 state.orders = [];
@@ -91,6 +98,35 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
         const forbidden = await page.locator(selector).innerText();
         assert(!/paypal|crypto|binance|bybit|крипт|реквизит|загруз.*чек|devtesthub\.app|\$20/i.test(forbidden), forbidden);
     }
+    async function projectsSurface(page) {
+        await page.evaluate(() => {
+            window.reconcileProjectsView = () => {
+                const container = document.getElementById('projects-list'); container.innerHTML = '';
+                renderGuaranteedOrdersSection(container);
+            };
+            window.switchTab = tab => {
+                document.querySelectorAll('.tab-content').forEach(el => el.classList.toggle('active', el.id === 'tab-' + tab));
+                reconcileProjectsView();
+            };
+        });
+    }
+    async function showOrders(page, orders) {
+        await projectsSurface(page);
+        await page.evaluate(orders => {
+            hideGuaranteedTestOfferModal(); hideGuaranteedTestWizardPayment();
+            hideGuaranteedTestWizardStep1(); hideGuaranteedTestWizardStep2();
+            window._gtActiveOrdersCache = orders;
+            window._gtActiveOrdersCacheAt = Date.now();
+            switchTab('projects');
+        }, orders);
+    }
+    async function alignedConversion(page, left, right) {
+        const a = await page.locator(left).boundingBox(), b = await page.locator(right).boundingBox();
+        assert(a.x + a.width < b.x, 'Stars should precede the approximate USD reference');
+        assert(Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 1, 'conversion must share a horizontal center');
+        assert.equal(await page.locator(left).evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
+        assert.equal(await page.locator(right).evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
+    }
     try {
         for (const language of ['ru', 'en']) for (const width of [360, 390, 430]) {
             const { page, state } = await fixture(language, width);
@@ -98,14 +134,17 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 await page.evaluate(() => showGuaranteedTestOfferModal());
                 await page.waitForFunction(() => App.privateTestStarsPrice === 1800 && App.privateTestStarsConfirmedApiBase);
                 assert.equal(await page.locator('.gto-price-value').innerText(), '$23');
-                assert.match(await page.locator('.gto-stars-price').innerText(), /1800 Stars/);
+                assert.equal(await page.locator('.gto-stars-price').innerText(), '⭐️1800');
+                await alignedConversion(page, '.gto-stars-price', '.gto-price-value');
                 await noOverflow(page, '#guaranteed-test-offer-overlay');
                 await page.screenshot({ path: path.join(output, `${language}-${width}-offer.png`) });
                 await page.evaluate(() => hideGuaranteedTestOfferModal());
                 await payment(page);
                 await noOverflow(page, '#guaranteed-test-wizard-payment-overlay');
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
-                assert.match(await page.locator('#gtw-stars-total').innerText(), /1800 Stars/);
+                assert.equal(await page.locator('#gtw-stars-total').innerText(), '⭐️1800');
+                await alignedConversion(page, '#gtw-stars-total', '#gtw-stars-usd');
+                assert(!/с сопровождением|managed closed testing/.test(await page.locator('.gtw-plan-features').innerText()));
                 assert.equal(await page.locator('#gtw-method-crypto, #gtw-method-paypal, #gtw-method-rub, #gtw-crypto-exit-overlay, #gtw-payment-flow-overlay, #gtw-flow-proof-input').count(), 0);
                 await page.locator('#gtw-manager-btn').scrollIntoViewIfNeeded();
                 await page.screenshot({ path: path.join(output, `${language}-${width}-payment.png`) });
@@ -114,6 +153,27 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 assert(message.includes('Fixture App') && !/paypal|crypto|bank|крипт|devtesthub\.app/i.test(message));
                 assert(await page.evaluate(() => handleGuaranteedTestWizardBack()));
                 assert(await page.locator('#guaranteed-test-wizard-step2-overlay').isVisible());
+                state.orders = [makeOrder()];
+                await showOrders(page, state.orders);
+                const card = page.locator('[data-gt-order-id="51"]');
+                await noOverflow(page, '[data-gt-order-id="51"]');
+                assert.equal(await card.locator('.guaranteed-order-card__price').innerText(), '⭐️1800 ~ $23');
+                const bounds = await card.locator('.guaranteed-order-action').evaluateAll(nodes => nodes.map(node => {
+                    const rect = node.getBoundingClientRect();
+                    return { x: rect.x, y: rect.y, width: rect.width, right: rect.right, bottom: rect.bottom, overflow: node.scrollWidth > node.clientWidth + 1 };
+                }));
+                const [pay, manager, cancel] = bounds;
+                assert(!bounds.some(rect => rect.overflow));
+                assert(Math.abs(pay.x - manager.x) < 1 && Math.abs(pay.right - cancel.right) < 1);
+                assert(Math.abs(manager.y - cancel.y) < 1 && manager.y >= pay.bottom + 7);
+                assert(cancel.x >= manager.right + 7 && Math.abs(manager.width - cancel.width) < 1);
+                assert.match(await card.locator('.guaranteed-order-action--pay').innerText(), /1800 Stars/);
+                await card.screenshot({ path: path.join(output, `${language}-${width}-awaiting.png`), animations: 'disabled' });
+                state.orders = [makeOrder({ status: 'paid' })];
+                await showOrders(page, state.orders);
+                assert.equal(await card.locator('.guaranteed-order-card__price').count(), 0);
+                assert.equal(await card.locator('.guaranteed-order-action--pay').count(), 0);
+                await card.screenshot({ path: path.join(output, `${language}-${width}-paid.png`), animations: 'disabled' });
                 assert.deepEqual(state.errors, []);
                 checks++;
             } finally { await page.close(); }
@@ -139,30 +199,40 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
             const { page, state } = await fixture('en');
             try {
                 await payment(page);
-                // Use a compact real projects surface while leaving actual cards/cache/focus code active.
+                await projectsSurface(page);
                 await page.evaluate(() => {
-                    window.reconcileProjectsView = () => {
-                        const container = document.getElementById('projects-list'); container.innerHTML = '';
-                        renderGuaranteedOrdersSection(container);
-                    };
-                    window.switchTab = tab => {
-                        document.querySelectorAll('.tab-content').forEach(el => el.classList.toggle('active', el.id === 'tab-' + tab));
-                        reconcileProjectsView();
-                    };
+                    window.stalePaymentPaints = [];
+                    new MutationObserver(() => {
+                        const tab = document.getElementById('tab-projects');
+                        if (tab.classList.contains('active') && tab.querySelector('[onclick^="payGuaranteedOrderStars"]')) stalePaymentPaints.push(tab.innerText);
+                    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
                 });
                 await page.locator('#gtw-pay-btn').click();
                 await page.waitForFunction(() => invoiceCallbacks.length === 1);
                 const before = state.reads;
                 state.paidOnRead = before + 3;
                 await page.evaluate(() => invoiceCallbacks[0]('paid'));
+                await page.waitForFunction(() => App.pendingPaidOrderId === 51);
+                assert(await page.locator('#guaranteed-test-wizard-payment-overlay').isVisible());
+                assert.match(await page.locator('#gtw-pay-btn').innerText(), /Confirming payment/);
+                assert(await page.locator('#gtw-pay-btn').isDisabled());
+                assert.equal(await page.evaluate(() => document.getElementById('tab-projects').classList.contains('active')), false);
                 await page.waitForFunction(() => !localStorage.getItem('dt_gt_wizard_draft') && document.getElementById('tab-projects').classList.contains('active'));
-                await page.waitForFunction(() => !document.getElementById('gtw-pay-btn').disabled);
-                assert(state.reads >= before + 3, 'webhook reconciliation needs immediate + two short retries');
+                assert(state.reads >= before + 3, 'wait for webhook persistence before opening projects');
                 assert.equal(await page.evaluate(() => _gtActiveOrdersCache[0].status), 'paid');
                 assert(await page.locator('[data-gt-order-id="51"]').isVisible());
                 assert.match(await page.locator('#private-order-confirmation').innerText(), /Stars received/);
                 assert(!/verify.*payment|receipt received/i.test(await page.locator('#private-order-confirmation').innerText()));
                 assert.deepEqual(await page.evaluate(() => haptics), ['success']);
+                state.paidOnRead = null;
+                state.orders = [makeOrder()]; // Simulate a late response with a pre-settlement snapshot.
+                await page.evaluate(async () => {
+                    await loadVisibleGuaranteedOrders(true, { freshRequest: true });
+                    await openProjectsTab();
+                });
+                assert.equal(await page.evaluate(() => _gtActiveOrdersCache[0].status), 'paid');
+                assert.deepEqual(await page.evaluate(() => stalePaymentPaints), []);
+                assert.equal(await page.locator('[data-gt-order-id="51"] .guaranteed-order-card__price').count(), 0);
                 assert.deepEqual(state.errors, []);
                 checks++;
             } finally { await page.close(); }
@@ -182,6 +252,10 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 assert(!result[1].includes('payGuaranteedOrderStars') && result[1].includes('cancelUnpaidPrivateOrder'));
                 for (const html of result) assert(!/upload|proof|paypal|реквизит|загруз.*чек/i.test(html));
                 assert(result[2].includes('Оплачено · Подготовка команды'));
+                assert(!result[2].includes('guaranteed-order-card__price'));
+                for (const status of ['in_progress', 'completed']) {
+                    assert(!(await page.evaluate(order => buildGuaranteedOrderCardHtml(order), makeOrder({ status }))).includes('guaranteed-order-card__price'));
+                }
                 await page.evaluate(() => { delete Telegram.WebApp.openInvoice; });
                 await page.locator('#gtw-pay-btn').click();
                 await page.waitForFunction(() => telegramLinks.includes('https://t.me/$fixture'));
@@ -197,6 +271,48 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.includes('1800'));
                 assert.equal(await page.locator('#gtw-stars-usd').innerText(), '$23');
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
+                checks++;
+            } finally { await page.close(); }
+        }
+        {
+            const { page, state } = await fixture('ru', 360);
+            try {
+                await payment(page);
+                await projectsSurface(page);
+                await page.locator('#gtw-pay-btn').click();
+                await page.waitForFunction(() => invoiceCallbacks.length === 1);
+                state.paidAt = Date.now() + 9000;
+                await page.evaluate(() => invoiceCallbacks[0]('paid'));
+                await page.waitForFunction(() => document.getElementById('tab-projects').classList.contains('active'), null, { timeout: 11000 });
+                const card = page.locator('[data-gt-order-id="51"]');
+                assert.match(await card.innerText(), /Оплата получена · Обновляем статус/);
+                assert.equal(await card.locator('[onclick^="payGuaranteedOrderStars"], [onclick^="cancelUnpaidPrivateOrder"]').count(), 0);
+                assert.equal(await card.locator('.guaranteed-order-card__price').count(), 0);
+                assert.equal(await page.evaluate(() => App.pendingPaidOrderId), 51);
+                const before = state.invoices.length;
+                await page.evaluate(() => payGuaranteedOrderStars(51, document.createElement('button')));
+                assert.equal(state.invoices.length, before, 'received payment cannot open another invoice');
+                await page.waitForFunction(() => _gtActiveOrdersCache[0].status === 'paid', null, { timeout: 5000 });
+                assert.match(await card.innerText(), /Оплачено · Подготовка команды/);
+                assert.equal(await page.evaluate(() => App.pendingPaidOrderId || null), null);
+                assert.deepEqual(state.errors, []);
+                checks++;
+            } finally { await page.close(); }
+        }
+        {
+            const { page, state } = await fixture('ru', 360);
+            try {
+                state.orders = [makeOrder()];
+                await showOrders(page, state.orders);
+                state.nextMineDelay = 500;
+                await page.evaluate(() => { window.oldOrderRead = loadVisibleGuaranteedOrders(true, { freshRequest: true }); });
+                while (!state.delayedMineStarted) await new Promise(resolve => setTimeout(resolve, 10));
+                await page.locator('[onclick^="cancelUnpaidPrivateOrder"]').click();
+                await page.evaluate(() => oldOrderRead);
+                await page.waitForFunction(() => !document.querySelector('[data-gt-order-id="51"]'));
+                assert.equal(await page.evaluate(() => _gtActiveOrdersCache.length), 0, 'late reads cannot resurrect a cancelled order');
+                assert.deepEqual(state.orders, []);
+                assert.deepEqual(state.errors, []);
                 checks++;
             } finally { await page.close(); }
         }
@@ -223,6 +339,20 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                     await cancelUnpaidPrivateOrder(51, document.getElementById('retry-order'));
                 });
                 assert.deepEqual(state.orders, []);
+                assert.deepEqual(state.errors, []);
+                checks++;
+            } finally { await page.close(); }
+        }
+        {
+            const { page, state } = await fixture('en');
+            try {
+                state.orders = [makeOrder(), makeOrder({ id: 52, status: 'paid' })];
+                await showOrders(page, state.orders);
+                state.failMine = true;
+                await page.locator('[data-gt-order-id="51"] [onclick^="cancelUnpaidPrivateOrder"]').click();
+                await page.waitForFunction(() => !document.querySelector('[data-gt-order-id="51"]'));
+                assert(await page.locator('[data-gt-order-id="52"]').isVisible(), 'a failed refresh must preserve other orders');
+                assert.equal(await page.evaluate(() => _gtActiveOrdersCache[0].id), 52);
                 assert.deepEqual(state.errors, []);
                 checks++;
             } finally { await page.close(); }

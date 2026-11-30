@@ -165,10 +165,10 @@
 /* ---- Price --------------------------------------------------- */
 
 .gto-price-section {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: baseline;
-    gap: 6px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
     margin-bottom: 20px;
     padding: 14px 16px;
     background: var(--gt-surface);
@@ -186,7 +186,6 @@
 }
 
 .gto-price-label {
-    grid-column: 1 / -1;
     font-size: 14px;
     font-weight: 400;
     line-height: 19px;
@@ -252,13 +251,13 @@
 
 .gto-footnote {
     margin: 0;
-    padding: 12px 14px;
-    background: var(--gt-surface-sunken);
-    border-left: 2px solid var(--accent-primary, #4C8DFF);
-    border-radius: 0 10px 10px 0;
-    font-size: 13px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    font-size: 12px;
     line-height: 18px;
-    color: var(--text-secondary, #AEB7C2);
+    color: var(--text-tertiary, #717C89);
 }
 
 /* ---- CTA ----------------------------------------------------- */

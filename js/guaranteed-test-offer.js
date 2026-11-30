@@ -33,8 +33,8 @@
             'Если доступ к production не получен, мы вернем Stars.'
         ],
         footnote: [
-            'Per Telegram rules, payments inside the bot are accepted only in Telegram Stars.',
-            'По правилам Telegram оплата внутри бота принимается только в Telegram Stars.'
+            'Inside the bot, we accept payments in Stars, in line with Telegram rules.',
+            'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'
         ],
         cta: ['Add your app', 'Добавить приложение'],
         close: ['Close', 'Закрыть']
@@ -87,8 +87,11 @@
                     <p class="gto-lead">${t('lead')}</p>
 
                     <div class="gto-price-section">
-                        <span class="gto-price-value">$${window.GuaranteedStars.prices().usd}</span>
-                        <p class="gto-stars-price">⭐️ ${window.GuaranteedStars.prices().stars} Stars</p>
+                        <div class="gt-stars-conversion">
+                            <span class="gto-stars-price">⭐️${window.GuaranteedStars.prices().stars}</span>
+                            <span class="gt-stars-conversion__approx">~</span>
+                            <span class="gto-price-value">$${window.GuaranteedStars.prices().usd}</span>
+                        </div>
                         <p class="gto-price-label">${t('priceNote')}</p>
                     </div>
 
@@ -194,7 +197,7 @@
         if (!overlay) return;
         var price = window.GuaranteedStars.prices();
         overlay.querySelector('.gto-price-value').textContent = '$' + price.usd;
-        overlay.querySelector('.gto-stars-price').textContent = '⭐️ ' + price.stars + ' Stars';
+        overlay.querySelector('.gto-stars-price').textContent = '⭐️' + price.stars;
     }
     window.addEventListener('private-test-price-updated', refreshOfferPrice);
 

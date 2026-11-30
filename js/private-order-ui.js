@@ -4,13 +4,16 @@
     function text(key, vars) { return getProjectUiText(key, key, vars || {}); }
     function escape(value) { return window.escapeHTML(String(value || '')); }
     function remember(order) {
+        if (window.GuaranteedStars) order = window.GuaranteedStars.protectOrder(order);
         var rows = Array.isArray(window._gtActiveOrdersCache) ? window._gtActiveOrdersCache.slice() : [];
         var index = rows.findIndex(function(row) { return Number(row.id) === Number(order.id); });
         if (index < 0) rows.unshift(order);
         else rows[index] = Object.assign({}, rows[index], order);
-        window._gtActiveOrdersCache = rows;
+        window._gtActiveOrdersCache = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(rows) : rows;
         window._gtActiveOrdersCacheAt = Date.now();
     }
+    window.rememberPrivateOrder = remember;
+
     function close(id, focusId) {
         var overlay = document.getElementById(id);
         if (overlay) overlay.remove();
@@ -48,11 +51,12 @@
     }
 
     window.showPrivateOrderConfirmation = function(order) {
+        if (window.GuaranteedStars) order = window.GuaranteedStars.protectOrder(order);
         var user = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user || {};
         var name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
         var body = '<p class="private-order-dialog__greeting">' + escape(name ? text('gtAcceptedHello', { name: name }) : text('gtAcceptedHelloFallback')) + '</p>' +
             '<p>' + escape(text('gtAcceptedIntro', { app: order.app_name, code: order.public_code })) + '</p>' +
-            '<div class="private-order-dialog__status">' + escape(text(order.payment_method === 'stars' ? 'gtAcceptedChecking' : 'gtStatusProcessing')) + '</div>' +
+            '<div class="private-order-dialog__status">' + escape(text(order.payment_confirmation_pending ? 'gtStatusPaymentReceived' : (order.payment_method === 'stars' ? 'gtAcceptedChecking' : 'gtStatusProcessing'))) + '</div>' +
             '<p>' + escape(text('gtAcceptedAccess')) + '</p>' +
             '<section class="private-order-dialog__guarantee"><h3>' + escape(text('gtGuaranteeTitle')) + '</h3>' +
             '<p>' + escape(text('gtGuaranteeWait')) + '</p><p>' + escape(text('gtGuaranteeEarly')) + '</p>' +
