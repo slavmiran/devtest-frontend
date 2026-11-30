@@ -3115,11 +3115,6 @@ function renderTests(force) {
         if (isScreenshotProofUploadPending) {
             card.className += ' card-screenshot-proof-upload-pending';
         }
-        const reportRetryDraft = typeof window.getCheckinProofRetryDraft === 'function'
-            ? window.getCheckinProofRetryDraft(test) : null;
-        const reportRetryHtml = reportRetryDraft
-            ? `<button type="button" class="test-report-retry" onclick="retryCheckinProofUpload(${Number(test.id)}); event.stopPropagation();"><span aria-hidden="true">↻</span> ${window.escapeHTML(window.t(reportRetryDraft.deliveryUncertain ? 'checkinProofCardUnconfirmed' : 'checkinProofCardRetry', {}, lang))}</button>`
-            : '';
         card.id = `test-card-${test.id}`;
         const safePackage = escapeInlineJsString(test.package || test.external_package_name || '');
         const safeOwnerUsername = escapeInlineJsString(test.owner_username || '');
@@ -3537,7 +3532,7 @@ function renderTests(force) {
             </div>
             <div class="screenshot-proof-upload-pending__status" role="status" aria-live="polite">
                 <span class="screenshot-proof-upload-pending__spinner" aria-hidden="true"></span>
-                <span>${window.escapeHTML(window.t('checkinProofCardUploading', {}, lang))}</span>
+                <span>${window.escapeHTML(window.t(window.isReportConfirmationPending?.(test.id) ? 'checkinProofCardProcessing' : 'checkinProofCardUploading', {}, lang))}</span>
             </div>
             <div class="screenshot-proof-upload-pending__hint">
                 ${window.escapeHTML(window.t('checkinProofCanTestNextApp', {}, lang))}
@@ -3551,7 +3546,6 @@ function renderTests(force) {
                 ${trailingHtml}
             </div>
             ${renderCompactMeta(null, test.active_testers_count, false, userTestingDay, test, { showTestersCount: false, extraParts: externalMetaChips.concat(controlProofCatchupChipHtml ? [controlProofCatchupChipHtml] : []).concat(window.PaidAppSetup ? PaidAppSetup.chips(test) : []) })}
-            ${reportRetryHtml}
             <div id="actions-${test.id}">
                 ${actionsHtml}
             </div>

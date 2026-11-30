@@ -23,7 +23,6 @@
         'guaranteed-test-wizard-step1-overlay',
         'guaranteed-test-wizard-step2-overlay',
         'guaranteed-test-wizard-payment-overlay',
-        'gtw-payment-flow-overlay',
         'gtw-license-guide-overlay',
         'gtw-license-modal-overlay',
         'gtw-crypto-exit-overlay',
@@ -71,8 +70,7 @@
         if (element.id === 'add-project-chooser-overlay') return element.classList.contains('is-open') && isElementDisplayed(element);
         if (element.id === 'dossier-hybrid-join-overlay') return element.classList.contains('is-active') && isElementDisplayed(element);
         if (element.id === 'guest-claim-welcome-overlay') return element.classList.contains('active');
-        if (element.id === 'gtw-payment-flow-overlay') return element.classList.contains('is-open');
-        if (element.id === 'gtw-crypto-exit-overlay' || element.id === 'gtw-start-gate-overlay') {
+        if (element.id === 'gtw-start-gate-overlay') {
             return element.classList.contains('is-open') && isElementDisplayed(element);
         }
         return isElementDisplayed(element);

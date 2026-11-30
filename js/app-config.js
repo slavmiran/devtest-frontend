@@ -271,6 +271,16 @@ async function ensureRuntimeConfigReady() {
 }
 
 function _applyRuntimeConfig(payload) {
+    window.App.privateTestPriceUsd = Number(payload.private_test_price_usd) || 23;
+    window.App.privateTestStarsPrice = Number(payload.private_test_stars_price) || 1750;
+    window.App.privateTestReviewPriceUsd = Number(payload.private_test_review_price_usd) || 65;
+    window.App.privateTestReviewStarsPrice = Number(payload.private_test_review_stars_price) || 5000;
+    if (Number(payload.private_test_price_usd) > 0 && Number.isInteger(Number(payload.private_test_stars_price)) && Number(payload.private_test_stars_price) >= 1) {
+        window.App.privateTestStarsConfirmedApiBase = String(API_BASE || '').replace(/\/$/, '');
+    } else {
+        delete window.App.privateTestStarsConfirmedApiBase;
+    }
+    window.dispatchEvent(new CustomEvent('private-test-price-updated'));
     var runtimeBotUsername = _normalizeBotUsername(
         TELEGRAM_RUNTIME_BOT_USERNAME
         || (payload && payload.bot_username)
@@ -1214,6 +1224,39 @@ function _clearStartappQueryParam() {
 // Do not apply this guard to explicit navigation (Back / Add project).
 var _initialGuaranteedTestOfferOpened = false;
 
+function _openAddProjectChooserWhenReady(maxAttempts, intervalMs) {
+    var attemptsLeft = Number(maxAttempts || 0);
+    var waitMs = Number(intervalMs || 0);
+
+    if (attemptsLeft <= 0) attemptsLeft = 20;
+    if (waitMs <= 0) waitMs = 100;
+
+    function tryOpen() {
+        if (typeof window.openAddProjectChooser === 'function') {
+            window.openAddProjectChooser();
+            return true;
+        }
+        return false;
+    }
+
+    if (tryOpen()) return true;
+
+    var pollId = setInterval(function () {
+        attemptsLeft -= 1;
+        if (tryOpen()) {
+            clearInterval(pollId);
+            return;
+        }
+        if (attemptsLeft <= 0) {
+            clearInterval(pollId);
+            if (typeof openModal === 'function') openModal();
+            else console.warn('Add project chooser is not ready yet.');
+        }
+    }, waitMs);
+
+    return false;
+}
+
 function _openGuaranteedTestOfferWhenReady(maxAttempts, intervalMs) {
     var attemptsLeft = Number(maxAttempts || 0);
     var waitMs = Number(intervalMs || 0);
@@ -1309,6 +1352,7 @@ function _parseInitialRouteTarget() {
     var routeKind = '';
     var routeExtraId = 0;
     var marketFocus = '';
+    var routeExtraToken = '';
     var candidateValues = [
         startParam,
         params.get('route') || '',
@@ -1415,6 +1459,9 @@ function _parseInitialRouteTarget() {
         if (normalized === 'add_app' || normalized === 'add-app' || normalized === 'new_project' || normalized === 'new-project') {
             routeKind = 'add_app';
         }
+        if (normalized === 'add_project' || normalized === 'add-project' || normalized === 'choose_format') {
+            routeKind = 'add_project';
+        }
         if (normalized === 'guest_projects' || normalized === 'guestprojects') {
             routeKind = 'guest_projects';
         }
@@ -1431,6 +1478,18 @@ function _parseInitialRouteTarget() {
         }
         if (normalized === 'guaranteed_test' || normalized === 'guaranteed-test' || normalized === 'guaranteed_pass' || normalized === 'guaranteed-pass' || normalized === 'closed_test_help' || normalized === 'guaranteed' || normalized === 'order_gt') {
             routeKind = 'guaranteed_test';
+            break;
+        }
+        var gtPayMatch = raw.match(/^gt_pay_(\d+)$/i);
+        if (gtPayMatch) {
+            routeKind = 'gt_pay';
+            feedbackProjectId = Number(gtPayMatch[1] || 0);
+            break;
+        }
+        var gtPrefillMatch = raw.match(/^gt_prefill_([A-Za-z0-9]+)$/i);
+        if (gtPrefillMatch) {
+            routeKind = 'gt_prefill';
+            routeExtraToken = gtPrefillMatch[1];
             break;
         }
         if (normalized.indexOf('gt_upload_') === 0 || normalized.indexOf('gt-upload-') === 0) {
@@ -1519,6 +1578,14 @@ function _parseInitialRouteTarget() {
             appId: null,
         };
     }
+    if (routeKind === 'add_project') {
+        return {
+            tab: 'projects',
+            openAddChooser: true,
+            openFeedback: false,
+            appId: null,
+        };
+    }
     if (routeKind === 'guest_projects') {
         return {
             tab: 'market',
@@ -1602,6 +1669,12 @@ function _parseInitialRouteTarget() {
             gtOrderId: feedbackProjectId > 0 ? feedbackProjectId : null,
         };
     }
+    if (routeKind === 'gt_pay' && feedbackProjectId > 0) {
+        return { tab: 'projects', gtPayOrderId: feedbackProjectId };
+    }
+    if (routeKind === 'gt_prefill' && routeExtraToken) {
+        return { tab: 'projects', gtPrefillToken: routeExtraToken };
+    }
     return null;
 }
 
@@ -1611,6 +1684,32 @@ async function _handleInitialRoute() {
 
     var route = _parseInitialRouteTarget();
     if (!route) return;
+
+    if (route.gtPayOrderId || route.gtPrefillToken) {
+        try {
+            if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.ready === 'function') {
+                window.Telegram.WebApp.ready();
+            }
+            switchTab('projects');
+            _clearStartappQueryParam();
+            var attempts = 0;
+            var timer = setInterval(function () {
+                attempts += 1;
+                if (typeof window.startGuaranteedTestFromWebPrefill === 'function') {
+                    clearInterval(timer);
+                    window.startGuaranteedTestFromWebPrefill({
+                        orderId: route.gtPayOrderId || null,
+                        prefillToken: route.gtPrefillToken || null
+                    });
+                } else if (attempts >= 40) {
+                    clearInterval(timer);
+                }
+            }, 100);
+        } catch (error) {
+            console.error('Initial website Stars route error:', error);
+        }
+        return;
+    }
 
     if (route.openGuaranteedTest) {
         try {
@@ -1821,6 +1920,16 @@ async function _handleInitialRoute() {
             await toggleGuestProjectsAccordion(true);
         } catch (error) {
             console.error('Initial guest projects route error:', error);
+        }
+        return;
+    }
+
+    if (route.openAddChooser) {
+        try {
+            _openAddProjectChooserWhenReady(20, 100);
+            _clearStartappQueryParam();
+        } catch (error) {
+            console.error('Initial add project chooser route error:', error);
         }
         return;
     }

@@ -29,12 +29,12 @@
         ],
         benefit3Title: ['Money-back guarantee', 'Гарантия возврата'],
         benefit3Text: [
-            'If production access is not granted, we refund the payment.',
-            'Если доступ к production не получен, мы вернем оплату.'
+            'If production access is not granted, we refund your Stars.',
+            'Если доступ к production не получен, мы вернем Stars.'
         ],
         footnote: [
-            'Price $23 with crypto, PayPal or bank transfer.',
-            'Стоимость $23 при оплате криптовалютой, через PayPal или банк.'
+            'Inside the bot, we accept payments in Stars, in line with Telegram rules.',
+            'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'
         ],
         cta: ['Add your app', 'Добавить приложение'],
         close: ['Close', 'Закрыть']
@@ -87,7 +87,7 @@
                     <p class="gto-lead">${t('lead')}</p>
 
                     <div class="gto-price-section">
-                        <span class="gto-price-value">${t('price')}</span>
+                        <div class="gt-stars-conversion" id="gto-price-line">⭐️ ${window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)} ~ $${window.GuaranteedStars.prices().usd}</div>
                         <p class="gto-price-label">${t('priceNote')}</p>
                     </div>
 
@@ -188,10 +188,21 @@
         openGuaranteedWizardFromOffer();
     }
 
+    function refreshOfferPrice() {
+        var overlay = document.getElementById('guaranteed-test-offer-overlay');
+        if (!overlay) return;
+        var price = window.GuaranteedStars.prices();
+        var line = overlay.querySelector('#gto-price-line');
+        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
+    }
+    window.addEventListener('private-test-price-updated', refreshOfferPrice);
+
     function showGuaranteedTestOfferModal() {
         var overlay = ensureModalInDOM();
         if (overlay) {
             overlay.style.display = 'flex';
+            refreshOfferPrice();
+            window.GuaranteedStars.ensureConfig().then(refreshOfferPrice);
         } else {
             setTimeout(function () { showGuaranteedTestOfferModal(); }, 50);
         }

@@ -388,25 +388,31 @@ fs.mkdirSync(path.join(artifactDir, 'proof-reader-20261030'), { recursive: true 
             await pick([file(0)]);
             const draftRecovery = await page.evaluate(async () => {
                 const s = _checkinProofUploadState, originalPost = _postCheckinProofScreenshot, originalToast = showToast;
+                const originalRead = _readReportReceipt;
                 const messages = [], job = { appId: 30, progressId: 300, actor: String(userId), initData: 'fixture',
                     files: s.files.slice(), fingerprints: s.fingerprints.slice(), idempotencyKey: s.idempotencyKey,
                     submissionMode: s.submissionMode, catchupRequested: s.catchupRequested, reportKind: 'screenshot', note: 'Keep my note' };
                 _postCheckinProofScreenshot = async () => ({ response: { ok: false, status: 503 }, result: { code: 'report_server_response_invalid' }, retryable: true });
+                _readReportReceipt = async () => ({ report_state: 'ready_to_retry' });
+                _checkinProofPendingAppIds[30] = job;
                 window.showToast = message => messages.push(message);
                 try {
-                    closeReportModal(); await _runCheckinProofUploadJob(job); openReportModal(30, 'developer');
+                    closeReportModal();
+                    await _runCheckinProofUploadJob(job);
+                    if (isScreenshotProofUploadPending(30)) throw new Error('Explicit ready-to-retry receipt did not clear the pending report');
+                    openReportModal(30, 'developer');
                     return { count: s.files.length, sameKey: s.idempotencyKey === job.idempotencyKey,
                         sameBytes: s.files[0] === job.files[0], note: document.getElementById('unified-report-note').value,
                         message: messages[0], expected: window.t('checkinProofConfirmationPending', {}, lang),
-                        uncertain: getCheckinProofRetryDraft(myTests[0]).deliveryUncertain };
+                        draftRetained: _checkinProofRetryDrafts.size === 1 };
                 } finally {
-                    _postCheckinProofScreenshot = originalPost; window.showToast = originalToast;
+                    _postCheckinProofScreenshot = originalPost; _readReportReceipt = originalRead; window.showToast = originalToast;
                     _checkinProofRetryDrafts.clear(); _resetCheckinProofSelection(); initUnifiedReport(myTests[0], {});
                 }
             });
             assert.equal(draftRecovery.count, 1); assert(draftRecovery.sameKey && draftRecovery.sameBytes);
             assert.equal(draftRecovery.note, 'Keep my note'); assert(draftRecovery.message.includes(draftRecovery.expected));
-            assert.equal(draftRecovery.uncertain, true, 'A lost response preserves files without declaring that the report failed');
+            assert.equal(draftRecovery.draftRetained, true, 'An unconfirmed report retains its editable draft');
 
             await pick(images.slice(0, 7).map((_, index) => file(index)));
             assert.deepEqual(await names(), [0, 1, 2, 3, 4].map(index => file(index).name));

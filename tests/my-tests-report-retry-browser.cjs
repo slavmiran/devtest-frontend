@@ -43,7 +43,7 @@ function multipart(request) {
                     assert.equal(body.init_data, 'fixture');
                     assert.equal(body.app_id, 30);
                     receiptReads++;
-                    return route.fulfill({ json: { status: 'success', report_state: receiptMode === 'saved' ? 'attached' : receiptMode === 'delayed' ? (receiptReads === 1 ? 'processing' : 'attached') : 'unknown', daily_confirmed: receiptMode !== 'unknown', proof: saved.proof } });
+                    return route.fulfill({ json: { status: 'success', report_state: receiptMode === 'retryable' ? 'ready_to_retry' : receiptMode === 'saved' ? 'attached' : receiptMode === 'delayed' ? (receiptReads === 1 ? 'processing' : 'attached') : 'unknown', daily_confirmed: ['saved', 'delayed'].includes(receiptMode), proof: saved.proof } });
                 }
                 if (url.pathname.endsWith('/checkin-proof/report')) {
                     requests.push(multipart(route.request()));
@@ -112,21 +112,18 @@ function multipart(request) {
             const activeCard = () => page.locator('#tests-list #test-card-30');
             const doneCard = () => page.locator('#done-list #test-card-30');
 
+            receiptMode = 'retryable';
             await prepare();
             const original = await page.evaluate(() => {
                 window.__originalFile = _checkinProofUploadState.files[0];
                 return _checkinProofUploadState.idempotencyKey;
             });
             await submit(); await settled();
-            assert.equal(requests.length, 2, 'Only one automatic replay precedes the quiet retry mark');
+            assert.equal(requests.length, 2, 'Only one automatic replay is made when the receipt permits it');
             assert.deepEqual(requests[0], requests[1], 'Automatic retry preserves UUID, metadata and file bytes');
-            const retry = activeCard().locator('.test-report-retry');
-            assert(await retry.isVisible());
-            assert.equal((await retry.innerText()).replace(/\s+/g, ' '), language === 'ru' ? '↻ Отправка не подтверждена · Проверить' : '↻ Sending unconfirmed · Check status');
-            const box = await retry.boundingBox();
-            assert(box.height <= 48 && box.x >= 0 && box.x + box.width <= width, 'Quiet mark fits one small mobile row');
-            assert.equal(await retry.evaluate(el => getComputedStyle(el).animationName), 'none');
-            await retry.tap();
+            await page.waitForFunction(() => !isScreenshotProofUploadPending(30));
+            assert.equal(await activeCard().locator('.test-report-retry').count(), 0);
+            await page.evaluate(() => openCheckinProofUploadModal(30));
             await page.waitForSelector('#report-modal.active');
             assert.deepEqual(await page.evaluate(() => ({ sameFile: _checkinProofUploadState.files[0] === __originalFile,
                 uuid: _checkinProofUploadState.idempotencyKey, note: document.getElementById('unified-report-note').value })),
@@ -166,13 +163,14 @@ function multipart(request) {
             assert.doesNotMatch(await page.evaluate(() => __messages.join('\n')), /не отправлен|Report not sent/);
             receiptMode = 'unknown'; mode = 'success';
 
-            // A later status check recovers the receipt without uploading the draft again.
+            // Background status checks recover a saved report after the initial checks ended.
             await page.evaluate(() => __reset({})); await prepare();
             mode = 'offline';
             await submit(); await settled();
             const beforeStatusCheck = requests.length;
+            assert(await activeCard().locator('.screenshot-proof-upload-pending__status').isVisible());
+            assert.equal(await activeCard().locator('.test-report-retry').count(), 0);
             receiptMode = 'saved';
-            await activeCard().locator('.test-report-retry').tap();
             await page.waitForFunction(() => myTests[0].status === 'done');
             assert.equal(requests.length, beforeStatusCheck);
             assert.equal(await doneCard().count(), 1);
@@ -204,7 +202,7 @@ function multipart(request) {
                 const beforeRejected = requests.length;
                 await submit(); await settled();
                 assert.equal(requests.length, beforeRejected + 1, 'Explicit image rejection is not retried automatically');
-                await activeCard().locator('.test-report-retry').tap();
+                await page.evaluate(() => openCheckinProofUploadModal(30));
                 await page.waitForSelector('#report-modal.active');
                 if (code === 'report_image_unreadable') {
                     const label = page.locator('.checkin-proof-preview-error');

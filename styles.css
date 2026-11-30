@@ -5578,3 +5578,22 @@ html.tg-deeplink-loading .tg-deeplink-loader {
     border-color: rgba(142, 142, 147, 0.26);
     background: rgba(142, 142, 147, 0.10);
 }
+
+/* Unpaid private testing: full-width Stars action above two secondary actions. */
+.guaranteed-order-card .guaranteed-order-card__actions--awaiting {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.guaranteed-order-card .guaranteed-order-card__actions--awaiting > .btn.guaranteed-order-action {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 8px;
+    margin: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.guaranteed-order-card .guaranteed-order-card__actions--awaiting > .guaranteed-order-action--pay {
+    grid-column: 1 / -1;
+}
