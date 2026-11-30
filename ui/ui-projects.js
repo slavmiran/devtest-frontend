@@ -8504,13 +8504,18 @@ function buildGuaranteedOrderCardHtml(order, options) {
                 '<h3 class="guaranteed-order-card__name">' + window.escapeHTML(String(order.app_name || getProjectUiText('unknownLabel', 'Unknown app'))) + '</h3>' +
                 '<div class="guaranteed-order-card__badges">' +
                     coordinatorChip +
+                    (/(?:^|;)\s*plan=full_review(?:\s*;|$)/i.test(String(order.notes || ''))
+                        ? '<span class="guaranteed-order-card__review">' + window.escapeHTML(getProjectUiText('gtFullReviewBadge', '🔍 Full App Review')) + '</span>'
+                        : '') +
                     badge +
                 '</div>' +
             '</div>' +
             codeRow +
-            (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? '<p class="guaranteed-order-card__price">⭐️' +
-                window.escapeHTML(String(Number(order.stars_amount) || window.GuaranteedStars.prices().stars)) + ' ~ $' +
-                window.escapeHTML(String(Number(order.amount_usd) || 23)) + '</p>' : '') +
+            (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? '<p class="guaranteed-order-card__price">' +
+                window.escapeHTML(window.GuaranteedStars.formatLine(
+                    Number(order.stars_amount) || window.GuaranteedStars.prices().stars,
+                    Number(order.amount_usd) || window.GuaranteedStars.prices().usd
+                )) + '</p>' : '') +
             '<p class="guaranteed-order-card__hint">' + window.escapeHTML(meta.hint) + '</p>' +
             progress +
             '<dl class="guaranteed-order-card__dates">' +

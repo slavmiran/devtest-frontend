@@ -10,13 +10,28 @@
     function ru() { return String(window.currentLang || document.documentElement.lang || 'en').indexOf('ru') === 0; }
     function text(en, russian) { return ru() ? russian : en; }
     function toast(value) { if (typeof window.showToast === 'function') window.showToast(value); }
-    function prices() {
-        return { usd: Number(app().privateTestPriceUsd) || 23, stars: Number(app().privateTestStarsPrice) || 1800 };
+    function grouped(amount) {
+        return String(Math.round(Number(amount) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     }
-    function updatePrices(usd, amount, base) {
+    function formatLine(stars, usd) {
+        return '⭐️ ' + grouped(stars) + ' ~ $' + usd;
+    }
+    function prices() {
+        return {
+            usd: Number(app().privateTestPriceUsd) || 23,
+            stars: Number(app().privateTestStarsPrice) || 1750,
+            reviewUsd: Number(app().privateTestReviewPriceUsd) || 65,
+            reviewStars: Number(app().privateTestReviewStarsPrice) || 5000
+        };
+    }
+    function updatePrices(usd, amount, base, reviewUsd, reviewStars) {
         if (!(Number(usd) > 0 && Number.isInteger(Number(amount)) && Number(amount) >= 1)) return false;
         app().privateTestPriceUsd = Number(usd);
         app().privateTestStarsPrice = Number(amount);
+        if (Number(reviewUsd) > 0) app().privateTestReviewPriceUsd = Number(reviewUsd);
+        if (Number.isInteger(Number(reviewStars)) && Number(reviewStars) >= 1) app().privateTestReviewStarsPrice = Number(reviewStars);
+        if (!(Number(app().privateTestReviewPriceUsd) > 0)) app().privateTestReviewPriceUsd = 65;
+        if (!(Number(app().privateTestReviewStarsPrice) >= 1)) app().privateTestReviewStarsPrice = 5000;
         app().privateTestStarsConfirmedApiBase = base;
         window.dispatchEvent(new CustomEvent('private-test-price-updated'));
         return true;
@@ -32,9 +47,9 @@
                 var response = await fetch(base + '/guaranteed-test-orders/stars-config', { cache: 'no-store', signal: controller.signal });
                 var data = await response.json();
                 if (response.ok && data.status === 'success' && data.currency === 'XTR' && apiBase() === base) {
-                    updatePrices(data.price_usd, data.stars_price, base);
+                    updatePrices(data.price_usd, data.stars_price, base, data.review_price_usd, data.review_stars_price);
                 }
-            } catch (_) { /* Visible fallback is $23 / 1800 Stars. Invoice is server-priced. */ }
+            } catch (_) { /* Visible fallback is ⭐️ 1 750 ~ $23. Invoice is server-priced. */ }
             finally { clearTimeout(timeout); if (configRequest === task) configRequest = null; }
             return prices();
         })();
@@ -163,7 +178,9 @@
             var response = await fetch(apiBase() + '/guaranteed-test-orders/stars-invoice', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
                 body: JSON.stringify(auth({ app_name: payload.app_name, app_type: payload.app_type || 'free',
-                    testing_link: payload.testing_link, notes: payload.notes || null }))
+                    testing_link: payload.testing_link, notes: payload.notes || null,
+                    plan: payload.plan === 'full_review' || /(?:^|;)\s*plan=full_review(?:\s*;|$)/i.test(String(payload.notes || ''))
+                        ? 'full_review' : 'basic' }))
             });
             var data = await response.json();
             clearTimeout(timeout);
@@ -174,7 +191,6 @@
                 }
                 throw new Error(data.code || 'invoice_unavailable');
             }
-            updatePrices(data.amount_usd, data.stars_amount, apiBase());
             remember(protectOrder(data.order));
             if (options.onOrder) options.onOrder(data.order);
             if (typeof tg.openInvoice !== 'function') {
@@ -202,6 +218,6 @@
             window.dispatchEvent(new CustomEvent('private-test-price-updated'));
         }
     }
-    window.GuaranteedStars = { prices: prices, ensureConfig: ensureConfig, pay: pay, contactManager: contactManager,
+    window.GuaranteedStars = { prices: prices, formatLine: formatLine, formatCount: grouped, ensureConfig: ensureConfig, pay: pay, contactManager: contactManager,
         protectOrder: protectOrder, protectOrders: protectOrders };
 })();

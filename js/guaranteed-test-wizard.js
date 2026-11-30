@@ -26,6 +26,11 @@
         starsConfirming: ['Confirming payment…', 'Подтверждаем оплату…'],
         starsReceived: ['Payment received', 'Оплата получена'],
         starsPay: ['⭐️ Pay {stars} Stars', '⭐️ Оплатить {stars} Stars'],
+        planBasic: ['Basic testing', 'Базовое тестирование'],
+        planFull: ['Testing + Full App Review', 'Тест + Полный разбор'],
+        planBasicHint: ['12+ real devices · 15 days · questionnaire answers', '12+ реальных устройств · 15 дней · ответы для анкеты'],
+        planFullHint: ['Everything in Basic, plus an in-depth QA report (device matrix, UX, bugs and a fix plan)', 'Всё из базового + глубокий QA-отчёт (матрица устройств, UX, баги и план правок)'],
+        sampleReport: ['Sample report →', '📄 Пример отчёта →'],
         starsRule: ['Inside the bot, we accept payments in Stars, in line with Telegram rules.', 'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'],
         starsManager: ['💬 Contact manager', '💬 Написать менеджеру'],
         starsManagerHint: ['Questions about Play Console setup or ordering?', 'Есть вопросы по настройке Play Console или оформлению?'],
@@ -192,6 +197,7 @@
         licenseTestingConfirmed: false,
         testingLink: '',
         orderId: null,
+        plan: 'basic',
 
         prefillProject: null,
         detailsConfirmed: false,
@@ -209,6 +215,7 @@
             licenseTestingConfirmed: false,
             testingLink: '',
             orderId: null,
+            plan: 'basic',
 
             prefillProject: null,
             detailsConfirmed: false,
@@ -274,6 +281,7 @@
             license_testing_confirmed: !!wizardState.licenseTestingConfirmed,
             testing_link: String(wizardState.testingLink || '').trim(),
             order_id: wizardState.orderId || null,
+            plan: wizardState.plan === 'full_review' ? 'full_review' : 'basic',
 
             details_confirmed: !!wizardState.detailsConfirmed,
             link_confirmed: !!wizardState.linkConfirmed,
@@ -298,6 +306,7 @@
         wizardState.licenseTestingConfirmed = !!draft.license_testing_confirmed;
         wizardState.testingLink = String(draft.testing_link || '').trim();
         wizardState.orderId = Number(draft.order_id || draft.fiat_order_id || 0) || null;
+        wizardState.plan = draft.plan === 'full_review' ? 'full_review' : 'basic';
         wizardState.detailsConfirmed = !!draft.details_confirmed;
         wizardState.linkConfirmed = !!draft.link_confirmed;
         wizardState.consoleChecklist = {
@@ -937,9 +946,8 @@
        ========================================================= */
 
     function createWizardPaymentHTML() {
-        var price = window.GuaranteedStars.prices();
         return `
-        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" style="display:none;">
+        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" data-gtw-payment="plans-v1" style="display:none;">
             <div class="gtw-header">
                 <button type="button" class="gtw-back-btn" id="gtw-payment-back-btn" aria-label="${L('back')}">‹</button>
                 <h1 class="gtw-header-title">${L('headerTitle')}</h1>
@@ -950,12 +958,17 @@
                     <div class="gtw-plan-label">${L('planLabel')}</div>
                     <h2 class="gtw-plan-title">${L('headerTitle')}</h2>
                     <p id="gtw-stars-app-name" class="gtw-stars-app-name"></p>
-                    <div class="gtw-stars-tariff">
-                        <span class="gtw-stars-total-label">${L('starsTotal')}</span>
-                        <div class="gt-stars-conversion">
-                            <span id="gtw-stars-total">⭐️${price.stars}</span>
-                            <span class="gt-stars-conversion__approx">~</span>
-                            <span id="gtw-stars-usd">$${price.usd}</span>
+                    <div class="gtw-plan-picker" role="radiogroup" aria-label="${L('planLabel')}">
+                        <div class="gtw-plan-option" data-plan="basic" role="radio" tabindex="0">
+                            <span class="gtw-plan-option__name">${L('planBasic')}</span>
+                            <span class="gtw-plan-option__price" id="gtw-plan-basic-price"></span>
+                            <span class="gtw-plan-option__hint">${L('planBasicHint')}</span>
+                        </div>
+                        <div class="gtw-plan-option" data-plan="full_review" role="radio" tabindex="0">
+                            <span class="gtw-plan-option__name">${L('planFull')}</span>
+                            <span class="gtw-plan-option__price" id="gtw-plan-full-price"></span>
+                            <span class="gtw-plan-option__hint">${L('planFullHint')}</span>
+                            <a class="gtw-plan-sample" href="https://devtesthub.app/sample-report.html">${L('sampleReport')}</a>
                         </div>
                     </div>
                     <div class="gtw-plan-features">
@@ -976,19 +989,30 @@
         </div>`;
     }
 
+    function activePlanQuote() {
+        var price = window.GuaranteedStars.prices();
+        if (wizardState.plan === 'full_review') return { stars: price.reviewStars, usd: price.reviewUsd };
+        return { stars: price.stars, usd: price.usd };
+    }
     function refreshStarsPayment() {
         var price = window.GuaranteedStars.prices();
-        var usd = document.getElementById('gtw-stars-usd');
-        var total = document.getElementById('gtw-stars-total');
+        var active = activePlanQuote();
+        var basic = document.getElementById('gtw-plan-basic-price');
+        var full = document.getElementById('gtw-plan-full-price');
+        if (basic) basic.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
+        if (full) full.textContent = window.GuaranteedStars.formatLine(price.reviewStars, price.reviewUsd);
+        document.querySelectorAll('.gtw-plan-option').forEach(function (card) {
+            var selected = card.getAttribute('data-plan') === wizardState.plan;
+            card.classList.toggle('is-selected', selected);
+            card.setAttribute('aria-checked', selected ? 'true' : 'false');
+        });
         var button = document.getElementById('gtw-pay-btn');
         var name = document.getElementById('gtw-stars-app-name');
-        if (usd) usd.textContent = '$' + price.usd;
-        if (total) total.textContent = '⭐️' + price.stars;
         if (button && button.getAttribute('aria-busy') !== 'true') {
             var current = window.GuaranteedStars.protectOrder({ id: wizardState.orderId, status: 'awaiting_payment' });
             var received = current.payment_confirmation_pending || ['paid', 'in_progress', 'completed'].indexOf(current.status) !== -1;
             button.disabled = !!received;
-            button.textContent = received ? L(current.payment_confirmation_pending ? 'starsConfirming' : 'starsReceived') : L('starsPay', {stars: price.stars});
+            button.textContent = received ? L(current.payment_confirmation_pending ? 'starsConfirming' : 'starsReceived') : L('starsPay', {stars: window.GuaranteedStars.formatCount(active.stars)});
         }
         if (name) name.textContent = wizardState.appName;
     }
@@ -1024,7 +1048,8 @@
         }
 
         var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
-        if (!overlayPay) {
+        if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'plans-v1') {
+            if (overlayPay && overlayPay.parentNode) overlayPay.parentNode.removeChild(overlayPay);
             var divPay = document.createElement('div');
             divPay.innerHTML = createWizardPaymentHTML();
             while (divPay.firstElementChild) {
@@ -1541,9 +1566,27 @@
         document.getElementById('gtw-manager-btn').onclick = function () {
             window.GuaranteedStars.contactManager(wizardState.appName);
         };
+        var picker = document.querySelector('#guaranteed-test-wizard-payment-overlay .gtw-plan-picker');
+        if (picker) picker.addEventListener('click', function (event) {
+            var sample = event.target.closest('.gtw-plan-sample');
+            if (sample) {
+                event.preventDefault();
+                event.stopPropagation();
+                var url = sample.href;
+                var tg = window.Telegram && window.Telegram.WebApp;
+                if (tg && typeof tg.openLink === 'function') tg.openLink(url);
+                else window.open(url, '_blank', 'noopener');
+                return;
+            }
+            var card = event.target.closest('[data-plan]');
+            if (!card) return;
+            wizardState.plan = card.getAttribute('data-plan') === 'full_review' ? 'full_review' : 'basic';
+            persistGuaranteedTestWizardDraft();
+            refreshStarsPayment();
+        });
         document.getElementById('gtw-pay-btn').onclick = function () {
             window.GuaranteedStars.pay({ id: wizardState.orderId, app_name: wizardState.appName, app_type: wizardState.appType,
-                testing_link: wizardState.testingLink, notes: getGuaranteedOrderNotes() }, {
+                testing_link: wizardState.testingLink, notes: getGuaranteedOrderNotes(), plan: wizardState.plan }, {
                 button: document.getElementById('gtw-pay-btn'),
                 onOrder: function (order) { wizardState.orderId = order.id; persistGuaranteedTestWizardDraft(); },
                 onPaid: function () {
@@ -2269,6 +2312,7 @@
             wizardState.appType = order.app_type === 'paid' ? 'paid' : 'free';
             wizardState.testingLink = String(order.testing_link || '');
             wizardState.orderId = order.id;
+            wizardState.plan = /(?:^|;)\s*plan=full_review(?:\s*;|$)/i.test(String(order.notes || '')) ? 'full_review' : 'basic';
             hideGuaranteedTestWizardStep1(); hideGuaranteedTestWizardStep2();
             if (typeof window.hideGuaranteedTestOfferModal === 'function') window.hideGuaranteedTestOfferModal();
             showGuaranteedTestWizardPayment();
@@ -2298,7 +2342,8 @@
                 app_name: wizardState.appName,
                 app_type: wizardState.appType,
                 testing_link: wizardState.testingLink,
-                notes: typeof getGuaranteedOrderNotes === 'function' ? getGuaranteedOrderNotes() : null
+                notes: typeof getGuaranteedOrderNotes === 'function' ? getGuaranteedOrderNotes() : null,
+                plan: wizardState.plan
             }, {
                 button: document.getElementById('gtw-pay-btn'),
                 onOrder: function (order) { wizardState.orderId = order.id; persistGuaranteedTestWizardDraft(); },
@@ -2331,6 +2376,7 @@
                 return;
             }
             fillWizardFromApplication(order.app_name, order.app_type, order.testing_link, order.id);
+            wizardState.plan = /(?:^|;)\s*plan=full_review(?:\s*;|$)/i.test(String(order.notes || '')) ? 'full_review' : 'basic';
             await launchFilledStarsPayment();
             return;
         }
@@ -2355,6 +2401,7 @@
                 return;
             }
             fillWizardFromApplication(draft.app_name, draft.app_type, draft.testing_link, null);
+            wizardState.plan = draft.plan === 'full_review' ? 'full_review' : 'basic';
             await launchFilledStarsPayment();
         }
     }

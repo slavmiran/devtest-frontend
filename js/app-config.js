@@ -271,7 +271,9 @@ async function ensureRuntimeConfigReady() {
 
 function _applyRuntimeConfig(payload) {
     window.App.privateTestPriceUsd = Number(payload.private_test_price_usd) || 23;
-    window.App.privateTestStarsPrice = Number(payload.private_test_stars_price) || 1800;
+    window.App.privateTestStarsPrice = Number(payload.private_test_stars_price) || 1750;
+    window.App.privateTestReviewPriceUsd = Number(payload.private_test_review_price_usd) || 65;
+    window.App.privateTestReviewStarsPrice = Number(payload.private_test_review_stars_price) || 5000;
     if (Number(payload.private_test_price_usd) > 0 && Number.isInteger(Number(payload.private_test_stars_price)) && Number(payload.private_test_stars_price) >= 1) {
         window.App.privateTestStarsConfirmedApiBase = String(API_BASE || '').replace(/\/$/, '');
     } else {

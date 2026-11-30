@@ -87,11 +87,7 @@
                     <p class="gto-lead">${t('lead')}</p>
 
                     <div class="gto-price-section">
-                        <div class="gt-stars-conversion">
-                            <span class="gto-stars-price">⭐️${window.GuaranteedStars.prices().stars}</span>
-                            <span class="gt-stars-conversion__approx">~</span>
-                            <span class="gto-price-value">$${window.GuaranteedStars.prices().usd}</span>
-                        </div>
+                        <div class="gt-stars-conversion" id="gto-price-line">⭐️ ${window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)} ~ $${window.GuaranteedStars.prices().usd}</div>
                         <p class="gto-price-label">${t('priceNote')}</p>
                     </div>
 
@@ -196,8 +192,8 @@
         var overlay = document.getElementById('guaranteed-test-offer-overlay');
         if (!overlay) return;
         var price = window.GuaranteedStars.prices();
-        overlay.querySelector('.gto-price-value').textContent = '$' + price.usd;
-        overlay.querySelector('.gto-stars-price').textContent = '⭐️' + price.stars;
+        var line = overlay.querySelector('#gto-price-line');
+        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
     }
     window.addEventListener('private-test-price-updated', refreshOfferPrice);
 
