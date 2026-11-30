@@ -154,8 +154,8 @@
             'Доводим до допуска в Google Play или возвращаем Stars.'
         ],
         guaranteeRate: [
-            'Our team estimates that 99% pass on the first application.',
-            'По оценке команды, 99% заявок проходят с первой попытки.'
+            '99% pass on the first application.',
+            '99% заявок проходят с первой попытки.'
         ],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [
@@ -1062,9 +1062,18 @@
         var reviewOn = wizardState.plan === 'full_review';
         var total = document.getElementById('gtw-plan-total');
         if (total) {
-            var nextLine = window.GuaranteedStars.formatLine(active.stars, active.usd);
-            if (total.textContent !== nextLine) {
-                total.textContent = nextLine;
+            var starsPart = '⭐️ ' + window.GuaranteedStars.formatCount(active.stars);
+            var usdPart = '~ $' + active.usd;
+            var starsEl = total.querySelector('.gtw-plan-total__stars');
+            var usdEl = total.querySelector('.gtw-plan-total__usd');
+            if (!starsEl || !usdEl) {
+                total.innerHTML = '<span class="gtw-plan-total__stars"></span> <span class="gtw-plan-total__usd"></span>';
+                starsEl = total.querySelector('.gtw-plan-total__stars');
+                usdEl = total.querySelector('.gtw-plan-total__usd');
+            }
+            if (starsEl.textContent !== starsPart || usdEl.textContent !== usdPart) {
+                starsEl.textContent = starsPart;
+                usdEl.textContent = usdPart;
                 total.classList.remove('is-changing');
                 void total.offsetWidth;
                 total.classList.add('is-changing');
