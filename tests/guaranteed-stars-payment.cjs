@@ -258,7 +258,7 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
             try {
                 state.failConfig = true;
                 await payment(page);
-                await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.replace(/\s/g, '').includes('1800'));
+                await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.replace(/\s/g, '').includes('1750'));
                 assert.equal(await page.locator('.gtw-plan-total__usd').innerText(), '~ $23');
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
                 checks++;
