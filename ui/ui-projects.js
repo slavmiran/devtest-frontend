@@ -3707,7 +3707,11 @@ function renderArchivedProjects(force) {
 
     function paintArchive(gtArchivedOrders) {
         const keepArchiveOpen = archiveWasOpen || !!section.querySelector('.archive-list:not(.is-collapsed)');
-        const gtOrders = Array.isArray(gtArchivedOrders) ? gtArchivedOrders : [];
+        const gtOrders = (gtArchivedOrders || []).filter(function (order) {
+            const key = cancelledOrderStorageKey(order);
+            try { return !key || localStorage.getItem(key) !== '1'; }
+            catch (_) { return true; }
+        });
         const archiveSnapshot = JSON.stringify({ projects: visibleArchivedProjects, orders: gtOrders });
         if (section.dataset.archiveSnapshot === archiveSnapshot) {
             if (typeof window.markArchivedProjectsViewClean === 'function') window.markArchivedProjectsViewClean();
@@ -8309,6 +8313,13 @@ function getGuaranteedOrderCardMeta(order) {
             hint: getProjectUiText('gtHintPaid', 'Payment received. Within 12 hours, we will check access and assemble the team. We will contact you if Play Console changes are needed.')
         };
     }
+    if (status === 'cancelled') {
+        return {
+            variant: 'done',
+            badge: getProjectUiText('gtStatusCancelled', 'Cancelled'),
+            hint: ''
+        };
+    }
     if (status === 'completed') {
         return {
             variant: 'done',
@@ -8445,6 +8456,10 @@ function buildGuaranteedOrderCardHtml(order, options) {
         }
         actions += '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
             window.escapeHTML(getProjectUiText('gtCancelOrder', 'Cancel')) + '</button>';
+    }
+    if (isArchivedView && cancelledOrderStorageKey(order)) {
+        actions = '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="hideCancelledPrivateOrder(' + id + ')">' +
+            window.escapeHTML(getProjectUiText('gtDeleteCancelled', 'Remove from archive')) + '</button>';
     }
     if (isCompleted && !isArchivedView && !isCoordinator) {
         actions +=
@@ -8668,11 +8683,30 @@ async function cancelUnpaidPrivateOrder(orderId, button) {
         // The cancellation response is authoritative even if the refresh failed.
         _gtActiveOrdersCache = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
         if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
+        renderArchivedProjects(true);
     } catch (_) {
         if (typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));
     } finally { button.disabled = false; }
 }
 window.cancelUnpaidPrivateOrder = cancelUnpaidPrivateOrder;
+
+function cancelledOrderStorageKey(order) {
+    const userId = Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id);
+    if (!order || order.status !== 'cancelled' || order.is_coordinator || !userId) return '';
+    const apiBase = window.App?.API_BASE || window.API_BASE || '';
+    return 'dt_gt_hidden:' + apiBase + ':' + userId + ':' + Number(order.id);
+}
+
+window.hideCancelledPrivateOrder = function (orderId) {
+    const key = cancelledOrderStorageKey(getGuaranteedOrderById(orderId));
+    if (!key || !window.confirm(getProjectUiText('gtDeleteCancelledConfirm', 'Remove this cancelled order from the archive on this device?'))) return;
+    try {
+        localStorage.setItem(key, '1');
+        renderArchivedProjects(true);
+    } catch (_) {
+        if (typeof showToast === 'function') showToast(getProjectUiText('gtDeleteCancelledFailed', 'Could not remove the order. Please try again.'));
+    }
+};
 
 function openGuaranteedOrderSupport(orderId) {
     var order = getGuaranteedOrderById(orderId);

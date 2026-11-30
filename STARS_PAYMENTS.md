@@ -37,9 +37,10 @@ The temporary dev/main/Phase-2 topology remains active.
   fills the top row; manager and cancel actions share the second row. Paid,
   in_progress and completed cards omit the amount. Newly created invoice orders
   enter the local cache immediately, so cancelled checkout can be resumed later.
-- Unpaid orders can be cancelled and disappear from My Projects. A successful
-  cancellation removes the card even if refreshing the list fails, while keeping
-  the other orders. Legacy unpaid orders offer manager contact and cancellation.
+- Cancelled orders move from the active list to the Projects archive and show
+  the Cancelled badge. The archive's remove action hides the card in local storage
+  for the current Telegram account and API environment. Legacy unpaid orders
+  offer manager contact and cancellation.
   Legacy `gt_upload` deep links reach this neutral handling.
 - A UI callback never changes payment state in the database. Only the backend
   successful_payment handler can mark a Stars order paid.
