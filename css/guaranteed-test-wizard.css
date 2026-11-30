@@ -957,8 +957,8 @@
     gap: 12px;
     margin-top: 16px;
     padding: 12px 14px;
-    background: #12261c;
-    border: 1px solid #2f6b45;
+    background: rgba(76, 141, 255, 0.07);
+    border: 1px solid rgba(76, 141, 255, 0.22);
     border-radius: var(--gt-radius-chip);
 }
 
@@ -967,7 +967,7 @@
     width: 20px;
     height: 20px;
     margin-top: 1px;
-    color: var(--success, #30D158);
+    color: var(--accent-primary, #4C8DFF);
 }
 
 .gtw-guarantee-title {
@@ -988,7 +988,7 @@
     margin: 6px 0 0;
     font-size: 12px;
     line-height: 17px;
-    color: #c9ddcf;
+    color: var(--text-tertiary, #8E9BAE);
 }
 
 /* =========================================================

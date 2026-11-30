@@ -154,8 +154,8 @@
             'Доводим до допуска в Google Play или возвращаем Stars.'
         ],
         guaranteeRate: [
-            'Our team estimates that 99% pass on the first application. Google makes the decision.',
-            'По оценке команды, 99% заявок проходят с первой попытки. Решение принимает Google.'
+            'Our team estimates that 99% pass on the first application.',
+            'По оценке команды, 99% заявок проходят с первой попытки.'
         ],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [

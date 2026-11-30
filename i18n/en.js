@@ -906,7 +906,7 @@
             testDayExplainProof: "You've been testing this app for {days} days out of 14.\n\nControl days: 1, 4, 7, 10, and 14.\nOn these days, upload a launch screenshot in the Mini App or send a bug/idea. You do not need to message the owner.",
             newBadgeUntil: "🆕 New (until {date})",
             newBadgeToast: "The app is automatically visible on the exchange for the first 72 hours after publishing. After that, visibility depends on your active tests of other apps.",
-            disclaimerText: "⚠️ The platform helps fulfill the basic Google Play requirement (12 testers for 14 days) but does not guarantee successful moderation. Each app is evaluated individually, and the final decision depends entirely on Google's internal policies and moderation rules.",
+            disclaimerText: "⚠️ The platform helps fulfill the basic Google Play requirement (12 testers for 14 days) but does not guarantee successful moderation.",
             chipBrowse: "Go through all screens",
             chipScreenshot3: "Screenshot every 3 days in DM",
             chipJustOpen: "Just open for 15 sec",
