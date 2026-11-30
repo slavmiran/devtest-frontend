@@ -957,7 +957,8 @@
     gap: 12px;
     margin-top: 16px;
     padding: 12px 14px;
-    background: var(--gt-surface-sunken);
+    background: #12261c;
+    border: 1px solid #2f6b45;
     border-radius: var(--gt-radius-chip);
 }
 
@@ -982,6 +983,12 @@
     font-size: 13px;
     line-height: 18px;
     color: var(--text-secondary, #AEB7C2);
+}
+.gtw-guarantee-rate {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 17px;
+    color: #c9ddcf;
 }
 
 /* =========================================================

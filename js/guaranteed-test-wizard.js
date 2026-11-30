@@ -26,14 +26,14 @@
         starsConfirming: ['Confirming payment…', 'Подтверждаем оплату…'],
         starsReceived: ['Payment received', 'Оплата получена'],
         starsPay: ['⭐️ Pay {stars} Stars', '⭐️ Оплатить {stars} Stars'],
-        reviewToggle: ['Add full app review', 'Добавить полный разбор приложения'],
+        reviewToggle: ['Add a detailed review', 'Добавить детальный разбор'],
         reviewDetails: [
-            'PDF report after testing: crashes & logs, UI/UX screenshots, accessibility & security checks, plus Google Play ASO.',
-            'PDF-отчёт по итогам теста: краши и логи, разбор UI/UX со скриншотами, проверка доступности, безопасности и ASO для Google Play.'
+            'A combined technical and UX audit: we check stability, interface usability, security and Google Play policy compliance, and prepare recommendations for product optimization and ASO. The result is a structured report with a clear plan for the fixes.',
+            'Комплексный технический и UX-аудит: проверяем стабильность, удобство интерфейса, безопасность и соответствие правилам Google Play, а также готовим рекомендации по оптимизации продукта и ASO. На выходе — структурированный отчёт с понятным планом для доработок.'
         ],
         reviewFeature: [
-            'Full PDF report: crashes, UI/UX, accessibility, security & ASO',
-            'Полный PDF-разбор: краши, UI/UX, доступность, безопасность и ASO'
+            'Detailed app review',
+            'Детальный разбор приложения'
         ],
         sampleReport: ['Sample report →', '📄 Пример отчёта →'],
         starsRule: ['Inside the bot, we accept payments in Stars, in line with Telegram rules.', 'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'],
@@ -152,6 +152,10 @@
         guaranteeText: [
             'We see your app through to Google Play production access or refund your Stars.',
             'Доводим до допуска в Google Play или возвращаем Stars.'
+        ],
+        guaranteeRate: [
+            'Our team estimates that 99% pass on the first application. Google makes the decision.',
+            'По оценке команды, 99% заявок проходят с первой попытки. Решение принимает Google.'
         ],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [
@@ -999,7 +1003,7 @@
 
     function createWizardPaymentHTML() {
         return `
-        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" data-gtw-payment="toggle-v1" style="display:none;">
+        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" data-gtw-payment="toggle-v5" style="display:none;">
             <div class="gtw-header">
                 <button type="button" class="gtw-back-btn" id="gtw-payment-back-btn" aria-label="${L('back')}">‹</button>
                 <h1 class="gtw-header-title">${L('headerTitle')}</h1>
@@ -1032,9 +1036,12 @@
                             </div>
                         </div>
                     </div>
-                    <div class="gtw-guarantee-box"><div>
+                    <div class="gtw-guarantee-box">
+                        <svg class="gtw-guarantee-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-2.8 7.6-7 9-4.2-1.4-7-4.5-7-9V6l7-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+                        <div>
                         <h4 class="gtw-guarantee-title">${L('guaranteeTitle')}</h4>
                         <p class="gtw-guarantee-text">${L('guaranteeText')}</p>
+                        <p class="gtw-guarantee-rate">${L('guaranteeRate')}</p>
                     </div></div>
                 </div>
                 <p class="gtw-stars-rule">${L('starsRule')}</p>
@@ -1114,7 +1121,7 @@
         }
 
         var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
-        if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'toggle-v1') {
+        if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'toggle-v5') {
             try {
                 if (overlayPay && overlayPay.parentNode) overlayPay.parentNode.removeChild(overlayPay);
                 var divPay = document.createElement('div');
