@@ -982,7 +982,7 @@
                     </div></div>
                 </div>
                 <p class="gtw-stars-rule">${L('starsRule')}</p>
-                <button type="button" class="gtw-continue-btn" id="gtw-pay-btn">${L('starsPay', {stars: price.stars})}</button>
+                <button type="button" class="gtw-continue-btn" id="gtw-pay-btn">${L('starsPay', {stars: window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)})}</button>
                 <button type="button" class="gtw-stars-manager" id="gtw-manager-btn">${L('starsManager')}</button>
                 <p class="gtw-stars-manager-hint">${L('starsManagerHint')}</p>
             </div>
@@ -1049,13 +1049,17 @@
 
         var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
         if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'plans-v1') {
-            if (overlayPay && overlayPay.parentNode) overlayPay.parentNode.removeChild(overlayPay);
-            var divPay = document.createElement('div');
-            divPay.innerHTML = createWizardPaymentHTML();
-            while (divPay.firstElementChild) {
-                document.body.appendChild(divPay.firstElementChild);
+            try {
+                if (overlayPay && overlayPay.parentNode) overlayPay.parentNode.removeChild(overlayPay);
+                var divPay = document.createElement('div');
+                divPay.innerHTML = createWizardPaymentHTML();
+                while (divPay.firstElementChild) {
+                    document.body.appendChild(divPay.firstElementChild);
+                }
+                bindPaymentEvents();
+            } catch (error) {
+                console.error('Guaranteed payment step failed to render:', error);
             }
-            bindPaymentEvents();
         }
     }
 
@@ -1559,11 +1563,13 @@
     }
 
     function bindPaymentEvents() {
-        document.getElementById('gtw-payment-back-btn').onclick = function () {
+        var backBtn = document.getElementById('gtw-payment-back-btn');
+        if (backBtn) backBtn.onclick = function () {
             hideGuaranteedTestWizardPayment();
             showGuaranteedTestWizardStep2();
         };
-        document.getElementById('gtw-manager-btn').onclick = function () {
+        var managerBtn = document.getElementById('gtw-manager-btn');
+        if (managerBtn) managerBtn.onclick = function () {
             window.GuaranteedStars.contactManager(wizardState.appName);
         };
         var picker = document.querySelector('#guaranteed-test-wizard-payment-overlay .gtw-plan-picker');
@@ -1584,7 +1590,8 @@
             persistGuaranteedTestWizardDraft();
             refreshStarsPayment();
         });
-        document.getElementById('gtw-pay-btn').onclick = function () {
+        var payBtn = document.getElementById('gtw-pay-btn');
+        if (payBtn) payBtn.onclick = function () {
             window.GuaranteedStars.pay({ id: wizardState.orderId, app_name: wizardState.appName, app_type: wizardState.appType,
                 testing_link: wizardState.testingLink, notes: getGuaranteedOrderNotes(), plan: wizardState.plan }, {
                 button: document.getElementById('gtw-pay-btn'),
