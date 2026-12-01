@@ -5177,6 +5177,18 @@ function getProjectUiText(key, fallback, params) {
     return fallback;
 }
 
+function privateChooserPriceTag() {
+    var usd = 20;
+    try {
+        if (window.GuaranteedStars && typeof window.GuaranteedStars.prices === 'function') {
+            usd = Number(window.GuaranteedStars.prices().usd) || 20;
+        } else if (window.App && Number(window.App.privateTestPriceUsd) > 0) {
+            usd = Number(window.App.privateTestPriceUsd);
+        }
+    } catch (_) { /* Keep the $20 product default. */ }
+    return '$' + usd;
+}
+
 function refreshAddProjectChooserTexts(overlay) {
     if (!overlay) return;
     var closeBtn = overlay.querySelector('.add-project-chooser-close');
@@ -5214,7 +5226,10 @@ function refreshAddProjectChooserTexts(overlay) {
         var privateTag = privateOpt.querySelector('.add-project-chooser-option-tag');
         var privateDesc = privateOpt.querySelector('.add-project-chooser-option-desc');
         if (privateTitle) privateTitle.textContent = getProjectUiText('addProjectChooserPrivateTitle', 'Private Testing');
-        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$20');
+        if (privateTag) {
+            privateTag.removeAttribute('data-i18n');
+            privateTag.textContent = privateChooserPriceTag();
+        }
         if (privateDesc) privateDesc.textContent = getProjectUiText('addProjectChooserPrivateDesc', '12+ devices for 14 days without your involvement. Result guarantee.');
     }
 
@@ -5231,7 +5246,7 @@ function refreshAddProjectChooserTexts(overlay) {
 
 function ensureAddProjectChooser() {
     var overlay = document.getElementById('add-project-chooser-overlay');
-    if (overlay && overlay.getAttribute('data-chooser') === 'v5') {
+    if (overlay && overlay.getAttribute('data-chooser') === 'v6') {
         refreshAddProjectChooserTexts(overlay);
         return overlay;
     }
@@ -5259,13 +5274,13 @@ function ensureAddProjectChooser() {
             '<polyline points="9 18 15 12 9 6"></polyline>' +
         '</svg>';
 
-    function optionHtml(variant, icon, titleKey, tagKey, descKey) {
+    function optionHtml(variant, icon, titleKey, tagKey, descKey, skipTagI18n) {
         return '<button type="button" class="add-project-chooser-option add-project-chooser-option--' + variant + '">' +
             '<span class="add-project-chooser-option-icon">' + icon + '</span>' +
             '<span class="add-project-chooser-option-body">' +
                 '<span class="add-project-chooser-option-head">' +
                     '<span class="add-project-chooser-option-title" data-i18n="' + titleKey + '"></span>' +
-                    '<span class="add-project-chooser-option-tag" data-i18n="' + tagKey + '"></span>' +
+                    '<span class="add-project-chooser-option-tag"' + (skipTagI18n ? '' : ' data-i18n="' + tagKey + '"') + '></span>' +
                 '</span>' +
                 '<span class="add-project-chooser-option-desc" data-i18n="' + descKey + '"></span>' +
             '</span>' +
@@ -5275,7 +5290,7 @@ function ensureAddProjectChooser() {
 
     var div = document.createElement('div');
     div.innerHTML =
-        '<div id="add-project-chooser-overlay" class="add-project-chooser-overlay" style="display:none;" data-chooser="v5" role="dialog" aria-modal="true">' +
+        '<div id="add-project-chooser-overlay" class="add-project-chooser-overlay" style="display:none;" data-chooser="v6" role="dialog" aria-modal="true">' +
             '<div class="add-project-chooser-card">' +
                 '<button type="button" class="add-project-chooser-close" data-i18n-aria-label="addProjectChooserClose" aria-label="">×</button>' +
                 '<h3 class="add-project-chooser-title" data-i18n="addProjectChooserTitle"></h3>' +
@@ -5293,7 +5308,8 @@ function ensureAddProjectChooser() {
                                 'private', privateIcon,
                                 'addProjectChooserPrivateTitle',
                                 'addProjectChooserPrivateTag',
-                                'addProjectChooserPrivateDesc'
+                                'addProjectChooserPrivateDesc',
+                                true
                             ) +
                         '</div>' +
                     '</div>' +
@@ -5316,6 +5332,13 @@ function ensureAddProjectChooser() {
     if (!overlay) return null;
 
     refreshAddProjectChooserTexts(overlay);
+    if (!window._privateChooserPriceListenerBound) {
+        window._privateChooserPriceListenerBound = true;
+        window.addEventListener('private-test-price-updated', function () {
+            var open = document.getElementById('add-project-chooser-overlay');
+            if (open) refreshAddProjectChooserTexts(open);
+        });
+    }
 
     overlay.addEventListener('click', function (event) {
         if (event.target === overlay) closeAddProjectChooser();
