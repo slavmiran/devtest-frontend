@@ -8273,6 +8273,13 @@ var _gtArchivedOrdersCacheAt = 0;
 var _gtArchivedOrdersInFlight = null;
 var _gtStatusModalOrder = null;
 const _gtOrdersCancelling = new Set();
+const _gtCancelledOrders = new Set();
+
+function excludeCancelledGuaranteedOrders(orders) {
+    return (orders || []).filter(function (order) {
+        return !_gtCancelledOrders.has(Number(order.id));
+    });
+}
 var PRIVATE_TEST_DURATION_DAYS = 15;
 
 function invalidateGuaranteedOrdersCache() {
@@ -8565,6 +8572,7 @@ function renderGuaranteedOrdersSection(container) {
     function paintOrders(orders) {
         if (!container.contains(section)) return;
         var safeOrders = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(orders) : (Array.isArray(orders) ? orders : []);
+        safeOrders = excludeCancelledGuaranteedOrders(safeOrders);
         if (typeof window.deferUntilProjectsScrollIdle === 'function' && window.deferUntilProjectsScrollIdle(
             'guaranteed-orders',
             function() { paintOrders(safeOrders.slice()); }
@@ -8631,7 +8639,9 @@ async function loadVisibleGuaranteedOrders(forceRefresh, options) {
             });
             var data = await resp.json();
             if (generation === _gtActiveOrdersReadGeneration && resp.ok && data && data.status === 'success' && Array.isArray(data.orders)) {
-                _gtActiveOrdersCache = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(data.orders) : data.orders;
+                _gtActiveOrdersCache = excludeCancelledGuaranteedOrders(
+                    window.GuaranteedStars ? window.GuaranteedStars.protectOrders(data.orders) : data.orders
+                );
                 _gtActiveOrdersCacheAt = Date.now();
                 return window.GuaranteedStars ? window.GuaranteedStars.protectOrders(_gtActiveOrdersCache) : _gtActiveOrdersCache;
             }
@@ -8719,17 +8729,18 @@ async function cancelUnpaidPrivateOrder(orderId, button) {
         var result = await window.cancelGuaranteedTestOrder(orderId);
         if (!result.ok) throw new Error('cancel_failed');
         cancelled = true;
-        button.classList.remove('is-processing');
-        button.removeAttribute('aria-busy');
-        button.textContent = getProjectUiText('gtStatusCancelled', 'Cancelled');
-        if (typeof showToast === 'function') showToast(getProjectUiText('gtOrderCancelledToast', 'Order cancelled'));
-        var remainingOrders = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
+        _gtCancelledOrders.add(id);
+        const remainingOrders = excludeCancelledGuaranteedOrders(_gtActiveOrdersCache);
         invalidateGuaranteedOrdersCache();
         _gtActiveOrdersCache = remainingOrders;
-        await loadVisibleGuaranteedOrders(true, { freshRequest: true, timeoutMs: 5000 });
-        // The cancellation response is authoritative even if the refresh failed.
-        _gtActiveOrdersCache = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
-        if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
+
+        // Use the mounted card: the projects list may have re-rendered while the request was pending.
+        const card = document.querySelector('#tab-projects .guaranteed-order-card[data-gt-order-id="' + id + '"]');
+        const section = card?.closest('.guaranteed-orders-section');
+        card?.remove();
+        if (section && !section.querySelector('.guaranteed-order-card')) section.hidden = true;
+
+        if (typeof showToast === 'function') showToast(getProjectUiText('gtOrderCancelledToast', 'Order cancelled'));
         renderArchivedProjects(true);
     } catch (_) {
         if (!cancelled && typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));
