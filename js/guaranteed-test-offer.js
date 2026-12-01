@@ -14,7 +14,7 @@
             'We assemble the tester team, manage a 15-day cycle and help prepare your production access application.',
             'Мы собираем команду тестировщиков, ведём 15-дневный цикл и помогаем подготовить заявку на доступ к production.'
         ],
-        price: ['$23', '$23'],
+        price: ['$20', '$20'],
         priceNote: ['one-time payment for one app', 'разовый платеж за одно приложение'],
         includedLabel: ['What is included', 'Что входит'],
         benefit1Title: ['12+ real testers', '12+ реальных тестировщиков'],
@@ -193,7 +193,18 @@
         if (!overlay) return;
         var price = window.GuaranteedStars.prices();
         var line = overlay.querySelector('#gto-price-line');
-        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
+        if (!line) return;
+        line.textContent = '';
+        var now = document.createElement('span');
+        now.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
+        line.appendChild(now);
+        var previous = window.GuaranteedStars.previousQuote(price.stars, price.usd);
+        if (previous) {
+            var was = document.createElement('s');
+            was.className = 'gto-price-was';
+            was.textContent = previous;
+            line.appendChild(was);
+        }
     }
     window.addEventListener('private-test-price-updated', refreshOfferPrice);
 

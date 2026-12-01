@@ -56,7 +56,7 @@
         var name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
         var body = '<p class="private-order-dialog__greeting">' + escape(name ? text('gtAcceptedHello', { name: name }) : text('gtAcceptedHelloFallback')) + '</p>' +
             '<p>' + escape(text('gtAcceptedIntro', { app: order.app_name, code: order.public_code })) + '</p>' +
-            (order.payment_method === 'stars' && window.GuaranteedStars ? '<p class="gt-stars-conversion private-order-dialog__price">' + escape(window.GuaranteedStars.formatLine(order.stars_amount, order.amount_usd)) + '</p>' : '') +
+            (order.payment_method === 'stars' && window.GuaranteedStars ? '<p class="gt-stars-conversion private-order-dialog__price">' + escape(window.GuaranteedStars.formatLine(order.stars_amount, order.amount_usd)) + (window.GuaranteedStars.previousQuote(order.stars_amount, order.amount_usd) ? ' <s class="gt-price-was">' + escape(window.GuaranteedStars.previousQuote(order.stars_amount, order.amount_usd)) + '</s>' : '') + '</p>' : '') +
             '<div class="private-order-dialog__status">' + escape(text(order.payment_confirmation_pending ? 'gtStatusPaymentReceived' : (order.payment_method === 'stars' ? 'gtAcceptedChecking' : 'gtStatusProcessing'))) + '</div>' +
             '<p>' + escape(text('gtAcceptedAccess')) + '</p>' +
             '<section class="private-order-dialog__guarantee"><h3>' + escape(text('gtGuaranteeTitle')) + '</h3>' +
