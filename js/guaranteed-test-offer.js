@@ -193,18 +193,7 @@
         if (!overlay) return;
         var price = window.GuaranteedStars.prices();
         var line = overlay.querySelector('#gto-price-line');
-        if (!line) return;
-        line.textContent = '';
-        var now = document.createElement('span');
-        now.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
-        line.appendChild(now);
-        var previous = window.GuaranteedStars.previousQuote(price.stars, price.usd);
-        if (previous) {
-            var was = document.createElement('s');
-            was.className = 'gto-price-was';
-            was.textContent = previous;
-            line.appendChild(was);
-        }
+        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
     }
     window.addEventListener('private-test-price-updated', refreshOfferPrice);
 

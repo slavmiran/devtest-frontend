@@ -5214,7 +5214,7 @@ function refreshAddProjectChooserTexts(overlay) {
         var privateTag = privateOpt.querySelector('.add-project-chooser-option-tag');
         var privateDesc = privateOpt.querySelector('.add-project-chooser-option-desc');
         if (privateTitle) privateTitle.textContent = getProjectUiText('addProjectChooserPrivateTitle', 'Private Testing');
-        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$23');
+        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$20');
         if (privateDesc) privateDesc.textContent = getProjectUiText('addProjectChooserPrivateDesc', '12+ devices for 14 days without your involvement. Result guarantee.');
     }
 
@@ -8515,15 +8515,11 @@ function buildGuaranteedOrderCardHtml(order, options) {
                 '</div>' +
             '</div>' +
             codeRow +
-            (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? (function () {
-                var starCount = Number(order.stars_amount) || window.GuaranteedStars.prices().stars;
-                var usdCount = Number(order.amount_usd) || window.GuaranteedStars.prices().usd;
-                var previous = window.GuaranteedStars.previousQuote(starCount, usdCount);
-                return '<p class="guaranteed-order-card__price">' +
-                    window.escapeHTML(window.GuaranteedStars.formatLine(starCount, usdCount)) +
-                    (previous ? ' <s class="gt-price-was">' + window.escapeHTML(previous) + '</s>' : '') +
-                '</p>';
-            })() : '') +
+            (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? '<p class="guaranteed-order-card__price">' +
+                window.escapeHTML(window.GuaranteedStars.formatLine(
+                    Number(order.stars_amount) || window.GuaranteedStars.prices().stars,
+                    Number(order.amount_usd) || window.GuaranteedStars.prices().usd
+                )) + '</p>' : '') +
             '<p class="guaranteed-order-card__hint">' + window.escapeHTML(meta.hint) + '</p>' +
             progress +
             '<dl class="guaranteed-order-card__dates">' +

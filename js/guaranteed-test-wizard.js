@@ -1071,18 +1071,9 @@
                 starsEl = total.querySelector('.gtw-plan-total__stars');
                 usdEl = total.querySelector('.gtw-plan-total__usd');
             }
-            var wasEl = total.querySelector('.gtw-plan-total__was');
-            if (!wasEl) {
-                wasEl = document.createElement('s');
-                wasEl.className = 'gtw-plan-total__was';
-                total.appendChild(wasEl);
-            }
-            var previous = wizardState.plan === 'full_review' ? '' : window.GuaranteedStars.previousQuote(active.stars, active.usd);
-            if (starsEl.textContent !== starsPart || usdEl.textContent !== usdPart || wasEl.textContent !== previous) {
+            if (starsEl.textContent !== starsPart || usdEl.textContent !== usdPart) {
                 starsEl.textContent = starsPart;
                 usdEl.textContent = usdPart;
-                wasEl.textContent = previous;
-                wasEl.hidden = !previous;
                 total.classList.remove('is-changing');
                 void total.offsetWidth;
                 total.classList.add('is-changing');
