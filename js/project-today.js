@@ -4009,13 +4009,22 @@
                 spoilerText = text('pcAttentionMissedControlPendingDrawer', 'Дозапрос на скриншот за контрольный день {day} отправлен. Ожидайте загрузки отчёта тестером.', { day: missedDay });
                 isDone = reminded || isPinged;
 
-                if (reminded || isPinged) {
-                    actions.push('<button type="button" class="pc-attention-btn is-remind-again" onclick="event.stopPropagation(); pcRemindTester(' + safeAppId + ',' + safeTesterId + ', \'missed_control\', { day: ' + missedDay + ' })">' +
-                        esc(text('pcAttentionRemindAgain', '🔔 Напомнить повторно')) + '</button>');
-                } else {
-                    actions.push('<button type="button" class="pc-attention-btn" onclick="event.stopPropagation(); pcRemindTester(' + safeAppId + ',' + safeTesterId + ', \'missed_control\', { day: ' + missedDay + ' })">' +
-                        esc(text('pcAttentionRemind', '🔔 Напомнить')) + '</button>');
+                var pendingDays = reason.pendingDays || [missedDay];
+                if (pendingDays.length > 1) {
+                    key = String(safeTesterId) + '_missed_control_pending';
+                    title = text('pcAttentionMissedControlGroupTitle', 'Ожидаются отчёты по дозапросам');
+                    subtitle = text('pcAttentionMissedControlGroupDays', 'Дни {days}', { days: pendingDays.join(', ') });
+                    bodyHtml = '<ul class="pc-attention-tile__desc">' + reason.pendingRequests.map(function (item) {
+                        var when = formatCatchupRequestedWhen(item.requestedAt);
+                        var label = text('dprHistoryDay', 'День {day}', { day: item.missedDay });
+                        return '<li>' + esc(when ? label + ' · ' + when : label) + '</li>';
+                    }).join('') + '</ul>';
                 }
+                var reminderArgs = pendingDays.length > 1
+                    ? "{ days: [" + pendingDays.join(',') + "] }" : "{ day: " + missedDay + " }";
+                actions.push('<button type="button" class="pc-attention-btn' + (isDone ? ' is-remind-again' : '') +
+                    '" onclick="event.stopPropagation(); pcRemindTester(' + safeAppId + ',' + safeTesterId + ", 'missed_control', " + reminderArgs + ')">' +
+                    esc(isDone ? text('pcAttentionRemindAgain', '🔔 Напомнить повторно') : text('pcAttentionRemind', '🔔 Напомнить')) + '</button>');
             } else {
                 priorityLevel = 'p1';
                 reasonIcon = ATTENTION_GLYPHS.missed_control_unrequested;
@@ -4105,7 +4114,20 @@
                 '</span>';
             }
 
-            var stepsHtml = (item.reasons || []).map(function (reason) {
+            var reasons = item.reasons || [];
+            var pending = reasons.filter(function (reason) {
+                return reason.code === 'missed_control' && reason.proofRequested && !reason.proofReceived;
+            });
+            if (pending.length > 1) {
+                var group = Object.assign({}, pending[0], {
+                    pendingDays: Array.from(new Set(pending.map(function (reason) { return Number(reason.missedDay); }))).sort(function (a, b) { return a - b; }),
+                    pendingRequests: pending.slice().sort(function (a, b) { return a.missedDay - b.missedDay; }),
+                });
+                reasons = reasons.filter(function (reason) {
+                    return reason === pending[0] || pending.indexOf(reason) === -1;
+                }).map(function (reason) { return reason === pending[0] ? group : reason; });
+            }
+            var stepsHtml = reasons.map(function (reason) {
                 var meta = getAttentionReasonMeta(reason, tester, safeAppId, safeTesterId);
                 var isExpanded = meta.hasAccordion && expandedAttentionReasons.has(meta.key);
                 var headerClick = meta.hasAccordion ? ' onclick="pcToggleAttentionReason(this, event)"' : '';
@@ -4149,7 +4171,9 @@
 
                 var tileHtml = '<div class="pc-attention-tile pc-attention-tile--' + esc(meta.code) +
                     (!meta.hasAccordion ? ' no-accordion' : '') +
-                    (isExpanded ? ' is-expanded' : '') + '" data-reason-key="' + esc(meta.key) + '" onclick="event.stopPropagation()">' +
+                    (isExpanded ? ' is-expanded' : '') + '" data-reason-key="' + esc(meta.key) + '"' +
+                    (reason.pendingDays ? ' data-pending-days="' + esc(reason.pendingDays.join(' ')) + '"' : '') +
+                    ' onclick="event.stopPropagation()">' +
                     '<div class="pc-attention-tile__header"' + headerClick + '>' +
                         '<div class="pc-attention-tile__info">' +
                             '<span class="pc-attention-tile__icon" aria-hidden="true">' + meta.icon + '</span>' +
@@ -5658,7 +5682,8 @@
                 row.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }
-            var tile = row.querySelector('[data-reason-key="' + safeTesterId + '_missed_control_' + safeDay + '"]');
+            var tile = row.querySelector('[data-reason-key="' + safeTesterId + '_missed_control_' + safeDay + '"]')
+                || row.querySelector('[data-reason-key="' + safeTesterId + '_missed_control_pending"][data-pending-days~="' + safeDay + '"]');
             if (!tile) {
                 row.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
@@ -5880,6 +5905,7 @@
             remindReason: reasonCode || 'regular',
             consecutiveSkips: skips,
             controlDay: day,
+            controlDays: extraData && extraData.days,
             onSent: function (target) {
                 markTesterRemindedToday(safeAppId, safeTesterId);
                 if (extraData && typeof extraData.onSent === 'function') {

@@ -2,7 +2,12 @@
 (function () {
     'use strict';
 
-    var COST = 10;
+    var COST = 5;
+
+    function recipientCost(project) {
+        // Old API deployments still reserve 10 until the project advertises the new price.
+        return Number(project && project.smart_ping_cost_bust) === COST ? COST : 10;
+    }
     var COOLDOWN_MS = 6 * 60 * 60 * 1000;
     var LEFT_STATUSES = ['abandoned', 'justified_exit', 'dropped', 'kicked_by_owner', 'canceled_neutral'];
     var CONTROL_DAYS = [1, 4, 7, 10, 14];
@@ -659,7 +664,7 @@
     }
     function footerState(project) {
         var count = selected().length;
-        var cost = count * COST;
+        var cost = count * recipientCost(project);
         var funds = balance();
         var wait = cooldownRemaining(project);
         if (wait > 0) {
@@ -1119,7 +1124,8 @@
             }).join('') + '</div>';
         } else if (state.view !== 'rejected') {
             var reserved = state.delivery ? state.delivery.total_cost : state.pending && state.pending.totalCost;
-            html += '<div class="smart-ping-result__reserve">' + esc(text(state.delivery ? 'smartPingReserved' : 'smartPingRequestedReserve', '', {
+            html += '<div class="smart-ping-result__reserve">' + esc(text(state.delivery ? 'smartPingReserved'
+                : state.view === 'submitting' ? 'smartPingRequestedReserve' : 'smartPingReserveUnconfirmed', '', {
                 cost: formatBust(reserved),
             })) + '</div>';
         }
@@ -1188,9 +1194,14 @@
                     return;
                 }
                 var recipientIds = pending.recipients.map(function (item) { return Number(item.testerId); });
-                if (sentMs > pending.startedAt + 120000
-                    || receipt.requested_count !== recipientIds.length
-                    || Array.isArray(receipt.results) && receipt.results.some(function (item) { return recipientIds.indexOf(Number(item.tester_id)) === -1; })) {
+                var confirmedIds = Array.isArray(receipt.tester_ids) ? receipt.tester_ids
+                    : receipt.state === 'completed' ? receipt.results.map(function (item) { return item.tester_id; }) : null;
+                var matchesSelection = confirmedIds
+                    ? confirmedIds.length === receipt.requested_count && confirmedIds.length > 0
+                        && new Set(confirmedIds).size === confirmedIds.length
+                        && confirmedIds.every(function (testerId) { return recipientIds.indexOf(testerId) !== -1; })
+                    : receipt.requested_count === recipientIds.length;
+                if (sentMs > pending.startedAt + 120000 || !matchesSelection) {
                     state.view = 'unknown';
                     return;
                 }
@@ -1214,7 +1225,7 @@
         var picked = selected();
         if (!project || footerState(project).disabled || state.view !== 'select' || state.sending || !picked.length) return;
         var ctx = context();
-        var pending = { deliveryId: null, startedAt: Date.now(), totalCost: picked.length * COST, recipients: picked.map(reminderContext) };
+        var pending = { deliveryId: null, startedAt: Date.now(), totalCost: picked.length * recipientCost(project), recipients: picked.map(reminderContext) };
         savePending(ctx, pending);
         state.sending = true;
         state.view = 'submitting';
