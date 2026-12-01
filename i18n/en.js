@@ -5108,6 +5108,7 @@
     "rvEarned": "+{n} ⚡ Growth Quotas",
     "rvGrantPreview": "At the current multiplier: +{n} ⚡",
     "rvUnavailable": "Review service is unavailable. Please try again.",
+    "growthQuotaUnavailable": "Could not load Growth Quotas. Please try again.",
     "rvTaskTitle": "Your Google Play review",
     "rvRetry": "Retry",
     "rvReservedCost": "Reserved from the owner: {n} ⚡",

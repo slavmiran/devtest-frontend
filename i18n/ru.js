@@ -5123,6 +5123,7 @@
     "rvEarned": "+{n} ⚡ Квоты Роста",
     "rvGrantPreview": "С текущим ускорителем: +{n} ⚡",
     "rvUnavailable": "Сервис отзывов пока недоступен. Попробуйте ещё раз.",
+    "growthQuotaUnavailable": "Не удалось загрузить Квоты Роста. Попробуйте ещё раз.",
     "rvTaskTitle": "Ваш отзыв Google Play",
     "rvRetry": "Повторить",
     "rvReservedCost": "Зарезервировано у владельца: {n} ⚡",
