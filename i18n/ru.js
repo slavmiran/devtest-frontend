@@ -6210,4 +6210,4 @@ Object.assign(window.I18NRU, {
 Object.assign(window.I18NRU,{"walletStarsNote": "Внутри бота пополнение принимается в Telegram Stars — по правилам Telegram.", "walletStarsPay": "⭐️ Оплатить {stars} Stars · +{bust} $BUST", "walletTx_bust_stars_topup": "⭐️ Пополнение через Stars", "walletTx_bust_stars_refund": "↩️ Возврат Stars"});
 
 Object.assign(window.I18NRU,{walletStarsOpening:'Открываем счёт…'});
-Object.assign(window.I18NRU,{walletStarsAction:'Оплатить',walletStarsPurchaseHint:'Оплата в Telegram Stars. При необходимости Stars можно приобрести в Telegram.'});
+Object.assign(window.I18NRU,{walletStarsAction:'Оплатить',walletStarsPurchaseHint:'Внутри бота пополнение принимается в Telegram Stars — по правилам Telegram.'});

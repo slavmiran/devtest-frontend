@@ -18,6 +18,7 @@ const {chromium}=require('C:/Users/moska/.cache/codex-runtimes/codex-primary-run
   assert.equal(await page.locator('[data-wallet-pack=p1000]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('.wallet-pay-copy strong').innerText(),lang==='ru'?'Оплатить':'Pay');
   assert.match(await page.locator('.wallet-stars-hint').innerText(),/Telegram Stars/);
+  assert.equal(await page.locator('.wallet-pay-arrow').count(),0);
   assert.equal(await page.locator('#wallet-custom-amount,#wallet-gtw-methods-mount').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   for(const node of await page.locator('.wallet-pack strong').all())assert.equal(await node.evaluate(el=>el.scrollWidth<=el.clientWidth),true);

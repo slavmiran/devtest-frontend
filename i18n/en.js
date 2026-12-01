@@ -6194,4 +6194,4 @@ Object.assign(window.I18NEN, {
 Object.assign(window.I18NEN,{"walletStarsNote": "Inside the bot, top-ups use Telegram Stars per Telegram rules.", "walletStarsPay": "⭐️ Pay {stars} Stars · +{bust} $BUST", "walletTx_bust_stars_topup": "⭐️ Stars top-up", "walletTx_bust_stars_refund": "↩️ Stars refund"});
 
 Object.assign(window.I18NEN,{walletStarsOpening:'Opening invoice…'});
-Object.assign(window.I18NEN,{walletStarsAction:'Pay',walletStarsPurchaseHint:'Payment uses Telegram Stars. You can buy Stars in Telegram if needed.'});
+Object.assign(window.I18NEN,{walletStarsAction:'Pay',walletStarsPurchaseHint:'Inside the bot, top-ups use Telegram Stars per Telegram rules.'});
