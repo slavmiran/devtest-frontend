@@ -2,17 +2,11 @@
 (function () {
     'use strict';
 
-    var PACKS = [
-        { id: 'start', amount: 500, usd: 5 },
-        { id: 'growth', amount: 1500, usd: 12, badge: 'popular' },
-        { id: 'pro', amount: 3500, usd: 25, badge: 'value' },
-        { id: 'max', amount: 8000, usd: 50 }
-    ];
+    var PACKS = [['p100',250,100],['p250',700,250],['p500',1500,500],['p750',2400,750],['p1000',3500,1000,'popular'],['p1500',5500,1500],['p2500',9500,2500,'best_value'],['p5000',20000,5000]].map(function(p){return {id:p[0],bust_amount:p[1],stars_amount:p[2],badge:p[3]};});
+    var starsLoaded=false,starsLoading=null,paymentBusy=false;
     var NOTE_MIN = 14;
-    var selectedPack = 1500;
-    var customMode = false;
+    var selectedPack = "p1000";
     var walletTab = 'earn';
-    var walletPayMethod = 'crypto';
     var historyFilter = 'all';
     var contribInfOpen = false;
     var karmaInfOpen = false;
@@ -228,47 +222,33 @@
         return day + '.' + month + '.' + d.getFullYear();
     }
 
-    function packAmount() {
-        if (customMode) {
-            var input = document.getElementById('wallet-custom-amount');
-            var n = Number(input && input.value);
-            if (!Number.isFinite(n)) return 0;
-            return Math.round(n);
-        }
-        return selectedPack;
+    function loadStarsPackages(){
+        if(starsLoaded||starsLoading)return starsLoading;
+        starsLoading=fetch(String(window.API_BASE||'/api').replace(/\/$/,'')+'/wallet/stars-packages',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error();return r.json();}).then(function(data){
+            if(data.status==='success'&&Array.isArray(data.packages)&&data.packages.length===8&&data.packages.every(function(p){return /^p[0-9]+$/.test(p.id)&&Number(p.bust_amount)>0&&Number(p.stars_amount)>0;})){PACKS=data.packages;starsLoaded=true;if(walletTab==='topup')renderTopup();}
+        }).catch(function(){}).finally(function(){starsLoading=null;});return starsLoading;
     }
-
-    function packUsd(bustAmount) {
-        var amt = Number(bustAmount || 0);
-        if (!(amt > 0)) return 0;
-        var preset = PACKS.find(function (p) { return p.amount === amt; });
-        if (preset) return preset.usd;
-        return Math.max(1, Math.round(amt * 0.008));
-    }
-
     function renderTopup() {
-        var host = document.getElementById('wallet-panel-topup');
-        if (!host) return;
-        var amount = packAmount();
-        var valid = amount >= 100 && amount <= 20000;
-        var usd = valid ? packUsd(amount) : 0;
-        var desk = window.DevTestPaymentDesk || {};
-        var methodsHtml = (typeof desk.renderMethodsHtml === 'function')
-            ? desk.renderMethodsHtml(usd || 12, walletPayMethod)
-            : '';
-        host.innerHTML =
-            '<div class="wallet-pack-grid">' + PACKS.map(function (pack) {
-                var on = !customMode && selectedPack === pack.amount;
-                var badge = pack.badge === 'popular'
-                    ? '<em>' + esc(t('walletPackPopular', {}, 'Популярный')) + '</em>'
-                    : (pack.badge === 'value' ? '<em class="is-value">' + esc(t('walletPackValue', {}, 'Выгодно')) + '</em>' : '');
-                return '<button type="button" class="wallet-pack' + (on ? ' is-on' : '') + '" data-wallet-pack="' + pack.amount + '">' +
-                    '<div class="wallet-pack-top"><strong>' + esc(formatAmount(pack.amount)) + ' <span>$BUST</span></strong>' + badge + '</div>' +
-                    '<div class="wallet-pack-bottom"><small>' + esc(t('walletPack' + pack.id, {}, pack.id)) + '</small><b class="wallet-pack-usd">$' + pack.usd + '</b></div></button>';
-            }).join('') + '</div>' +
-            '<label class="wallet-custom"><span>' + esc(t('walletCustom', {}, 'Своя сумма $BUST')) + '</span>' +
-            '<input id="wallet-custom-amount" inputmode="numeric" min="100" max="20000" step="50" placeholder="100 – 20 000 $BUST" value="' + (customMode ? esc(String(amount || '')) : '') + '"></label>' +
-            '<div id="wallet-gtw-methods-mount">' + methodsHtml + '</div>';
+        var host=document.getElementById('wallet-panel-topup');if(!host)return;
+        var chosen=PACKS.find(function(p){return p.id===selectedPack;})||PACKS[4],ru=lang()==='ru';
+        host.innerHTML='<div class="wallet-stars-heading"><span>⭐</span><div><strong>'+esc(ru?'Пополнить баланс':'Top up your balance')+'</strong><small>'+esc(ru?'Выберите пакет $BUST':'Choose a $BUST package')+'</small></div></div><div class="wallet-pack-grid">'+PACKS.map(function(p){var badge=p.badge==='popular'?(ru?'Популярный':'Popular'):p.badge==='best_value'?(ru?'Выгодно':'Best value'):'';
+            return '<button type="button" class="wallet-pack'+(p.id===selectedPack?' is-on':'')+'" data-wallet-pack="'+esc(p.id)+'" aria-pressed="'+(p.id===selectedPack)+'">'+'<span class="wallet-pack-line"><strong>'+esc(formatAmount(p.bust_amount))+' <span>$BUST</span></strong>'+(badge?'<em>'+esc(badge)+'</em>':'')+'</span><b class="wallet-stars-price">⭐ '+esc(formatAmount(p.stars_amount))+'</b></button>';
+        }).join('')+'</div><p class="wallet-note">'+esc(t('walletStarsNote',{},''))+'</p><button type="button" class="btn btn-primary wallet-stars-pay" data-wallet-pay '+(paymentBusy?'disabled':'')+'>'+'<span class="wallet-pay-icon">⭐</span><span class="wallet-pay-copy"><strong>'+esc(paymentBusy?t('walletStarsOpening',{},''):(ru?'Оплатить через Telegram':'Pay with Telegram'))+'</strong><small>'+esc(formatAmount(chosen.stars_amount)+' Stars · +'+formatAmount(chosen.bust_amount)+' $BUST')+'</small></span><span class="wallet-pay-arrow" aria-hidden="true">›</span>'+'</button>';
+    }
+    async function payStars(){
+        if(paymentBusy)return;var pack=PACKS.find(function(p){return p.id===selectedPack;}),tg=window.Telegram&&Telegram.WebApp;if(!pack)return;var ru=lang()==='ru';if(!tg){if(window.showToast)showToast(ru?'Откройте Mini App в Telegram для оплаты Stars.':'Open the Mini App in Telegram to pay with Stars.');return;}
+        var previous=Number(stats().balance_bust)||0;paymentBusy=true;renderTopup();
+        try{var r=await fetch(String(window.API_BASE||'/api').replace(/\/$/,'')+'/wallet/stars-invoice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:getTelegramInitDataRaw(),package_id:pack.id})});var d=await r.json();if(!r.ok||d.status!=='success'||!d.invoice_url)throw Error();
+            if(!tg.openInvoice){if(tg.openLink)tg.openLink(d.invoice_url);else if(tg.openTelegramLink)tg.openTelegramLink(d.invoice_url);else throw Error();return;}
+            var status=await new Promise(function(resolve,reject){try{tg.openInvoice(d.invoice_url,resolve);}catch(e){reject(e);}});
+            if(status==='paid'){
+                var confirmed=false;
+                for(var i=0;i<8;i++){try{if(typeof window.loadProjects==='function')await window.loadProjects(true,true);}catch(_){}if(Number(stats().balance_bust)>=previous+Number(d.bust_amount)){confirmed=true;break;}await new Promise(function(resolve){setTimeout(resolve,1000);});}
+                try{var historyResponse=await fetch(String(window.API_BASE||'/api').replace(/\/$/,'')+'/referral-stats/'+encodeURIComponent(userId())+'?init_data='+encodeURIComponent(getTelegramInitDataRaw()),{cache:'no-store'});if(historyResponse.ok){var historyData=await historyResponse.json();window._walletEntries=historyData.wallet_entries||[];}}catch(_){} if(window.SmartTopBar&&SmartTopBar.refresh)SmartTopBar.refresh();renderHero();renderHistory();
+                if(window.showToast)showToast(confirmed?(ru?'✅ Зачислено +':'✅ +')+formatAmount(d.bust_amount)+(ru?' $BUST':' $BUST credited'):(ru?'Платёж подтверждается. Баланс обновится после зачисления.':'Payment is being confirmed. Your balance will update shortly.'));
+                if(confirmed&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred('success');
+            }else if(status==='failed'){if(window.showToast)showToast(ru?'Не удалось завершить оплату. Попробуйте ещё раз.':'Payment failed. Please try again.');}else if(status==='pending'){if(window.showToast)showToast(ru?'Платёж подтверждается. Баланс обновится после зачисления.':'Payment is being confirmed. Your balance will update shortly.');}
+        }catch(e){if(window.showToast)showToast(ru?'Не удалось открыть счёт Stars. Попробуйте ещё раз.':'Could not open the Stars invoice. Please try again.');}finally{paymentBusy=false;renderTopup();}
     }
 
     function renderHistory() {
@@ -399,13 +379,14 @@
             var panel = document.getElementById('wallet-panel-' + name);
             if (panel) panel.hidden = name !== walletTab;
         });
-        if (walletTab === 'topup') renderTopup();
+        if (walletTab === 'topup') { renderTopup(); loadStarsPackages(); }
         if (walletTab === 'history') renderHistory();
     }
 
     function mountWallet() {
         var content = document.querySelector('#earn-bust-modal .modal-content');
         if (!content) return;
+        loadStarsPackages();
         markBustSeen();
         if (!content.dataset.walletReady) {
             var title = content.querySelector('h3');
@@ -596,46 +577,10 @@
         var tab = ev.target.closest && ev.target.closest('[data-wallet-tab]');
         if (tab) { setWalletTab(tab.getAttribute('data-wallet-tab')); return; }
         var pack = ev.target.closest && ev.target.closest('[data-wallet-pack]');
-        if (pack) { customMode = false; selectedPack = Number(pack.getAttribute('data-wallet-pack')); renderTopup(); return; }
+        if (pack) { if(!paymentBusy){selectedPack = pack.getAttribute('data-wallet-pack'); renderTopup();} return; }
+        if(ev.target.closest && ev.target.closest('[data-wallet-pay]')){payStars();return;}
         var filter = ev.target.closest && ev.target.closest('[data-wallet-filter]');
         if (filter) { historyFilter = filter.getAttribute('data-wallet-filter'); renderHistory(); return; }
-        if (ev.target && ev.target.id === 'wallet-custom-amount') customMode = true;
-
-        var exRow = ev.target.closest && ev.target.closest('#wallet-panel-topup .gtw-exchange-pick-row');
-        if (exRow) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            var exId = exRow.getAttribute('data-exchange');
-            var bustAmt = packAmount();
-            if (!(bustAmt >= 100)) bustAmt = 1500;
-            walletPayMethod = 'crypto';
-            if (window.DevTestPaymentDesk && typeof DevTestPaymentDesk.openBustPaymentFlow === 'function') {
-                DevTestPaymentDesk.openBustPaymentFlow({
-                    bustAmount: bustAmt,
-                    usdBase: packUsd(bustAmt),
-                    method: 'crypto',
-                    exchangeId: exId
-                });
-            }
-            return;
-        }
-
-        var methodCard = ev.target.closest && ev.target.closest('[data-wallet-gtw-method]');
-        if (methodCard) {
-            var mKey = methodCard.getAttribute('data-wallet-gtw-method');
-            walletPayMethod = mKey || 'crypto';
-            var bAmt = packAmount();
-            if (!(bAmt >= 100)) bAmt = 1500;
-            renderTopup();
-            if ((mKey === 'paypal' || mKey === 'rub') && window.DevTestPaymentDesk && typeof DevTestPaymentDesk.openBustPaymentFlow === 'function') {
-                DevTestPaymentDesk.openBustPaymentFlow({
-                    bustAmount: bAmt,
-                    usdBase: packUsd(bAmt),
-                    method: mKey
-                });
-            }
-            return;
-        }
 
         var project = ev.target.closest && ev.target.closest('[data-wallet-project]');
         if (project) {
@@ -644,18 +589,7 @@
         }
     }, true);
 
-    document.addEventListener('input', function (ev) {
-        if (!ev.target || ev.target.id !== 'wallet-custom-amount') return;
-        customMode = true;
-        var amount = packAmount();
-        var valid = amount >= 100 && amount <= 20000;
-        var usd = valid ? packUsd(amount) : 0;
-        document.querySelectorAll('[data-wallet-pack]').forEach(function (btn) { btn.classList.remove('is-on'); });
-        var mount = document.getElementById('wallet-gtw-methods-mount');
-        if (mount && window.DevTestPaymentDesk && typeof DevTestPaymentDesk.renderMethodsHtml === 'function') {
-            mount.innerHTML = DevTestPaymentDesk.renderMethodsHtml(usd || 12, walletPayMethod);
-        }
-    });
+
 
     window.ProfileReputation = {
         bustBadgeHtml: bustBadgeHtml,

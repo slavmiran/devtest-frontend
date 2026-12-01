@@ -6206,3 +6206,7 @@ Object.assign(window.I18NRU, {
  "pfError_feedback_profile_changed": "Настройки профиля изменились. Откройте окно заново и подставьте актуальные настройки.",
  "pfError_impression_campaign_only": "Взаимный текстовый отклик включается в настройках отдельной кампании."
 });
+
+Object.assign(window.I18NRU,{"walletStarsNote": "Внутри бота пополнение принимается в Telegram Stars — по правилам Telegram.", "walletStarsPay": "⭐️ Оплатить {stars} Stars · +{bust} $BUST", "walletTx_bust_stars_topup": "⭐️ Пополнение через Stars", "walletTx_bust_stars_refund": "↩️ Возврат Stars"});
+
+Object.assign(window.I18NRU,{walletStarsOpening:'Открываем счёт…'});
