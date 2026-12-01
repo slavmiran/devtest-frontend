@@ -56,6 +56,7 @@ const days = Array.from({ length: 14 }, (_, i) => ({ day: i + 1,
             assert.equal(requests, 1);
             assert.equal(await modal.locator('.dah-column').count(), 14);
             assert.equal(await modal.locator('.dah-team').count(), 14);
+            assert.equal(await modal.locator('[data-activity-day="14"] .dah-value').innerText(), '9/20');
             assert.match(await modal.locator('.dah-summary .pc-ring__count').innerText(), /9\s*\/\s*12/);
             assert.match(await modal.locator('.dah-summary-copy').innerText(), /20/);
             await modal.locator('[data-activity-day="7"]').click();
@@ -100,7 +101,13 @@ const days = Array.from({ length: 14 }, (_, i) => ({ day: i + 1,
                 } else if (mode === 'partial') {
                     await page.locator('.dah-column').first().waitFor();
                     assert.equal(await modal.locator('.dah-team').count(), 0);
-                    assert.match(await modal.locator('.dah-value').first().innerText(), /≥/);
+                    assert.match(await modal.locator('.dah-value').first().innerText(), /≥10\/\?/);
+                    await modal.locator('[data-activity-day="10"]').click();
+                    assert.match(await modal.locator('.dah-summary-copy').innerText(), language === 'ru'
+                        ? /достигнут.*неизвестен/s : /reached.*unknown/s);
+                    if (process.env.ACTIVITY_SCREENSHOT_DIR && width === 360 && language === 'ru') {
+                        await page.screenshot({ path: path.join(process.env.ACTIVITY_SCREENSHOT_DIR, 'activity_history_partial.png') });
+                    }
                 } else {
                     await page.waitForFunction(() => document.querySelector('.dah-loading')?.textContent.includes('retry')
                         || document.querySelector('.dah-loading')?.textContent.includes('повтора'));
@@ -108,6 +115,56 @@ const days = Array.from({ length: 14 }, (_, i) => ({ day: i + 1,
                 }
                 await page.evaluate(() => closeDailyProgressDetailsModal());
                 assert.equal(await modal.evaluate(el => el.classList.contains('active')), false);
+            }
+            if (width === 360) {
+                await page.evaluate(() => {
+                    const fixture = {
+                        id: 30, run_iteration: 1, name: 'QuickSweep', status: 'active', mode: 'mutual',
+                        created_at: '2026-10-08T00:00:00Z', testers: [{
+                            tester_id: 81, progress_id: 90, username: 'fixture_tester', full_name: 'Alex',
+                            current_day: 14, testing_days: 14, status: 'active', last_check_date: getLocalDate(),
+                            catchup_proof: {
+                                requested_days: [4, 7, 10, 14],
+                                requests: [4, 7, 10, 14].map(day => ({
+                                    id: day, missed_testing_day: day,
+                                    state: day === 4 ? 'proof_received' : 'requested',
+                                    completed_proof_id: day === 4 ? 32 : null,
+                                    requested_at: new Date().toISOString(),
+                                })),
+                            },
+                        }],
+                    };
+                    App.testingControlEnabled = true;
+                    myProjects = [fixture];
+                    const area = document.createElement('main');
+                    area.className = 'card';
+                    area.style.cssText = 'position:fixed;inset:0;z-index:20;overflow:auto;padding:12px;background:var(--bg-color,#101318)';
+                    area.innerHTML = ProjectToday.buildSection(fixture);
+                    document.body.appendChild(area);
+                    pcSetActivityFilter(30, 'attention');
+                });
+                const group = page.locator('[data-reason-key="81_missed_control_pending"]');
+                await group.waitFor();
+                assert.match(await group.innerText(), /7, 10, 14/);
+                assert.equal(await group.locator('button').count(), 1);
+                assert.equal(await page.locator('[data-reason-key="81_missed_control_4"]').count(), 1);
+                await group.locator('.pc-attention-tile__header').click();
+                assert.equal(await group.locator('li').count(), 3);
+                if (process.env.ACTIVITY_SCREENSHOT_DIR && language === 'ru') {
+                    await page.locator('#pc-today-30').screenshot({ path: path.join(process.env.ACTIVITY_SCREENSHOT_DIR, 'attention_group.png') });
+                }
+                await group.locator('button').click();
+                const preview = page.locator('#bell-remind-text');
+                await preview.waitFor({ state: 'visible' });
+                assert.match(await preview.inputValue(), /7, 10, 14/);
+                assert.match(await preview.inputValue(), /https:\/\/t\.me\//);
+                if (process.env.ACTIVITY_SCREENSHOT_DIR && language === 'ru') {
+                    await page.waitForTimeout(400);
+                    await page.locator('#bell-remind-overlay .modal-content').screenshot({
+                        path: path.join(process.env.ACTIVITY_SCREENSHOT_DIR, 'attention_group_reminder.png'),
+                        animations: 'disabled',
+                    });
+                }
             }
             assert.equal(writes, 0);
             assert.deepEqual(errors, []);

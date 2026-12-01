@@ -15,7 +15,7 @@ const root = path.resolve(__dirname, '..');
             let postMode = 'ok', getMode = 'queued', latest = null, holdGet, releaseGet, cooldownAt;
             const receipt = (id = 700, state = 'completed', overrides = {}) => ({
                 id, state, sent_at: '2026-11-07T03:00:00Z', requested_count: 7, sent_count: 2,
-                total_cost: 70, charged_cost: 20, refunded_cost: 50, balance_bust: state === 'queued' ? 930 : 980,
+                total_cost: 35, charged_cost: 10, refunded_cost: 25, balance_bust: state === 'queued' ? 965 : 990,
                 results: state === 'queued' ? [] : [
                     { tester_id: 101, status: 'sent' }, { tester_id: 102, status: 'catchup' },
                     { tester_id: 103, status: 'unavailable' }, { tester_id: 104, status: 'failed' },
@@ -35,7 +35,7 @@ const root = path.resolve(__dirname, '..');
                     if (postMode === 'reject') return route.fulfill({ json: { status: 'error', code: '<img src=x onerror=window.INJECTED=1>' } });
                     if (postMode === 'cooldown') return route.fulfill({ json: { status: 'error', code: 'smart_ping_cooldown', details: { sent_at: cooldownAt } } });
                     return route.fulfill({ json: { status: 'success', delivery_id: 700, sent_at: '2026-11-07T03:00:00Z',
-                        charged_count: 7, total_cost: 70, balance_bust: 930, tester_ids: [101, 102, 103, 104, 105, 106, 107] } });
+                        charged_count: 7, total_cost: 35, balance_bust: 965, tester_ids: [101, 102, 103, 104, 105, 106, 107] } });
                 }
                 if (/^\/api\/project\/\d+\/smart-ping\/(\d+|latest)$/.test(url.pathname)) {
                     reads.push(url.pathname);
@@ -60,7 +60,7 @@ const root = path.resolve(__dirname, '..');
             for (const file of ['css/tokens.css', 'css/base.css', 'css/smart-ping.css'])
                 await page.addStyleTag({ path: path.join(root, file) });
             await page.addStyleTag({ content: 'body{margin:0;background:#0d1117;font-family:Arial,sans-serif}.modal-overlay{display:none}' });
-            await page.evaluate(language => {
+            await page.evaluate(({ language, capture }) => {
                 window.lang = language; window.API_BASE = '/api'; window.userId = 42;
                 window.visibilityStats = { balance_bust: 1000 };
                 window.getTelegramInitDataRaw = () => 'signed-fixture';
@@ -73,9 +73,9 @@ const root = path.resolve(__dirname, '..');
                     document.getElementById('bell-remind-overlay').textContent = 'Manual reminder preview';
                 };
                 window.showToast = value => toasts.push(value);
-                window.myProjects = [1, 2].map(id => ({ id, name: 'Fixture', testers: Array.from({ length: 7 }, (_, i) => ({
+                window.myProjects = [1, 2].map(id => ({ id, name: 'Fixture', smart_ping_cost_bust: 5, testers: Array.from({ length: 7 }, (_, i) => ({
                     tester_id: 101 + i, username: i === 2 ? '' : 'tester' + (101 + i),
-                    full_name: i === 2 ? '<img src=x onerror=window.INJECTED=1> Name' : 'Name ' + i,
+                    full_name: i === 2 && !capture ? '<img src=x onerror=window.INJECTED=1> Name' : 'Name ' + i,
                     status: 'active', current_day: 5,
                 })) }));
                 window.ProjectToday = {
@@ -83,13 +83,17 @@ const root = path.resolve(__dirname, '..');
                     activityCounts: () => ({ controlRows: [] }), invalidate() {},
                 };
                 SmartPing.open(1);
-            }, language);
+            }, { language, capture: !!process.env.DECEMBER_SCREENSHOT_DIR && width === 390 && language === 'ru' });
             const state = value => page.locator('.smart-ping-result[data-state="' + value + '"]');
             const open = app => page.evaluate(app => SmartPing.open(app), app);
             const close = () => page.locator('.smart-ping-sheet__close').click();
             const pending = () => page.evaluate(() => JSON.parse(localStorage.getItem('pc_smart_ping_pending_42_1')));
             const notified = () => page.evaluate(() => [101,102,103,104,105,106,107].map(id => SmartPing.isTesterPinged(1,id)));
 
+            await page.evaluate(() => { delete myProjects[0].smart_ping_cost_bust; SmartPing.open(1); });
+            assert.match(await page.locator('.smart-ping-sheet__send').innerText(), /70[.,]0/, 'Old backend keeps its old quote');
+            await page.evaluate(() => { myProjects[0].smart_ping_cost_bust = 5; SmartPing.open(1); });
+            assert.match(await page.locator('.smart-ping-sheet__send').innerText(), /35[.,]0/);
             await page.locator('.smart-ping-sheet__send').click();
             await state('queued').waitFor();
             assert.equal(await state('queued').locator('h4').innerText(), language === 'ru' ? 'Рассылаем уведомления' : 'Sending notifications');
@@ -97,7 +101,7 @@ const root = path.resolve(__dirname, '..');
             assert.equal((await pending()).deliveryId, 700);
             assert.deepEqual(await notified(), [false,false,false,false,false,false,false], 'Queue is not notified');
             assert.equal(await page.evaluate(() => SmartPing.getLastPing(1)), null);
-            assert.match(await page.locator('.smart-ping-result__reserve').innerText(), /70.0 \$BUST/);
+            assert.match(await page.locator('.smart-ping-result__reserve').innerText(), /35.0 \$BUST/);
             assert.equal(writes.length, 1);
             await page.clock.runFor(900);
             assert.equal(await page.locator('#smart-ping-modal').count(), 1, 'No 700ms auto close');
@@ -118,13 +122,16 @@ const root = path.resolve(__dirname, '..');
             assert.equal(await pending(), null);
             assert.deepEqual(await page.evaluate(() => SmartPing.getLastPing(1).testerIds), [101,102]);
             assert.equal(await page.evaluate(() => SmartPing.getLastPing(1).count), 2);
-            assert.equal(await page.evaluate(() => visibilityStats.balance_bust), 980);
+            assert.equal(await page.evaluate(() => visibilityStats.balance_bust), 990);
             assert.deepEqual(await page.locator('.smart-ping-result__metric strong').allTextContents(), ['2','5']);
-            assert.deepEqual(await page.locator('.smart-ping-result__money dd').allTextContents(), ['20.0 $BUST','50.0 $BUST']);
+            assert.deepEqual(await page.locator('.smart-ping-result__money dd').allTextContents(), ['10.0 $BUST','25.0 $BUST']);
+            if (process.env.DECEMBER_SCREENSHOT_DIR && width === 390 && language === 'ru') {
+                await page.screenshot({ path: path.join(process.env.DECEMBER_SCREENSHOT_DIR, 'smart_ping_result.png') });
+            }
             assert.equal(await page.locator('[data-result-tester="101"] p').innerText(), language === 'ru' ? 'Уведомление отправлено.' : 'Notification sent.');
             assert.match(await page.locator('[data-result-tester="102"] p').innerText(), language === 'ru' ? /Дозапрос.*создан/ : /follow-up report request was created/);
             assert.equal(await page.locator('[data-smart-ping-action="manual"]').count(), 5);
-            assert.match(await page.locator('[data-result-tester="103"]').innerText(), /<img src=x/);
+            assert.match(await page.locator('[data-result-tester="103"]').innerText(), process.env.DECEMBER_SCREENSHOT_DIR && width === 390 && language === 'ru' ? /Name 2/ : /<img src=x/);
             assert.equal(await page.locator('.smart-ping-result img, .smart-ping-result script').count(), 0);
             assert.equal(await page.evaluate(() => window.INJECTED), undefined);
             assert.match(await page.locator('[data-result-tester="105"]').innerText(), language === 'ru' ? /могло дойти.*возвращена/ : /may have arrived.*refunded/);
@@ -164,7 +171,7 @@ const root = path.resolve(__dirname, '..');
             await lastResult.press('Enter');
             await state('completed').waitFor();
             assert.equal(reads.at(-1), '/api/project/1/smart-ping/latest');
-            assert.deepEqual(await page.locator('.smart-ping-result__money dd').allTextContents(), ['20.0 $BUST','50.0 $BUST']);
+            assert.deepEqual(await page.locator('.smart-ping-result__money dd').allTextContents(), ['10.0 $BUST','25.0 $BUST']);
             assert.equal(await pending(), null, 'Opening past results does not start an attempt');
             assert.equal(writes.length, 1, 'Opening past results does not send again');
             await page.locator('.smart-ping-sheet__send').click();
@@ -185,7 +192,10 @@ const root = path.resolve(__dirname, '..');
             // Lost POST: accept only a timestamp matching this attempt; recover
             // by GET latest and then settle without sending again.
             await page.evaluate(() => { localStorage.removeItem('pc_smart_ping_last_1'); delete myProjects[0].smart_ping_sent_at; });
-            postMode = 'lost'; latest = receipt(701, 'queued', { sent_at: new Date(await page.evaluate(() => Date.now())).toISOString() });
+            postMode = 'lost'; latest = receipt(701, 'queued', {
+                sent_at: new Date(await page.evaluate(() => Date.now())).toISOString(),
+                requested_count: 6, tester_ids: [101, 102, 103, 104, 105, 106], total_cost: 30,
+            });
             getMode = 'queued'; await open(1);
             await page.locator('.smart-ping-sheet__send').click();
             await page.waitForFunction(() => JSON.parse(localStorage.getItem('pc_smart_ping_pending_42_1')).deliveryId === 701);

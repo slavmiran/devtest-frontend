@@ -2488,6 +2488,7 @@ function _mapProjectsFromApi(data, proofPingReadRevision, feedbackReadRevision) 
             live_activated_at: project.live_activated_at || null,
             screenshot_boost_campaign: project.screenshot_boost_campaign || null,
             smart_ping_sent_at: project.smart_ping_sent_at || null,
+            smart_ping_cost_bust: Number(project.smart_ping_cost_bust) || null,
         };
     });
     if (window.ProofPing && typeof window.ProofPing.reconcileProjects === 'function') {

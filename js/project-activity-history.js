@@ -23,13 +23,16 @@
         var dayText = point ? tr('dprHistoryDay', { day: point.day }) : tr('dprHistoryToday');
         var detail = team == null ? tr('dprHistoryActiveOnly', { active: partial + active })
             : tr('dprHistoryActiveOf', { active: partial + active, total: team });
-        var verdict = !complete ? tr('dprHistoryIncomplete')
+        var verdict = point && !complete && active < 12 ? tr('dprHistoryIncomplete')
             : active >= 12 ? tr('dprHistoryMinimumMet') : tr(point ? 'dprHistoryBelow' : 'dprHistoryInProgress');
+        if (point && team == null) verdict += ' ' + tr('dprHistoryTeamUnknown');
+        var missed = point && complete && team != null
+            ? '<p>' + esc(tr('dprHistoryMissed', { count: team - active })) + '</p>' : '';
         var node = ctx.host.querySelector('.dah-summary');
         node.innerHTML = buildProjectDailyProgressRingHtml(ringProject, { interactive: false })
             + '<div class="dah-summary-copy"><div class="dah-selected-day">' + esc(dayText)
             + (point ? '<span>' + esc(point.date) + '</span>' : '') + '</div><strong>' + esc(detail)
-            + '</strong><p>' + esc(verdict) + '</p>'
+            + '</strong>' + missed + '<p>' + esc(verdict) + '</p>'
             + (point ? '<button type="button" class="dah-today" data-activity-today>' + esc(tr('dprHistoryToday')) + '</button>' : '')
             + '</div>';
         ctx.host.querySelectorAll('[data-activity-day]').forEach(function(button) {
@@ -52,7 +55,7 @@
                 + (p.team == null ? '' : '<span class="dah-team" style="height:' + HEIGHT * p.team / scale + 'px"></span>')
                 + '<span class="dah-active" style="height:' + HEIGHT * p.active / scale + 'px"></span>'
                 + '<span class="dah-value" style="bottom:' + (BASE + HEIGHT * p.active / scale + 3) + 'px">'
-                + (p.complete === false ? '≥' : '') + p.active + '</span>'
+                + esc(activeLabel + '/' + (p.team == null ? '?' : p.team)) + '</span>'
                 + '<span class="dah-day">' + p.day + '</span></button>';
         }).join('');
         ctx.host.innerHTML = '<div class="dah-summary"></div><h4>' + esc(tr('dprHistoryTitle'))
@@ -63,7 +66,7 @@
             + (days.length ? '<div class="dah-chart"><div class="dah-axis" aria-hidden="true">'
                 + '<span style="bottom:164px">' + scale + '</span><span style="bottom:' + floor + 'px">12</span>'
                 + '<span style="bottom:28px">0</span></div><div class="dah-scroll" tabindex="0" role="region" aria-label="'
-                + esc(tr('dprHistoryTitle')) + '"><div class="dah-plot" style="min-width:' + Math.max(6, days.length) * 34
+                + esc(tr('dprHistoryTitle')) + '"><div class="dah-plot" style="min-width:' + Math.max(6, days.length) * (max >= 100 ? 46 : 38)
                 + 'px"><div class="dah-minimum" style="bottom:' + floor + 'px" aria-hidden="true"></div>' + bars + '</div></div></div>'
                 : '<p class="dah-note">' + esc(tr('dprHistoryEmpty')) + '</p>')
             + '<p class="dah-note">' + esc(tr('dprHistoryPlatformNote')) + '</p>'

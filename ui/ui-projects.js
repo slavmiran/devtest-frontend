@@ -5364,6 +5364,18 @@ function getProjectUiText(key, fallback, params) {
     return fallback;
 }
 
+function privateChooserPriceTag() {
+    var usd = 20;
+    try {
+        if (window.GuaranteedStars && typeof window.GuaranteedStars.prices === 'function') {
+            usd = Number(window.GuaranteedStars.prices().usd) || 20;
+        } else if (window.App && Number(window.App.privateTestPriceUsd) > 0) {
+            usd = Number(window.App.privateTestPriceUsd);
+        }
+    } catch (_) { /* Keep the $20 product default. */ }
+    return '$' + usd;
+}
+
 function refreshAddProjectChooserTexts(overlay) {
     if (!overlay) return;
     var closeBtn = overlay.querySelector('.add-project-chooser-close');
@@ -5401,7 +5413,10 @@ function refreshAddProjectChooserTexts(overlay) {
         var privateTag = privateOpt.querySelector('.add-project-chooser-option-tag');
         var privateDesc = privateOpt.querySelector('.add-project-chooser-option-desc');
         if (privateTitle) privateTitle.textContent = getProjectUiText('addProjectChooserPrivateTitle', 'Private Testing');
-        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$20');
+        if (privateTag) {
+            privateTag.removeAttribute('data-i18n');
+            privateTag.textContent = privateChooserPriceTag();
+        }
         if (privateDesc) privateDesc.textContent = getProjectUiText('addProjectChooserPrivateDesc', '12+ devices for 14 days without your involvement. Result guarantee.');
     }
 
@@ -5418,7 +5433,7 @@ function refreshAddProjectChooserTexts(overlay) {
 
 function ensureAddProjectChooser() {
     var overlay = document.getElementById('add-project-chooser-overlay');
-    if (overlay && overlay.getAttribute('data-chooser') === 'v5') {
+    if (overlay && overlay.getAttribute('data-chooser') === 'v6') {
         refreshAddProjectChooserTexts(overlay);
         return overlay;
     }
@@ -5446,13 +5461,13 @@ function ensureAddProjectChooser() {
             '<polyline points="9 18 15 12 9 6"></polyline>' +
         '</svg>';
 
-    function optionHtml(variant, icon, titleKey, tagKey, descKey) {
+    function optionHtml(variant, icon, titleKey, tagKey, descKey, skipTagI18n) {
         return '<button type="button" class="add-project-chooser-option add-project-chooser-option--' + variant + '">' +
             '<span class="add-project-chooser-option-icon">' + icon + '</span>' +
             '<span class="add-project-chooser-option-body">' +
                 '<span class="add-project-chooser-option-head">' +
                     '<span class="add-project-chooser-option-title" data-i18n="' + titleKey + '"></span>' +
-                    '<span class="add-project-chooser-option-tag" data-i18n="' + tagKey + '"></span>' +
+                    '<span class="add-project-chooser-option-tag"' + (skipTagI18n ? '' : ' data-i18n="' + tagKey + '"') + '></span>' +
                 '</span>' +
                 '<span class="add-project-chooser-option-desc" data-i18n="' + descKey + '"></span>' +
             '</span>' +
@@ -5462,7 +5477,7 @@ function ensureAddProjectChooser() {
 
     var div = document.createElement('div');
     div.innerHTML =
-        '<div id="add-project-chooser-overlay" class="add-project-chooser-overlay" style="display:none;" data-chooser="v5" role="dialog" aria-modal="true">' +
+        '<div id="add-project-chooser-overlay" class="add-project-chooser-overlay" style="display:none;" data-chooser="v6" role="dialog" aria-modal="true">' +
             '<div class="add-project-chooser-card">' +
                 '<button type="button" class="add-project-chooser-close" data-i18n-aria-label="addProjectChooserClose" aria-label="">×</button>' +
                 '<h3 class="add-project-chooser-title" data-i18n="addProjectChooserTitle"></h3>' +
@@ -5481,7 +5496,8 @@ function ensureAddProjectChooser() {
                                 'private', privateIcon,
                                 'addProjectChooserPrivateTitle',
                                 'addProjectChooserPrivateTag',
-                                'addProjectChooserPrivateDesc'
+                                'addProjectChooserPrivateDesc',
+                                true
                             ) +
                         '</div>' +
                     '</div>' +
@@ -5504,6 +5520,13 @@ function ensureAddProjectChooser() {
     if (!overlay) return null;
 
     refreshAddProjectChooserTexts(overlay);
+    if (!window._privateChooserPriceListenerBound) {
+        window._privateChooserPriceListenerBound = true;
+        window.addEventListener('private-test-price-updated', function () {
+            var open = document.getElementById('add-project-chooser-overlay');
+            if (open) refreshAddProjectChooserTexts(open);
+        });
+    }
 
     overlay.addEventListener('click', function (event) {
         if (event.target === overlay) closeAddProjectChooser();
@@ -8456,6 +8479,13 @@ var _gtArchivedOrdersCacheAt = 0;
 var _gtArchivedOrdersInFlight = null;
 var _gtStatusModalOrder = null;
 const _gtOrdersCancelling = new Set();
+const _gtCancelledOrders = new Set();
+
+function excludeCancelledGuaranteedOrders(orders) {
+    return (orders || []).filter(function (order) {
+        return !_gtCancelledOrders.has(Number(order.id));
+    });
+}
 var PRIVATE_TEST_DURATION_DAYS = 15;
 
 function invalidateGuaranteedOrdersCache() {
@@ -8748,6 +8778,7 @@ function renderGuaranteedOrdersSection(container) {
     function paintOrders(orders) {
         if (!container.contains(section)) return;
         var safeOrders = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(orders) : (Array.isArray(orders) ? orders : []);
+        safeOrders = excludeCancelledGuaranteedOrders(safeOrders);
         if (typeof window.deferUntilProjectsScrollIdle === 'function' && window.deferUntilProjectsScrollIdle(
             'guaranteed-orders',
             function() { paintOrders(safeOrders.slice()); }
@@ -8814,7 +8845,9 @@ async function loadVisibleGuaranteedOrders(forceRefresh, options) {
             });
             var data = await resp.json();
             if (generation === _gtActiveOrdersReadGeneration && resp.ok && data && data.status === 'success' && Array.isArray(data.orders)) {
-                _gtActiveOrdersCache = window.GuaranteedStars ? window.GuaranteedStars.protectOrders(data.orders) : data.orders;
+                _gtActiveOrdersCache = excludeCancelledGuaranteedOrders(
+                    window.GuaranteedStars ? window.GuaranteedStars.protectOrders(data.orders) : data.orders
+                );
                 _gtActiveOrdersCacheAt = Date.now();
                 return window.GuaranteedStars ? window.GuaranteedStars.protectOrders(_gtActiveOrdersCache) : _gtActiveOrdersCache;
             }
@@ -8902,17 +8935,18 @@ async function cancelUnpaidPrivateOrder(orderId, button) {
         var result = await window.cancelGuaranteedTestOrder(orderId);
         if (!result.ok) throw new Error('cancel_failed');
         cancelled = true;
-        button.classList.remove('is-processing');
-        button.removeAttribute('aria-busy');
-        button.textContent = getProjectUiText('gtStatusCancelled', 'Cancelled');
-        if (typeof showToast === 'function') showToast(getProjectUiText('gtOrderCancelledToast', 'Order cancelled'));
-        var remainingOrders = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
+        _gtCancelledOrders.add(id);
+        const remainingOrders = excludeCancelledGuaranteedOrders(_gtActiveOrdersCache);
         invalidateGuaranteedOrdersCache();
         _gtActiveOrdersCache = remainingOrders;
-        await loadVisibleGuaranteedOrders(true, { freshRequest: true, timeoutMs: 5000 });
-        // The cancellation response is authoritative even if the refresh failed.
-        _gtActiveOrdersCache = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
-        if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
+
+        // Use the mounted card: the projects list may have re-rendered while the request was pending.
+        const card = document.querySelector('#tab-projects .guaranteed-order-card[data-gt-order-id="' + id + '"]');
+        const section = card?.closest('.guaranteed-orders-section');
+        card?.remove();
+        if (section && !section.querySelector('.guaranteed-order-card')) section.hidden = true;
+
+        if (typeof showToast === 'function') showToast(getProjectUiText('gtOrderCancelledToast', 'Order cancelled'));
         renderArchivedProjects(true);
     } catch (_) {
         if (!cancelled && typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));

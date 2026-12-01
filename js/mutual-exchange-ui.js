@@ -1199,7 +1199,11 @@
         } else if (reason === 'control_bulk') {
             key = isTopic ? 'bellNotifyTopicMsg_control_bulk' : 'bellNotifyDmMsg_control_bulk';
         } else if (reason === 'missed_control') {
-            key = isTopic ? 'bellNotifyTopicMsg_missed_control' : 'bellNotifyDmMsg_missed_control';
+            if (state.controlDays && state.controlDays.length > 1) {
+                key = isTopic ? 'bellNotifyTopicMsg_pending_controls' : 'bellNotifyDmMsg_pending_controls';
+            } else {
+                key = isTopic ? 'bellNotifyTopicMsg_missed_control' : 'bellNotifyDmMsg_missed_control';
+            }
         }
 
         var skipsCount = Number(state.consecutiveSkips || 0);
@@ -1226,6 +1230,7 @@
                 count: skipsCount,
                 days_word: daysWord,
                 day: Number(state.controlDay || 0),
+                days: (state.controlDays || []).join(", "),
             }, langKey);
         }
 
@@ -1398,6 +1403,9 @@
             remindReason: source.remindReason || source.contextType || 'regular',
             consecutiveSkips: Number(source.consecutiveSkips || source.skips || 0),
             controlDay: Number(source.controlDay || source.day || 0),
+            controlDays: Array.isArray(source.controlDays) ? source.controlDays.map(Number).filter(function (day) {
+                return Number.isSafeInteger(day) && day > 0;
+            }) : [],
             userTags: source.userTags || '',
             onSent: typeof source.onSent === 'function' ? source.onSent : null,
         };
