@@ -1356,6 +1356,9 @@ function handleApiError(code, details = {}, options = {}) {
         message = window.t('networkError', {}, lang);
     } else {
         var i18nKey = keyMap[normalizedCode] || 'err_default_api';
+        if (normalizedCode === 'mutual_limit_reached' && details.app_name && Number(details.owner_id) > 0) {
+            i18nKey = Number(details.owner_id) === Number(userId) ? 'err_mutual_limit_own' : 'err_mutual_limit_target';
+        }
         message = window.t(i18nKey, {}, lang);
         message = _applyTemplateDetails(message, details);
     }

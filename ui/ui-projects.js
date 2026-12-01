@@ -5401,7 +5401,7 @@ function refreshAddProjectChooserTexts(overlay) {
         var privateTag = privateOpt.querySelector('.add-project-chooser-option-tag');
         var privateDesc = privateOpt.querySelector('.add-project-chooser-option-desc');
         if (privateTitle) privateTitle.textContent = getProjectUiText('addProjectChooserPrivateTitle', 'Private Testing');
-        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$23');
+        if (privateTag) privateTag.textContent = getProjectUiText('addProjectChooserPrivateTag', '$20');
         if (privateDesc) privateDesc.textContent = getProjectUiText('addProjectChooserPrivateDesc', '12+ devices for 14 days without your involvement. Result guarantee.');
     }
 
@@ -8455,6 +8455,7 @@ var _gtArchivedOrdersCache = null;
 var _gtArchivedOrdersCacheAt = 0;
 var _gtArchivedOrdersInFlight = null;
 var _gtStatusModalOrder = null;
+const _gtOrdersCancelling = new Set();
 var PRIVATE_TEST_DURATION_DAYS = 15;
 
 function invalidateGuaranteedOrdersCache() {
@@ -8656,12 +8657,15 @@ function buildGuaranteedOrderCardHtml(order, options) {
         '</button>';
     var isAwaitingPayment = order.status === 'awaiting_payment' && !order.payment_confirmation_pending && !isCoordinator && !isArchivedView;
     if (isAwaitingPayment) {
+        const cancelling = _gtOrdersCancelling.has(id);
         if (order.payment_method === 'stars') {
-            actions = '<button type="button" class="btn btn-primary guaranteed-order-action guaranteed-order-action--pay" onclick="payGuaranteedOrderStars(' + id + ', this)">' +
+            actions = '<button type="button" class="btn btn-primary guaranteed-order-action guaranteed-order-action--pay"' + (cancelling ? ' disabled' : '') + ' onclick="payGuaranteedOrderStars(' + id + ', this)">' +
                 window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay {stars} Stars', { stars: Number(order.stars_amount) || window.GuaranteedStars.prices().stars })) + '</button>' + actions;
         }
-        actions += '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
-            window.escapeHTML(getProjectUiText('gtCancelOrder', 'Cancel')) + '</button>';
+        actions += '<button type="button" class="btn btn-secondary guaranteed-order-action guaranteed-order-action--cancel' +
+            (cancelling ? ' is-processing" disabled aria-busy="true"' : '"') + ' onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
+            (cancelling ? '<span class="btn-spinner" aria-hidden="true"></span>' : '') +
+            window.escapeHTML(cancelling ? getProjectUiText('gtCancellingOrder', 'Cancelling…') : getProjectUiText('gtCancelOrder', 'Cancel')) + '</button>';
     }
     if (isArchivedView && cancelledOrderStorageKey(order)) {
         actions = '<button type="button" class="btn btn-secondary guaranteed-order-action" onclick="hideCancelledPrivateOrder(' + id + ')">' +
@@ -8874,7 +8878,7 @@ function getGuaranteedOrderById(orderId) {
 
 async function payGuaranteedOrderStars(orderId, button) {
     var order = getGuaranteedOrderById(orderId);
-    if (!order || order.payment_confirmation_pending || order.payment_method !== 'stars' || order.status !== 'awaiting_payment' || order.is_coordinator) return;
+    if (_gtOrdersCancelling.has(Number(orderId)) || !order || order.payment_confirmation_pending || order.payment_method !== 'stars' || order.status !== 'awaiting_payment' || order.is_coordinator) return;
     return window.GuaranteedStars.pay(order, { button: button });
 }
 window.payGuaranteedOrderStars = payGuaranteedOrderStars;
@@ -8882,11 +8886,26 @@ window.payGuaranteedOrderStars = payGuaranteedOrderStars;
 async function cancelUnpaidPrivateOrder(orderId, button) {
     var order = getGuaranteedOrderById(orderId);
     if (order && (order.payment_confirmation_pending || order.status !== 'awaiting_payment')) return;
-    if (button.disabled) return;
+    const id = Number(orderId);
+    if (button.disabled || _gtOrdersCancelling.has(id)) return;
+    _gtOrdersCancelling.add(id);
+    const payButton = button.closest('.guaranteed-order-card')?.querySelector('.guaranteed-order-action--pay');
+    const payWasDisabled = payButton?.disabled;
+    if (payButton) payButton.disabled = true;
     button.disabled = true;
+    button.classList.add('is-processing');
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = getProjectUiText('gtCancellingOrder', 'Cancelling…');
+    button.insertAdjacentHTML('afterbegin', '<span class="btn-spinner" aria-hidden="true"></span>');
+    let cancelled = false;
     try {
         var result = await window.cancelGuaranteedTestOrder(orderId);
         if (!result.ok) throw new Error('cancel_failed');
+        cancelled = true;
+        button.classList.remove('is-processing');
+        button.removeAttribute('aria-busy');
+        button.textContent = getProjectUiText('gtStatusCancelled', 'Cancelled');
+        if (typeof showToast === 'function') showToast(getProjectUiText('gtOrderCancelledToast', 'Order cancelled'));
         var remainingOrders = (_gtActiveOrdersCache || []).filter(function(row) { return Number(row.id) !== Number(orderId); });
         invalidateGuaranteedOrdersCache();
         _gtActiveOrdersCache = remainingOrders;
@@ -8896,8 +8915,20 @@ async function cancelUnpaidPrivateOrder(orderId, button) {
         if (typeof window.openProjectsTab === 'function') await window.openProjectsTab();
         renderArchivedProjects(true);
     } catch (_) {
-        if (typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));
-    } finally { button.disabled = false; }
+        if (!cancelled && typeof showToast === 'function') showToast(getProjectUiText('gtCancelFailed', 'Could not cancel. Please try again.'));
+    } finally {
+        _gtOrdersCancelling.delete(id);
+        if (!cancelled) {
+            const currentCard = document.querySelector('#tab-projects .guaranteed-order-card[data-gt-order-id="' + id + '"]');
+            const currentButton = currentCard?.querySelector('.guaranteed-order-action--cancel') || button;
+            const currentPay = currentCard?.querySelector('.guaranteed-order-action--pay') || payButton;
+            currentButton.disabled = false;
+            currentButton.classList.remove('is-processing');
+            currentButton.removeAttribute('aria-busy');
+            currentButton.textContent = getProjectUiText('gtCancelOrder', 'Cancel');
+            if (currentPay) currentPay.disabled = !!payWasDisabled;
+        }
+    }
 }
 window.cancelUnpaidPrivateOrder = cancelUnpaidPrivateOrder;
 
