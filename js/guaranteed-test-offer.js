@@ -14,7 +14,6 @@
             'We assemble the tester team, manage a 15-day cycle and help prepare your production access application.',
             'Мы собираем команду тестировщиков, ведём 15-дневный цикл и помогаем подготовить заявку на доступ к production.'
         ],
-        price: ['$20', '$20'],
         priceNote: ['one-time payment for one app', 'разовый платеж за одно приложение'],
         includedLabel: ['What is included', 'Что входит'],
         benefit1Title: ['12+ real testers', '12+ реальных тестировщиков'],
@@ -87,7 +86,7 @@
                     <p class="gto-lead">${t('lead')}</p>
 
                     <div class="gto-price-section">
-                        <div class="gt-stars-conversion" id="gto-price-line">⭐️ ${window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)} ~ $${window.GuaranteedStars.prices().usd}</div>
+                        <div class="gt-stars-conversion" id="gto-price-line">${window.GuaranteedStars.formatLine(window.GuaranteedStars.prices().stars)}</div>
                         <p class="gto-price-label">${t('priceNote')}</p>
                     </div>
 
@@ -193,7 +192,7 @@
         if (!overlay) return;
         var price = window.GuaranteedStars.prices();
         var line = overlay.querySelector('#gto-price-line');
-        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars, price.usd);
+        if (line) line.textContent = window.GuaranteedStars.formatLine(price.stars);
     }
     window.addEventListener('private-test-price-updated', refreshOfferPrice);
 

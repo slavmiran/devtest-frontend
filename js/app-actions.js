@@ -2384,12 +2384,6 @@ async function createMutualOffer(targetAppId, targetOwnerId, event) {
         return;
     }
     var sourceButton = event && event.currentTarget ? event.currentTarget : null;
-    if (myProjectsLoadError) {
-        if (tg.showAlert) tg.showAlert(window.t('projectsLoadingAlert'));
-        else alert(window.t('projectsLoadingAlert'));
-        loadProjects(true).catch(function() {});
-        return;
-    }
 
     // Interceptor (Task 1): the target uses Email-list testing and the current user has no email yet.
     var target = (typeof window.getMarketCandidateByAppId === 'function') ? window.getMarketCandidateByAppId(targetAppId) : null;
@@ -2405,7 +2399,7 @@ async function createMutualOffer(targetAppId, targetOwnerId, event) {
         return;
     }
 
-    _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton);
+    return _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton);
 }
 
 function _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton) {
@@ -2415,7 +2409,7 @@ function _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceB
     })) {
         return;
     }
-    _continueMutualOffer(targetAppId, targetOwnerId, sourceButton);
+    return _continueMutualOffer(targetAppId, targetOwnerId, sourceButton);
 }
 
 async function openPrelaunchJoinModal(targetAppId, targetOwnerId, event) {
@@ -2460,23 +2454,42 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton) {
         showToast(window.t('err_mutual_target_already_linked', {}, lang));
         return;
     }
-    if (myProjectsLoadError) {
-        if (tg.showAlert) tg.showAlert(window.t('projectsLoadingAlert'));
-        loadProjects(true).catch(function() {});
-        return;
-    }
-    const projectChoices = typeof window.getMutualOfferProjectChoicesForOwner === 'function'
+    const getProjectChoices = () => typeof window.getMutualOfferProjectChoicesForOwner === 'function'
         ? window.getMutualOfferProjectChoicesForOwner(targetOwnerId)
         : (typeof window.getAvailableMutualProjectsForOwner === 'function'
             ? window.getAvailableMutualProjectsForOwner(targetOwnerId)
             : myProjects.filter(function(project) {
                 return project && (project.mode === 'mutual' || project.mode === 'hybrid') && project.id;
             }));
+    // The first visit to Showcase can get here while My Projects still has a
+    // cached empty list. Join its request before deciding there are no choices.
+    const projectsAreFresh = typeof _lastFetchTimes !== 'undefined'
+        && Date.now() - (_lastFetchTimes.projects || 0) < PROJECTS_FETCH_THROTTLE_MS;
+    if (myProjectsLoadError || (!getProjectChoices().length && !projectsAreFresh)) {
+        if (sourceButton) sourceButton.disabled = true;
+        try {
+            await loadProjects(true, true);
+        } catch (error) {
+            console.error('Could not refresh mutual offer projects:', error);
+            showToast(window.t('offerProjectsRefreshFailed', {}, lang));
+            return;
+        } finally {
+            if (sourceButton) sourceButton.disabled = false;
+        }
+        if (myProjectsLoadError) {
+            showToast(window.t('offerProjectsRefreshFailed', {}, lang));
+            return;
+        }
+        if (typeof getExistingMutualTargetLink === 'function' && getExistingMutualTargetLink(targetAppId, targetOwnerId)) {
+            showToast(window.t('err_mutual_target_already_linked', {}, lang));
+            return;
+        }
+    }
     const blockedProjects = await fetchBlockedOfferProjects(targetOwnerId, true);
     if (typeof renderMutualFeed === 'function') renderMutualFeed(true);
     var target = (typeof window.getMarketCandidateByAppId === 'function') ? window.getMarketCandidateByAppId(targetAppId) : null;
     var targetOwnerHasEmail = !!(target && target.owner_has_email);
-    showProjectSelectModal(projectChoices, targetAppId, targetOwnerId, {
+    showProjectSelectModal(getProjectChoices(), targetAppId, targetOwnerId, {
         sourceButton: sourceButton,
         targetAppId: targetAppId,
         targetOwnerId: targetOwnerId,

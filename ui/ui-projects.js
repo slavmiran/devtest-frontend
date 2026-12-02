@@ -4586,20 +4586,11 @@ function _setWizardContinueLoading(btn, loading) {
 
 async function _checkPackageDuplicate(packageName) {
     const normalized = String(packageName || '').trim();
-    if (!normalized) return 'invalid_play_link';
-
-    const localProjects = (typeof myProjects !== 'undefined' ? myProjects : []) || [];
-    const hasLocalLive = localProjects.some(function (project) {
-        const pkg = String((project && (project.package || project.package_name)) || '').trim();
-        if (pkg !== normalized) return false;
-        const status = String((project && project.status) || 'active').toLowerCase();
-        return status === 'active' || status === 'pending' || !status;
-    });
-    if (hasLocalLive) return 'ALREADY_ACTIVE';
+    if (!normalized) return { code: 'invalid_play_link' };
 
     const apiBase = (window.App && window.App.API_BASE) || window.API_BASE || '';
     const userId = (window.App && window.App.userId) || window.userId || 0;
-    const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '';
+    const initData = getTelegramInitDataRaw();
 
     try {
         const response = await fetch(apiBase + '/projects/check-package', {
@@ -4612,14 +4603,11 @@ async function _checkPackageDuplicate(packageName) {
             }),
         });
         const result = await response.json();
-        if (result && result.status === 'ok') return null;
-        if (typeof getBackendErrorCode === 'function') {
-            return getBackendErrorCode(result) || 'database_error';
-        }
-        return (result && (result.code || result.error_code)) || 'database_error';
+        if (response.ok && result && result.status === 'ok') return null;
+        return { code: getBackendErrorCode(result) || 'database_error', details: result && result.details };
     } catch (e) {
         console.error('Package duplicate check failed:', e);
-        return 'network_error';
+        return { code: 'network_error' };
     }
 }
 
@@ -4844,16 +4832,14 @@ async function wizardContinue(step) {
 
         try {
             const packageName = _extractPackageNameFromPlayInput();
-            const conflictCode = await _checkPackageDuplicate(packageName);
-            if (conflictCode) {
-                if (typeof _handleProjectCreateConflict === 'function') {
-                    _handleProjectCreateConflict(conflictCode);
-                } else if (typeof _showProjectPackageError === 'function') {
-                    _showProjectPackageError(conflictCode);
-                }
+            const conflict = await _checkPackageDuplicate(packageName);
+            if (_extractPackageNameFromPlayInput() !== packageName) return;
+            if (conflict) {
+                if (!_handleProjectCreateConflict(conflict.code, conflict.details)) _showProjectPackageError(conflict.code);
                 _markAddFieldError(document.getElementById('app-package'));
                 return;
             }
+            _clearPackageConflictState();
             window.addWizardState.unlockedStep = 2;
             window.addWizardState.focusStep = 2;
             evaluateAddStages();
@@ -8484,7 +8470,9 @@ function buildGuaranteedOrderCardHtml(order, options) {
         const cancelling = _gtOrdersCancelling.has(id);
         if (order.payment_method === 'stars') {
             actions = '<button type="button" class="btn btn-primary guaranteed-order-action guaranteed-order-action--pay"' + (cancelling ? ' disabled' : '') + ' onclick="payGuaranteedOrderStars(' + id + ', this)">' +
-                window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay {stars} Stars', { stars: Number(order.stars_amount) || window.GuaranteedStars.prices().stars })) + '</button>' + actions;
+                window.escapeHTML(getProjectUiText('gtPayStars', '⭐️ Pay {stars} Stars', {
+                    stars: window.GuaranteedStars.formatCount(Number(order.stars_amount) || window.GuaranteedStars.prices().stars)
+                })) + '</button>' + actions;
         }
         actions += '<button type="button" class="btn btn-secondary guaranteed-order-action guaranteed-order-action--cancel' +
             (cancelling ? ' is-processing" disabled aria-busy="true"' : '"') + ' onclick="cancelUnpaidPrivateOrder(' + id + ', this)">' +
@@ -8547,8 +8535,7 @@ function buildGuaranteedOrderCardHtml(order, options) {
             codeRow +
             (order.payment_method === 'stars' && order.status === 'awaiting_payment' && !order.payment_confirmation_pending ? '<p class="guaranteed-order-card__price">' +
                 window.escapeHTML(window.GuaranteedStars.formatLine(
-                    Number(order.stars_amount) || window.GuaranteedStars.prices().stars,
-                    Number(order.amount_usd) || window.GuaranteedStars.prices().usd
+                    Number(order.stars_amount) || window.GuaranteedStars.prices().stars
                 )) + '</p>' : '') +
             '<p class="guaranteed-order-card__hint">' + window.escapeHTML(meta.hint) + '</p>' +
             progress +

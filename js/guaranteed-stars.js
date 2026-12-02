@@ -13,9 +13,35 @@
     function grouped(amount) {
         return String(Math.round(Number(amount) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     }
-    function formatLine(stars, usd) {
-        return '⭐️ ' + grouped(stars) + ' ~ $' + usd;
+    function formatLine(stars) {
+        return '⭐️ ' + grouped(stars) + ' Stars';
     }
+    var topupLinks = {
+        premiumBot: { url: 'https://t.me/PremiumBot', label: '@PremiumBot', method: 'openTelegramLink' },
+        fragment: { url: 'https://fragment.com/stars/buy', label: 'fragment.com', method: 'openLink' }
+    };
+    function topupHint(locale) {
+        locale = locale || (ru() ? 'ru' : 'en');
+        var title = window.escapeHTML(window.t('starsTopupHelpTitle', {}, locale));
+        var placeholders = { premiumBot: '{premiumBot}', fragment: '{fragment}' };
+        var body = window.escapeHTML(window.t('starsTopupHelpBody', placeholders, locale)).replace(/\{(premiumBot|fragment)\}/g, function (_, key) {
+            var link = topupLinks[key];
+            return '<a href="' + link.url + '" data-stars-topup="' + key + '" target="_blank" rel="noopener noreferrer">' + link.label + '</a>';
+        });
+        return '<details class="stars-topup-help"><summary>' + title + '</summary><p>' + body + '</p></details>';
+    }
+    document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var anchor = event.target.closest && event.target.closest('a[data-stars-topup]');
+        if (!anchor) return;
+        var link = topupLinks[anchor.dataset.starsTopup];
+        var tg = telegram();
+        if (!link || !tg || typeof tg[link.method] !== 'function') return;
+        try {
+            tg[link.method](link.url);
+            event.preventDefault();
+        } catch (_) { /* Use the anchor on clients without a working bridge. */ }
+    });
     function prices() {
         return {
             usd: Number(app().privateTestPriceUsd) || 20,
@@ -49,7 +75,7 @@
                 if (response.ok && data.status === 'success' && data.currency === 'XTR' && apiBase() === base) {
                     updatePrices(data.price_usd, data.stars_price, base, data.review_price_usd, data.review_stars_price);
                 }
-            } catch (_) { /* Visible fallback is ⭐️ 1 500 ~ $20. Invoice is server-priced. */ }
+            } catch (_) { /* The invoice remains server-priced. */ }
             finally { clearTimeout(timeout); if (configRequest === task) configRequest = null; }
             return prices();
         })();
@@ -219,5 +245,5 @@
         }
     }
     window.GuaranteedStars = { prices: prices, formatLine: formatLine, formatCount: grouped, ensureConfig: ensureConfig, pay: pay, contactManager: contactManager,
-        protectOrder: protectOrder, protectOrders: protectOrders };
+        protectOrder: protectOrder, protectOrders: protectOrders, topupHint: topupHint };
 })();

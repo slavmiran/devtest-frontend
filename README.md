@@ -18,3 +18,15 @@
 
 Regression: `node tests/activity-context-developer-buffer.cjs` and
 `node tests/my-tests-reminder-regressions.cjs`.
+
+## Showcase and existing packages
+
+- Showcase waits for an up-to-date project list before showing an empty
+  exchange picker. A dashboard response marked stale preserves the last
+  project list. Active contract-only projects link to recruitment settings,
+  where the owner can enable Combo.
+- The server classifies Google Play package conflicts. A package the owner
+  already manages opens its project or Archive; the support action is for a
+  package registered to another owner.
+
+Regression: `node tests/showcase-project-eligibility.cjs`.

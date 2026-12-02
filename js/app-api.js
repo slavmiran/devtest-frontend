@@ -2610,6 +2610,9 @@ async function _loadProjectsImpl(options) {
         var response = await fetchWithRetry(API_BASE + '/projects/' + userId + '?' + initQ);
         if (!response.ok) throw new Error('HTTP ' + response.status);
         var data = await response.json();
+        // The dashboard endpoint can return zero-valued placeholders when its
+        // read fails. They must not replace a previously confirmed project list.
+        if (data.stats_stale) throw new Error('projects_snapshot_stale');
         if (typeof data.is_community_member !== 'undefined') {
             window.isCommunityMember = !!data.is_community_member;
             if (window.ProofPing && typeof window.ProofPing.setCommunityMember === 'function') {
@@ -3580,7 +3583,7 @@ async function doSaveProject(projectData) {
                 }
                 return;
             }
-            if (_handleProjectCreateConflict(backendCode)) {
+            if (_handleProjectCreateConflict(backendCode, result && result.details)) {
                 return;
             }
             handleApiError(backendCode, result && result.details ? result.details : {});

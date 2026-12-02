@@ -8,14 +8,16 @@ The temporary dev/main/Phase-2 topology remains active.
 
 - Runtime config supplies the USD price and Stars amount. Offer and payment step
   request `/guaranteed-test-orders/stars-config` if the current API environment
-  has not confirmed the price. Safe display fallback: $23 / 1800 Stars.
+  has not confirmed the price. The standard display fallback is 1 500 Stars
+  and the review plan fallback is 5 000 Stars.
 - Steps 1–2 retain app details, Free/Paid, License Testing, Google Play link
   normalization, screenshots and the Play Console checklist. The Start Gate
   still resumes or deletes drafts and unpaid orders using exact app identity.
-- Step 3 displays the service, USD reference price, total Stars, Telegram rules,
+- Step 3 displays the service, total Stars, Telegram rules,
   a native Stars payment action and a neutral @garantXchange contact action.
   The Telegram payment note is secondary text without a panel or border.
-  No external payment credentials, transfer links or payment proof inputs exist.
+  The collapsed hint below Pay links to Telegram's PremiumBot and Fragment
+  for Stars top-ups. The order is paid through the Telegram invoice.
 - `js/guaranteed-stars.js` shares checkout between the wizard and order cards.
   It POSTs only app_name/app_type/testing_link/notes plus signed init_data to
   `/guaranteed-test-orders/stars-invoice`, then calls Telegram `openInvoice`.
@@ -32,8 +34,8 @@ The temporary dev/main/Phase-2 topology remains active.
   After server confirmation, a 10s guard prevents old awaiting_payment snapshots
   from rolling back the card. Older concurrent list requests cannot overwrite
   a newer cache response. Quiet refreshes do not switch tabs or steal focus.
-- Offer and step 3 share a centered inline conversion row in #fbbf24:
-  Stars amount ~ $23. Only unpaid Stars cards show the price. Their pay action
+- Offer and step 3 show the Stars total on one gold line (#fbbf24).
+  Only unpaid Stars cards show the price. Their pay action
   fills the top row; manager and cancel actions share the second row. Paid,
   in_progress and completed cards omit the amount. Newly created invoice orders
   enter the local cache immediately, so cancelled checkout can be resumed later.
