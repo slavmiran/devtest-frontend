@@ -243,8 +243,8 @@
             '$23'
         ],
         guaranteeRate: [
-            '99% pass on the first application.',
-            '99% заявок проходят с первой попытки.'
+            '100% pass on the first application so far.',
+            'На данный момент 100% заявок проходят с первой попытки.'
         ],
         gtGateTitle: ['Unfinished Private Testing order', 'Незавершённое оформление'],
         gtGateSubtitle: [
@@ -1171,34 +1171,25 @@
                 </div>
                 <p class="gtw-stars-rule">${L('starsRule')}</p>
                 <button type="button" class="gtw-continue-btn" id="gtw-pay-btn">${L('starsPay', {stars: window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)})}</button>
+                ${window.GuaranteedStars.topupHint()}
                 <button type="button" class="gtw-stars-manager" id="gtw-manager-btn">${L('starsManager')}</button>
                 <p class="gtw-stars-manager-hint">${L('starsManagerHint')}</p>
             </div>
         </div>`;
     }
 
-    function activePlanQuote() {
+    function activePlanStars() {
         var price = window.GuaranteedStars.prices();
-        if (wizardState.plan === 'full_review') return { stars: price.reviewStars, usd: price.reviewUsd };
-        return { stars: price.stars, usd: price.usd };
+        return wizardState.plan === 'full_review' ? price.reviewStars : price.stars;
     }
     function refreshStarsPayment() {
-        var active = activePlanQuote();
+        var activeStars = activePlanStars();
         var reviewOn = wizardState.plan === 'full_review';
         var total = document.getElementById('gtw-plan-total');
         if (total) {
-            var starsPart = '⭐️ ' + window.GuaranteedStars.formatCount(active.stars);
-            var usdPart = '~ $' + active.usd;
-            var starsEl = total.querySelector('.gtw-plan-total__stars');
-            var usdEl = total.querySelector('.gtw-plan-total__usd');
-            if (!starsEl || !usdEl) {
-                total.innerHTML = '<span class="gtw-plan-total__stars"></span> <span class="gtw-plan-total__usd"></span>';
-                starsEl = total.querySelector('.gtw-plan-total__stars');
-                usdEl = total.querySelector('.gtw-plan-total__usd');
-            }
-            if (starsEl.textContent !== starsPart || usdEl.textContent !== usdPart) {
-                starsEl.textContent = starsPart;
-                usdEl.textContent = usdPart;
+            var priceLine = window.GuaranteedStars.formatLine(activeStars);
+            if (total.textContent !== priceLine) {
+                total.textContent = priceLine;
                 total.classList.remove('is-changing');
                 void total.offsetWidth;
                 total.classList.add('is-changing');
@@ -1219,7 +1210,7 @@
             var current = window.GuaranteedStars.protectOrder({ id: wizardState.orderId, status: 'awaiting_payment' });
             var received = current.payment_confirmation_pending || ['paid', 'in_progress', 'completed'].indexOf(current.status) !== -1;
             button.disabled = !!received;
-            button.textContent = received ? L(current.payment_confirmation_pending ? 'starsConfirming' : 'starsReceived') : L('starsPay', {stars: window.GuaranteedStars.formatCount(active.stars)});
+            button.textContent = received ? L(current.payment_confirmation_pending ? 'starsConfirming' : 'starsReceived') : L('starsPay', {stars: window.GuaranteedStars.formatCount(activeStars)});
         }
         if (name) name.textContent = wizardState.appName;
     }

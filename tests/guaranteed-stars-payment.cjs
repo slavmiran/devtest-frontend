@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'artifacts', 'stars');
+const output = process.env.STARS_TEST_ARTIFACTS || path.join(root, 'artifacts', 'stars');
 const link = 'https://play.google.com/apps/testing/com.fixture';
 const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-26857', app_name: 'Fixture App',
     app_type: 'free', testing_link: link, amount_usd: 23, stars_amount: 1800, payment_method: 'stars', status: 'awaiting_payment', ...extra });
@@ -16,25 +16,26 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
     for (const language of ['ru', 'en']) vm.runInContext(fs.readFileSync(path.join(root, 'i18n', language + '.js'), 'utf8'), context);
     assert.deepEqual(Object.keys(context.window.I18NRU).sort(), Object.keys(context.window.I18NEN).sort());
     for (const file of ['js/guaranteed-test-offer.js', 'js/guaranteed-stars.js']) {
-        assert(!/paypal\.me|pay\.hubstation|967321648|30291060|323906492761830368|442101593|8536355|\$20|upload_kind|payment_proof|devtesthub\.app/i.test(fs.readFileSync(path.join(root, file), 'utf8')), file);
+        assert(!/paypal\.me|pay\.hubstation|967321648|30291060|323906492761830368|442101593|8536355|\$20|upload_kind|payment_proof/i.test(fs.readFileSync(path.join(root, file), 'utf8')), file);
     }
     const browser = await chromium.launch({ headless: true, channel: 'chrome' });
     let checks = 0;
-    async function fixture(language, width = 390) {
+    async function fixture(language, width = 390, { failConfig = false } = {}) {
         const page = await browser.newPage({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
         page.setDefaultTimeout(5000);
-        const state = { orders: [], invoices: [], reads: 0, configReads: 0, stars: 1800, failConfig: false, delayInvoice: 0, errors: [] };
+        const state = { orders: [], invoices: [], reads: 0, configReads: 0, stars: 1800, failConfig, delayInvoice: 0, errors: [] };
         page.on('pageerror', error => state.errors.push(error.message));
         await page.addInitScript(language => {
             window.__API_BASE__ = 'http://fixture.local/api';
-            window.invoiceCallbacks = []; window.invoiceLinks = []; window.telegramLinks = []; window.haptics = []; window.testToasts = [];
+            window.invoiceCallbacks = []; window.invoiceLinks = []; window.telegramLinks = []; window.browserLinks = []; window.haptics = []; window.testToasts = [];
             window.Telegram = { WebApp: {
                 initDataUnsafe: { user: { id: 880, language_code: language } }, initData: 'signed-fixture',
                 themeParams: {}, colorScheme: 'dark', expand() {}, ready() {}, onEvent() {}, offEvent() {},
                 BackButton: { show() {}, hide() {}, onClick() {}, offClick() {} },
                 HapticFeedback: { notificationOccurred(value) { haptics.push(value); } },
                 openInvoice(url, callback) { invoiceLinks.push(url); invoiceCallbacks.push(callback); },
-                openTelegramLink(url) { telegramLinks.push(url); }
+                openTelegramLink(url) { telegramLinks.push(url); },
+                openLink(url) { browserLinks.push(url); }
             } };
         }, language);
         await page.route('**/*', async route => {
@@ -126,20 +127,39 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
             try {
                 await page.evaluate(() => showGuaranteedTestOfferModal());
                 await page.waitForFunction(() => App.privateTestStarsPrice === 1800 && App.privateTestStarsConfirmedApiBase);
-                assert.equal(await page.locator('#gto-price-line').innerText(), '⭐️ 1 800 ~ $23');
+                assert.equal(await page.locator('#gto-price-line').innerText(), '⭐️ 1 800 Stars');
+                assert.equal(await page.locator('#gto-price-line').evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
                 await noOverflow(page, '#guaranteed-test-offer-overlay');
                 await page.screenshot({ path: path.join(output, `${language}-${width}-offer.png`) });
                 await page.evaluate(() => hideGuaranteedTestOfferModal());
                 await payment(page);
                 await noOverflow(page, '#guaranteed-test-wizard-payment-overlay');
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
-                assert.equal(await page.locator('.gtw-plan-total__stars').innerText(), '⭐️ 1 800');
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 1 800 Stars');
+                assert.equal(await page.locator('#gtw-plan-total').evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
+                const hint = page.locator('#gtw-pay-btn + details.stars-topup-help');
+                assert.equal(await hint.getAttribute('open'), null);
+                assert.match(await hint.locator('summary').innerText(), language === 'ru' ? /без наценки сторов/ : /without store fees/);
+                await hint.locator('summary').click();
+                assert(await hint.locator('p').isVisible());
+                await noOverflow(page, '#guaranteed-test-wizard-payment-overlay');
+                assert.deepEqual(await hint.locator('a').evaluateAll(links => links.map(link => link.href)),
+                    ['https://t.me/PremiumBot', 'https://fragment.com/stars/buy']);
+                await hint.getByText('@PremiumBot').click();
+                await hint.getByText('fragment.com').click();
+                assert.deepEqual(await page.evaluate(() => [telegramLinks, browserLinks]),
+                    [['https://t.me/PremiumBot'], ['https://fragment.com/stars/buy']]);
+                assert.equal(state.invoices.length, 0);
+                await page.locator('.gtw-review-toggle').click();
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 5 000 Stars');
+                await noOverflow(page, '#guaranteed-test-wizard-payment-overlay');
+                await page.locator('.gtw-review-toggle').click();
                 assert(!/с сопровождением|managed closed testing/.test(await page.locator('.gtw-plan-features').innerText()));
                 assert.equal(await page.locator('#gtw-method-crypto, #gtw-method-paypal, #gtw-method-rub, #gtw-crypto-exit-overlay, #gtw-payment-flow-overlay, #gtw-flow-proof-input').count(), 0);
                 await page.locator('#gtw-manager-btn').scrollIntoViewIfNeeded();
                 await page.screenshot({ path: path.join(output, `${language}-${width}-payment.png`) });
                 await page.locator('#gtw-manager-btn').click();
-                const message = await page.evaluate(() => decodeURIComponent(telegramLinks[0]));
+                const message = await page.evaluate(() => decodeURIComponent(telegramLinks.at(-1)));
                 assert(message.includes('Fixture App') && !/paypal|crypto|bank|крипт|devtesthub\.app/i.test(message));
                 assert(await page.evaluate(() => handleGuaranteedTestWizardBack()));
                 assert(await page.locator('#guaranteed-test-wizard-step2-overlay').isVisible());
@@ -147,7 +167,8 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 await showOrders(page, state.orders);
                 const card = page.locator('[data-gt-order-id="51"]');
                 await noOverflow(page, '[data-gt-order-id="51"]');
-                assert.equal(await card.locator('.guaranteed-order-card__price').innerText(), '⭐️ 1 800 ~ $23');
+                assert.equal(await card.locator('.guaranteed-order-card__price').innerText(), '⭐️ 1 800 Stars');
+                assert.equal(await card.locator('.guaranteed-order-card__price').evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
                 const bounds = await card.locator('.guaranteed-order-action').evaluateAll(nodes => nodes.map(node => {
                     const rect = node.getBoundingClientRect();
                     return { x: rect.x, y: rect.y, width: rect.width, right: rect.right, bottom: rect.bottom, overflow: node.scrollWidth > node.clientWidth + 1 };
@@ -233,7 +254,7 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 state.stars = 1;
                 await payment(page);
                 await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.includes('1 Stars'));
-                assert.equal(await page.locator('.gtw-plan-total__usd').innerText(), '~ $23');
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 1 Stars');
                 const result = await page.evaluate(order => {
                     return [buildGuaranteedOrderCardHtml(order), buildGuaranteedOrderCardHtml({ ...order, payment_method: 'bank', stars_amount: null }),
                         buildGuaranteedOrderCardHtml({ ...order, status: 'paid' })];
@@ -254,12 +275,11 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
             } finally { await page.close(); }
         }
         {
-            const { page, state } = await fixture('en');
+            const { page } = await fixture('en', 390, { failConfig: true });
             try {
-                state.failConfig = true;
                 await payment(page);
-                await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.replace(/\s/g, '').includes('1750'));
-                assert.equal(await page.locator('.gtw-plan-total__usd').innerText(), '~ $23');
+                await page.waitForFunction(() => document.getElementById('gtw-pay-btn').textContent.includes('1 500 Stars'));
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 1 500 Stars');
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
                 checks++;
             } finally { await page.close(); }

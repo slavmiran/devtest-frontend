@@ -230,10 +230,13 @@
     }
     function renderTopup() {
         var host=document.getElementById('wallet-panel-topup');if(!host)return;
+        var previousHint = host.querySelector('.stars-topup-help');
+        var hintWasOpen = previousHint && previousHint.open;
         var chosen=PACKS.find(function(p){return p.id===selectedPack;})||PACKS[4],ru=lang()==='ru';
         host.innerHTML='<div class="wallet-stars-heading"><span>⭐</span><div><strong>'+esc(ru?'Пополнить баланс':'Top up your balance')+'</strong><small>'+esc(ru?'Выберите пакет $BUST':'Choose a $BUST package')+'</small></div></div><div class="wallet-pack-grid">'+PACKS.map(function(p){var badge=p.badge==='popular'?(ru?'Популярный':'Popular'):p.badge==='best_value'?(ru?'Выгодно':'Best value'):'';
             return '<button type="button" class="wallet-pack'+(p.id===selectedPack?' is-on':'')+'" data-wallet-pack="'+esc(p.id)+'" aria-pressed="'+(p.id===selectedPack)+'">'+'<span class="wallet-pack-line"><strong>'+esc(formatAmount(p.bust_amount))+' <span>$BUST</span></strong>'+(badge?'<em>'+esc(badge)+'</em>':'')+'</span><b class="wallet-stars-price">⭐ '+esc(formatAmount(p.stars_amount))+'</b></button>';
-        }).join('')+'</div><button type="button" class="btn btn-primary wallet-stars-pay" data-wallet-pay '+(paymentBusy?'disabled':'')+'>'+'<span class="wallet-pay-icon">⭐</span><span class="wallet-pay-copy"><strong>'+esc(paymentBusy?t('walletStarsOpening',{},''):t('walletStarsAction',{},''))+'</strong><small>'+esc(formatAmount(chosen.stars_amount)+' Stars · +'+formatAmount(chosen.bust_amount)+' $BUST')+'</small></span>'+'</button><p class="wallet-stars-hint">'+esc(t('walletStarsPurchaseHint',{},''))+'</p>';
+        }).join('')+'</div><button type="button" class="btn btn-primary wallet-stars-pay" data-wallet-pay '+(paymentBusy?'disabled':'')+'>'+'<span class="wallet-pay-icon">⭐</span><span class="wallet-pay-copy"><strong>'+esc(paymentBusy?t('walletStarsOpening',{},''):t('walletStarsAction',{},''))+'</strong><small>'+esc(formatAmount(chosen.stars_amount)+' Stars · +'+formatAmount(chosen.bust_amount)+' $BUST')+'</small></span>'+'</button>'+window.GuaranteedStars.topupHint(ru ? 'ru' : 'en')+'<p class="wallet-stars-hint">'+esc(t('walletStarsPurchaseHint',{},''))+'</p>';
+        if (hintWasOpen) host.querySelector('.stars-topup-help').open = true;
     }
     async function payStars(){
         if(paymentBusy)return;var pack=PACKS.find(function(p){return p.id===selectedPack;}),tg=window.Telegram&&Telegram.WebApp;if(!pack)return;var ru=lang()==='ru';if(!tg){if(window.showToast)showToast(ru?'Откройте Mini App в Telegram для оплаты Stars.':'Open the Mini App in Telegram to pay with Stars.');return;}

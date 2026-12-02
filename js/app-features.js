@@ -158,13 +158,47 @@ function _showProjectPackageError(messageKey, options) {
     }
 }
 
-function _handleProjectCreateConflict(code) {
+async function _openOwnedPackageProject(isArchived, appId, packageName) {
+    closeModal();
+    const refreshed = isArchived
+        ? loadArchivedProjects({ silent: true, force: true })
+        : loadProjects(true, true);
+    switchTab('projects');
+    await refreshed;
+    const projects = isArchived ? archivedProjects : myProjects;
+    const match = (projects || []).find(project =>
+        String(project.package_name || project.package || '') === packageName);
+    const projectId = appId || Number(match && (match.app_id || match.id) || 0);
+    if (isArchived) {
+        const list = document.getElementById('archive-list');
+        if (list && list.classList.contains('is-collapsed')) toggleArchive();
+        if (!_highlightArchivedProjectCard(projectId) && list) {
+            list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    } else {
+        _highlightProjectCard(projectId);
+    }
+}
+
+function _handleProjectCreateConflict(code, details) {
     var normalizedCode = String(code || '').trim();
     if (normalizedCode === 'APP_BLOCKED') {
         _showProjectPackageError('appRemovedFromPublication');
         return true;
     }
-    if (normalizedCode === 'ALREADY_OWNED' || normalizedCode === 'ALREADY_ACTIVE' || normalizedCode === 'NEEDS_RESTART') {
+    if (normalizedCode === 'ALREADY_ACTIVE' || normalizedCode === 'NEEDS_RESTART') {
+        _clearPackageConflictState();
+        closePackageConflictModal();
+        const isArchived = normalizedCode === 'NEEDS_RESTART';
+        const packageName = String(details && details.package_name || _getCurrentAddPackageName());
+        const appId = Number(details && (isArchived ? details.source_app_id : details.existing_app_id) || 0);
+        _showProjectPackageError(normalizedCode, {
+            actionLabelKey: isArchived ? 'packageConflictOpenArchive' : 'packageConflictOpenProject',
+            onAction: () => _openOwnedPackageProject(isArchived, appId, packageName),
+        });
+        return true;
+    }
+    if (normalizedCode === 'ALREADY_OWNED') {
         openPackageConflictModal(normalizedCode, _getCurrentAddPackageName());
         // Keep a short field hint so the form still shows why Continue is blocked.
         _showProjectPackageError(normalizedCode);

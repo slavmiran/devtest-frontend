@@ -10860,6 +10860,11 @@ function showProjectSelectModal(projects, targetAppId, targetOwnerId, options) {
         modalTitle.textContent = window.t(titleKey, {}, lang);
     }
     const availableProjects = Array.isArray(projects) ? projects : [];
+    const contractOnlyProjects = !readOnly && !availableProjects.length
+        ? (myProjects || []).filter(p => Number(p && p.id) > 0
+            && String(p.mode || '').toLowerCase() === 'bounty'
+            && String(p.app_status || p.status || '').toLowerCase() === 'active')
+        : [];
     const targetLink = typeof getExistingMutualTargetLink === 'function' && getExistingMutualTargetLink(targetAppId, targetOwnerId);
     const targetLinked = !!targetLink;
     const pairedProject = availableProjects.find(p => Number(p.id) === Number(targetLink && (targetLink.projectId || targetLink.id) || 0));
@@ -10964,7 +10969,14 @@ function showProjectSelectModal(projects, targetAppId, targetOwnerId, options) {
             </span>
             ${badgeHtml}
         ${blocked ? '</div>' : '</button>'}`;
-    }).join('') : `<div class="details-block"><div style="font-size:13px; color: var(--hint-color);">${window.escapeHTML(window.t('offerNoProjects', {}, lang))}</div></div>`;
+    }).join('') : `<div class="details-block"><div style="font-size:13px; color: var(--hint-color);">${window.escapeHTML(window.t(contractOnlyProjects.length ? 'offerContractOnlyProjectsHint' : 'offerNoProjects', {}, lang))}</div></div>`
+        + contractOnlyProjects.map(p => `<button type="button" class="project-select-item" onclick="closeProjectSelectModal(); openEditModal(${Number(p.id)}, { focusRecruitment: 'mutual' });">
+            <span class="project-select-icon">${renderIcon(p.name || '', p.icon_url)}</span>
+            <span class="project-select-text">
+                <span class="project-select-name">${window.escapeHTML(p.name || window.t('unknownLabel', {}, lang))}</span>
+                <span class="project-select-reason">${window.escapeHTML(window.t('offerOpenRecruitmentSettings', {}, lang))}</span>
+            </span>
+        </button>`).join('');
     window._selectProjectForOffer = async function(proposerAppId) {
         if (readOnly) return;
         const selectedProject = availableProjects.find(function(item) { return Number(item.id) === Number(proposerAppId); });
