@@ -6272,7 +6272,12 @@ Object.assign(window.I18NEN, {
     "mwCommunityTitle": "DevTestHub Community",
     "mwCatalogue": "App showcase",
     "mwCatalogueCopy": "Public profiles and leagues",
-    "mwLoadError": "Could not load. Retry",
+    "mwLoadError": "The app catalogue is temporarily unavailable",
+    "mwCatalogueRetry": "Retry",
+    "mwCatalogueCalibrating": "Live · League pending",
+    "mwPhaseApiMissing": "The Phase‑2 API is unavailable on Test. Connect the Phase‑2 server and reload the app.",
+    "mwExchangeTracks": "What each side will do",
+    "mwByApproval": "By approval",
     "mwYourProject": "Your project"
 });
 

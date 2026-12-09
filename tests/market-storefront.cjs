@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const {marketFixture}=require('./fixtures/live-market-fixture.cjs');
-const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-implementation-20261209');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-fix-20261209');fs.mkdirSync(out,{recursive:true});
 function decorate(row){return {...row,package_name:'com.example.notes',icon_url:'https://cdn.fixture/icon.svg',
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
  screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
@@ -27,7 +27,11 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    ]}});
    if(url.pathname==='/api/stats/countries')return route.fulfill({json:{status:'success',total_registered:168,total_active:42,
     countries:[{country_code:'US',total_count:76,active_count:18},{country_code:'TH',total_count:52,active_count:16},{country_code:'BR',total_count:40,active_count:8}]}});
-   if(url.pathname==='/api/live-market/catalogue')return route.fulfill({json:{status:'success',rows:[decorate({app_id:9999,name:'Published app without an offer',phase:'live'})],has_more:false}});
+   if(url.pathname==='/api/live-market/catalogue')return route.fulfill({json:{status:'success',rows:[
+    decorate({app_id:9999,name:'Published app without an offer',phase:'live'}),
+    decorate({app_id:9998,name:'Live app in Tier 2',phase:'live',scoring:{tier:2}}),
+    decorate({app_id:9997,name:'Live app in Tier 4',phase:'live',scoring:{tier:4}})
+   ],has_more:false}});
    if(url.pathname==='/api/live-deal-projects')return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});
    if(url.pathname==='/api/live-deal-options'){
     const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:routeBase;
@@ -88,6 +92,8 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   const live=page.locator('.mw-card[data-mw-card="app:100"]');
   assert.equal(await market.locator('[data-mw-mode=mutual]').getAttribute('aria-pressed'),'true');
   assert.equal(await market.locator('[data-mw-phase=all]').getAttribute('aria-pressed'),'true');
+  assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-expanded'),'false');
+  assert.equal(await market.locator('.mw-secondary #showcase-active-tests').count(),1);
   assert.equal(await market.locator('[data-mk-search]').count(),0);
   assert.equal(await live.locator('[data-mw-terms] svg').count(),1);
   assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms] svg').count(),0);
@@ -162,11 +168,20 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.locator('.mw-community-nav').click();
   assert.equal(await page.locator('#tab-community').isVisible(),true);
   assert.equal(await page.locator('#tab-community #community-pulse').count(),1);
+  assert.equal(await page.locator('#pulse-collapsed-view').isVisible(),true);
+  assert.equal(await page.locator('#pulse-expanded-view').isVisible(),false);
   await page.waitForFunction(()=>document.querySelector('#events-list')?.textContent.includes('Pocket Journal'));
   assert.equal(await page.locator('#showcase-geo-widget .showcase-geo-cta,#showcase-geo-widget .showcase-geo-change').count(),1);
   await fits();await shot('community');
+  await page.locator('#pulse-expand-btn').click();
+  assert.equal(await page.locator('#pulse-expanded-view').isVisible(),true);
+  await page.locator('#events-toggle').click();
+  assert.equal(await page.locator('#pulse-collapsed-view').isVisible(),true);
   await page.locator('[data-mw-community-catalogue]').click();
   await page.waitForSelector('[data-mw-catalogue-app]');
+  assert.equal(await page.locator('.mw-catalogue-group').count(),3);
+  assert.match(await page.locator('.mw-catalogue-group').first().innerText(),/Tier 2/);
+  await fits();await shot('catalogue');
   await page.locator('[data-mw-catalogue-radar]').click();
   await page.waitForSelector('[data-mw-radar-context]');
   await page.evaluate(()=>handleAppBack());
@@ -175,6 +190,18 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.keyboard.press('Escape');
   await page.evaluate(()=>switchTab('market'));
   assert.equal(await market.locator('[data-mw-mode=contracts]').getAttribute('aria-pressed'),'true');
+  if(lang==='ru'&&width===360){
+   await page.route('**/api/live-market/snapshot?*',route=>route.fulfill({status:404,json:{detail:'Not Found'}}));
+   await page.route('**/api/review-credits?*',route=>route.fulfill({status:404,json:{detail:'Not Found'}}));
+   await page.evaluate(()=>LiveMarket.refresh());
+   assert.match(await market.locator('[role=alert]').innerText(),/API Phase/);
+   assert.equal(await market.locator('.mw-card[data-mw-card="app:1030"]').count(),1,'Closed offers survive a Live API outage');
+   const wallet=await page.evaluate(async()=>{
+    await ReviewCredits.refresh().catch(()=>{});
+    return ReviewCredits.widget();
+   });
+   assert.match(wallet,/Повторить/);
+  }
   assert.deepEqual(errors,[]);await page.close();
   console.log(lang+' '+width+' OK');
  }

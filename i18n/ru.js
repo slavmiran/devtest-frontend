@@ -6288,7 +6288,12 @@ Object.assign(window.I18NRU, {
     "mwCommunityTitle": "Сообщество DevTestHub",
     "mwCatalogue": "Витрина приложений",
     "mwCatalogueCopy": "Публичные паспорта и лиги",
-    "mwLoadError": "Не удалось загрузить. Повторить",
+    "mwLoadError": "Витрина временно недоступна",
+    "mwCatalogueRetry": "Повторить",
+    "mwCatalogueCalibrating": "Live · Лига формируется",
+    "mwPhaseApiMissing": "На Test сейчас недоступен API Phase‑2. Подключите сервер Phase‑2 и обновите приложение.",
+    "mwExchangeTracks": "Что делает каждая сторона",
+    "mwByApproval": "По согласованию",
     "mwYourProject": "Ваш проект"
 });
 

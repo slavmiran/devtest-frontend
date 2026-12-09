@@ -3,7 +3,7 @@
  * Only internal DevTestHub experience ratings and feedback are active for Live.
  * Growth quota accounting is independent of the archived external workflow. */
 (function(){
- 'use strict';var wallet=null,owner='',pending=null,buyKeys={},seenReceipts=new Set();
+ 'use strict';var wallet=null,walletError='',owner='',pending=null,buyKeys={},seenReceipts=new Set();
  const LEGACY_EXTERNAL_GP_REVIEWS_ENABLED = false;
  function externalAllowed(app){return LEGACY_EXTERNAL_GP_REVIEWS_ENABLED || !app || (app.phase || app.app_phase) !== 'live';}
  window.LiveReviewQualityPolicy=Object.freeze({LEGACY_EXTERNAL_GP_REVIEWS_ENABLED,status:'DISABLED_BY_QUALITY_POLICY',externalAllowed});
@@ -12,15 +12,30 @@
  function n(v,d){return Number(v||0).toLocaleString(window.lang==='ru'?'ru-RU':'en-US',{minimumFractionDigits:0,maximumFractionDigits:d===undefined?2:d});}
  function auth(){try{return window.getTelegramInitDataRaw()||'';}catch(_){return '';}}
  function base(){return String(window.API_BASE||window.App&&window.App.API_BASE||'/api').replace(/\/$/,'');}
- async function api(path,method,data){var actor=auth();if(!actor)throw new Error('unauthorized');var read=!method||method==='GET',response=await fetch(base()+path+(read?(path.includes('?')?'&':'?')+'init_data='+encodeURIComponent(actor):''),read?{cache:'no-store'}:{method:method,headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({init_data:actor},data))});var value=await response.json();if(actor!==auth())throw new Error('unauthorized');if(!response.ok||value.status==='error')throw new Error(value.code||(response.status===422?'review_settings_invalid':'review_unavailable'));return value;}
+ async function api(path,method,data){var actor=auth();if(!actor)throw new Error('unauthorized');var read=!method||method==='GET',response=await fetch(base()+path+(read?(path.includes('?')?'&':'?')+'init_data='+encodeURIComponent(actor):''),read?{cache:'no-store'}:{method:method,headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(Object.assign({init_data:actor},data))});var value=await response.json();if(actor!==auth())throw new Error('unauthorized');if(!response.ok||value.status==='error')throw Object.assign(new Error(value.code||(response.status===422?'review_settings_invalid':'review_unavailable')),{status:response.status});return value;}
  function error(err){var key='rvErr_'+err.message,word=t(key);return word===key?t('rvUnavailable'):word;}
  function toast(text){if(window.showToast)window.showToast(text);}
- function quotaError(){return t('growthQuotaUnavailable');}
- function fresh(){if(owner!==auth()){wallet=null;pending=null;owner=auth();buyKeys={};seenReceipts.clear();}return wallet;}
+ function quotaError(){return t(walletError||'growthQuotaUnavailable');}
+ function fresh(){if(owner!==auth()){wallet=null;walletError='';pending=null;owner=auth();buyKeys={};seenReceipts.clear();}return wallet;}
  function multChips(w){var m=w&&w.multiplier||{},karma=Number((typeof visibilityStats!=='undefined'&&visibilityStats&&visibilityStats.ownerKarma)||0);var chips='<button type="button" data-rv-jump="sprint">'+e(t('rvChipSprint',{n:n(m.sprint)}))+'</button><button type="button" data-rv-jump="reliability">'+e(t('rvChipTrust',{n:n(m.reliability)}))+'</button>';if(karma<0)chips+='<button type="button" data-rv-jump="karma">'+e(t('rvChipKarma'))+'</button>';return '<div class="rv-mult-chips">'+chips+'</div>';}
- function widget(){var w=fresh();if(w&&w.enabled===false&&!w.available&&!w.reserved&&!w.can_moderate)return '';return '<button type="button" class="metric-card metric-card-clickable rv-wallet-widget" data-rv-wallet><span class="metric-card-top"><span class="metric-label">⚡ '+e(t('rvTitle'))+'</span><span class="metric-chevron">›</span></span>'+(w?'<span class="rv-wallet-line"><strong>'+e(t('rvAvailable',{n:n(w.available)}))+'</strong><small>'+e(t('rvSaved',{n:n(w.progress)}))+'</small></span><span class="rv-progress"><i style="width:'+Math.max(0,Math.min(100,w.progress*100))+'%"></i></span><small>'+e(t('rvMultiplier',{n:n(w.multiplier.total)}))+'</small>':'<span class="rv-muted">'+e(t('rvLoading'))+'</span>')+'</button>';}
+ function widget(){var w=fresh();if(w&&w.enabled===false&&!w.available&&!w.reserved&&!w.can_moderate)return '';return '<button type="button" class="metric-card metric-card-clickable rv-wallet-widget" data-rv-wallet><span class="metric-card-top"><span class="metric-label">⚡ '+e(t('rvTitle'))+'</span><span class="metric-chevron">›</span></span>'+(w?'<span class="rv-wallet-line"><strong>'+e(t('rvAvailable',{n:n(w.available)}))+'</strong><small>'+e(t('rvSaved',{n:n(w.progress)}))+'</small></span><span class="rv-progress"><i style="width:'+Math.max(0,Math.min(100,w.progress*100))+'%"></i></span><small>'+e(t('rvMultiplier',{n:n(w.multiplier.total)}))+'</small>':'<span class="rv-muted">'+e(walletError?t('mwCatalogueRetry'):t('rvLoading'))+'</span>')+'</button>';}
  function repaint(){if(wallet&&Number.isFinite(Number(wallet.wallet_bust))){if(typeof visibilityStats!=='undefined'&&visibilityStats)visibilityStats.balance_bust=Number(wallet.wallet_bust);document.querySelectorAll('.developer-widget .metric-card-primary .metric-value').forEach(function(el){var node=Array.from(el.childNodes).find(function(x){return x.nodeType===3&&x.textContent.trim();});if(node)node.textContent=n(wallet.wallet_bust,0)+' ';});}document.querySelectorAll('[data-rv-wallet]').forEach(function(node){node.outerHTML=widget();});document.querySelectorAll('[data-review-grant]').forEach(function(node){var w=fresh(),value=(node.dataset.reviewGrant==='golden'?.5:.25)*(w&&w.multiplier.total||1);node.textContent=t('rvGrantPreview',{n:n(value,4).replace(/([.,]\d*?)0+$/,'$1').replace(/[.,]$/,'')});});if(window.SmartTopBar)SmartTopBar.counts();}
- async function refresh(){fresh();if(pending)return pending;var actor=auth();pending=api('/review-credits').then(function(value){if(actor===auth()){wallet=value.wallet;repaint();}return wallet;}).finally(function(){if(actor===auth())pending=null;});return pending;}
+ async function refresh(){
+  fresh();if(pending)return pending;
+  var actor=auth();
+  pending=api('/review-credits').then(function(value){
+   if(actor!==auth())return null;
+   if(!value.wallet)throw new Error('review_unavailable');
+   wallet=value.wallet;walletError='';repaint();return wallet;
+  }).catch(function(err){
+   if(actor===auth()&&actor){
+    walletError=err.status===404?'mwPhaseApiMissing':'growthQuotaUnavailable';
+    repaint();
+   }
+   throw err;
+  }).finally(function(){if(actor===auth())pending=null;});
+  return pending;
+ }
  function uuid(){if(window.LiveCampaigns)return LiveCampaigns.requestKey();if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();var bytes=new Uint8Array(16);crypto.getRandomValues(bytes);bytes[6]=bytes[6]&15|64;bytes[8]=bytes[8]&63|128;return Array.from(bytes,function(b){return b.toString(16).padStart(2,'0');}).join('').replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5');}
  function assetURL(id){return base()+'/review-assets/'+Number(id)+'?init_data='+encodeURIComponent(auth());}
  function defaults(value){var c=Object.assign({enabled:false,bonus_bust:0,day:7,jitter:true,jitter_days:3,method:'store',instructions:'',screenshots:[],formats:['author'],templates:[],four_star_discount:false},JSON.parse(JSON.stringify(value||{})));c.mode=c.mode||(c.enabled?'voluntary':'off');c.target_share=Object.assign({min_pct:25,max_pct:35},c.target_share||{});return c;}

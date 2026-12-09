@@ -26,8 +26,11 @@
   if(!opt||!value.days)return '';
   const mode=value.review_mode||opt.review_mode||'off';
   const daily=opt.market_phase==='live'?'mwLiveDaily':'mwDaily';
-  return '<section class="ld-track-summary mw-side-task"><h4>'+e(t(side))+'</h4><strong class="notranslate">'+e(name||opt.name||t('lmProject'))+'</strong>'+
-   '<p>'+e(t('mwDays',{n:value.days})+' · '+src(value.source,opt.web_mode))+'</p><p>'+e(t('mwReportsLabel')+' · '+calendar(opt,value.days).map(function(day){return 'D'+day;}).join(' · '))+'</p>'+
+  const reports=calendar(opt,value.days);
+  return '<section class="ld-track-summary mw-side-task"><header><h4>'+e(t(side))+'</h4><strong class="notranslate">'+e(name||opt.name||t('lmProject'))+'</strong></header>'+
+   '<dl class="mw-task-facts"><div><dt>'+e(t('mwDurationLabel'))+'</dt><dd>'+e(window.MarketWorkspace?MarketWorkspace.dayLabel(value.days):t('mwDays',{n:value.days}))+'</dd></div>'+
+   '<div><dt>'+e(t('mwInstallMethod'))+'</dt><dd>'+e(src(value.source,opt.web_mode))+'</dd></div></dl>'+
+   '<div class="mw-report-days"><span>'+e(t('mwReportsLabel'))+'</span><div>'+reports.map(function(day){return '<b>D'+day+'</b>';}).join('')+'</div></div>'+
    (opt.market_phase?'<small>'+e(t(daily))+'</small>':'')+
    (hasScenario(opt,value)?LiveRouteUI.scenario(opt.activity,opt.campaign_id):'')+
    (mode!=='off'?'<small>'+e(t('ldReview_'+mode))+'</small>':'')+(window.ProjectFeedback?ProjectFeedback.badge(opt.impression):'')+'</section>';
@@ -35,7 +38,10 @@
  function track(side,opt,value,label,pro,ours,selected,termState,routeChoices){
   if(!opt)return '<p class="lm-warning">'+e(t('ldNoMirror'))+'</p>';var mode=value.review_mode||opt.review_mode||'off',cp=calendar(opt,value.days);
   var routeSelector=routeChoices&&routeChoices.length>1?routePicker(routeChoices,opt.campaign_id):'';
-  var duration='<section class="ldx-step"><h4>'+e(t(termState?'mwDurationLabel':'ldxRetention'))+'</h4><small>'+e(t('ldTrackRange',{min:opt.min_days,max:opt.max_days}))+'</small>'+dayControls(value.days,Number(opt.min_days),Number(opt.max_days),side,termState?termState[side]:true,Number(opt.preferred?.days))+'<small>'+e(t('mwReportsLabel'))+'</small><div class="lcw-chips">'+cp.map(function(d){return '<span class="meta-chip">D'+d+'</span>';}).join('')+'</div></section>';
+  var duration='<section class="ldx-step"><h4>'+e(t(termState?'mwDurationLabel':'ldxRetention'))+'</h4>'+
+   (Number(opt.min_days)!==Number(opt.max_days)?'<small>'+e(t('ldTrackRange',{min:opt.min_days,max:opt.max_days}))+'</small>':'')+
+   dayControls(value.days,Number(opt.min_days),Number(opt.max_days),side,termState?termState[side]:true,Number(opt.preferred?.days))+
+   '<div class="mw-report-days"><span>'+e(t('mwReportsLabel'))+'</span><div data-mw-report-track="'+side+'">'+cp.map(function(d){return '<b>D'+d+'</b>';}).join('')+'</div></div></section>';
   return '<section class="ldx-track"><h3>'+e(t(label))+'</h3>'+(window.ProjectFeedback?ProjectFeedback.badge(opt.impression):'')+(opt.country?'<small>🌍 '+e(opt.country)+'</small>':'')+duration+'<section class="ldx-step"><h4>'+e(t(termState?'mwInstallMethod':'ldxSource'))+'</h4><div class="lcw-chips">'+(opt.sources||[]).map(function(s){return '<button type="button" class="meta-chip" data-ld-source="'+side+'" data-value="'+s+'" aria-pressed="'+(s===value.source)+'">'+e(src(s,opt.web_mode))+'</button>';}).join('')+'</div>'+(value.source==='keywords'?'<details class="ldx-keywords"><summary>'+e(t('ldxKeywords',{n:(opt.keywords||[]).length}))+'</summary>'+(opt.keywords||[]).map(function(k){return '<div><span>'+e(k.keyword)+'</span><small>'+e(t(k.installs?'ldxKeywordCount':'ldxNew',{n:k.installs||0}))+'</small></div>';}).join('')+'</details>':'')+'</section><section class="ldx-step"><h4>'+e(t(termState?'mwScenario':'ldxScenario'))+'</h4>'+(side==='proposer'?campaigns(ours,selected):'')+(routeSelector||(hasScenario(opt,value)?LiveRouteUI.scenario(opt.activity,opt.campaign_id):'<small>'+e(t('lrNoScenario'))+'</small>'))+'</section><section class="ldx-step"><h4>'+e(t('ldxReview'))+'</h4><p>'+e(t('ldReview_'+mode))+(mode==='off'?'':' · '+e(t('rvDay',{n:Math.min(value.days,opt.review_unlock_day||7)}))+(opt.bonus_bust?' · +'+opt.bonus_bust+' $BUST':''))+'</p>'+(pro&&opt.review_mode==='voluntary'?'<div class="lcw-chips">'+['off','voluntary','required'].map(function(m){return '<button type="button" class="meta-chip" data-ld-review="'+side+'" data-value="'+m+'" aria-pressed="'+(m===mode)+'">'+e(t('ldReview_'+m))+'</button>';}).join('')+'</div>':'')+'</section></section>';
  }
  function campaigns(ours,selected){return '<div class="lcw-chips">'+ours.map(function(c,i){return '<button type="button" class="meta-chip" data-ld-campaign="'+i+'" aria-pressed="'+(selected===c)+'"'+(c.available===false?' disabled':'')+'>'+e(c.activity&&c.activity.enabled?c.activity.title||c.name||t('lrScenario'):t('lrNoScenario'))+'</button>';}).join('')+'</div>';}
