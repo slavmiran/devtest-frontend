@@ -40,7 +40,7 @@
 
         var navItems = Array.prototype.slice.call(document.querySelectorAll('.nav-item'));
         var activeIndex = navItems.findIndex(function (item) { return item.classList.contains('active'); });
-        return ['tests', 'projects', 'market'][activeIndex] || START_TAB;
+        return ['tests', 'projects', 'market', 'community'][activeIndex] || START_TAB;
     }
 
     function isElementDisplayed(element) {

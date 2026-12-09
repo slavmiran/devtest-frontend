@@ -209,7 +209,7 @@ function mountPulseTicker(tickerContainer, tickerHtml, options) {
 }
 
 function renderEvents() {
-    if (!arguments[0] && !isTabVisible('tests')) return;
+    if (!arguments[0] && !isTabVisible('community')) return;
     const cardEl = document.getElementById('community-pulse');
     const collapsedView = document.getElementById('pulse-collapsed-view');
     const expandedView = document.getElementById('pulse-expanded-view');
@@ -219,7 +219,7 @@ function renderEvents() {
 
     if (!cardEl || !collapsedView || !expandedView || !tickerContainer || !listEl || !toggleEl) return;
 
-    if (eventsExpanded) {
+    if (eventsExpanded || cardEl.closest('#tab-community')) {
         cardEl.classList.remove('ticker-mode');
         collapsedView.style.display = 'none';
         expandedView.style.display = 'block';
@@ -284,7 +284,7 @@ function renderEvents() {
         return;
     }
 
-    const visibleEvents = eventsExpanded ? communityEvents : communityEvents.slice(0, 2);
+    const visibleEvents = eventsExpanded || cardEl.closest('#tab-community') ? communityEvents : communityEvents.slice(0, 2);
     listEl.className = eventsExpanded ? 'events-list expanded' : 'events-list';
 
     listEl.innerHTML = visibleEvents.map((eventItem) => {
@@ -298,7 +298,7 @@ function renderEvents() {
         `;
     }).join('');
 
-    toggleEl.style.display = eventsExpanded ? '' : 'none';
+    toggleEl.style.display = eventsExpanded && !cardEl.closest('#tab-community') ? '' : 'none';
 }
 
 function toggleEventsExpanded() {

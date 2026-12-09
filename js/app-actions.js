@@ -2373,7 +2373,7 @@ async function openMutualExchangeDetails(targetAppId, targetOwnerId, event) {
     showProjectSelectModal(projects, targetAppId, targetOwnerId, options);
 }
 
-async function createMutualOffer(targetAppId, targetOwnerId, event) {
+async function createMutualOffer(targetAppId, targetOwnerId, event, preferredProjectId) {
     if (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -2397,22 +2397,22 @@ async function createMutualOffer(targetAppId, targetOwnerId, event) {
             title: window.t('emailGateOfferTitle', {}, lang),
             text: window.t('emailGateOfferText', {}, lang),
             primaryLabel: window.t('emailGateSaveContinue', {}, lang),
-            onSave: function() { _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton); },
+            onSave: function() { _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton, preferredProjectId); },
         });
         return;
     }
 
-    return _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton);
+    return _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton, preferredProjectId);
 }
 
-function _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton) {
+function _continueMutualOfferAfterDeviceGate(targetAppId, targetOwnerId, sourceButton, preferredProjectId) {
     var target = (typeof window.getMarketCandidateByAppId === 'function') ? window.getMarketCandidateByAppId(targetAppId) : null;
     if (typeof window.gateTesterProfileForMinAndroid === 'function' && window.gateTesterProfileForMinAndroid(target, {
-        onSavedComplete: function() { _continueMutualOffer(targetAppId, targetOwnerId, sourceButton); },
+        onSavedComplete: function() { _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, preferredProjectId); },
     })) {
         return;
     }
-    return _continueMutualOffer(targetAppId, targetOwnerId, sourceButton);
+    return _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, preferredProjectId);
 }
 
 async function openPrelaunchJoinModal(targetAppId, targetOwnerId, event) {
@@ -2452,7 +2452,7 @@ async function openPrelaunchJoinModal(targetAppId, targetOwnerId, event) {
     }
 }
 
-async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton) {
+async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, preferredProjectId) {
     if (typeof getExistingMutualTargetLink === 'function' && getExistingMutualTargetLink(targetAppId, targetOwnerId)) {
         showToast(window.t('err_mutual_target_already_linked', {}, lang));
         return;
@@ -2492,13 +2492,20 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton) {
     if (typeof renderMutualFeed === 'function') renderMutualFeed(true);
     var target = (typeof window.getMarketCandidateByAppId === 'function') ? window.getMarketCandidateByAppId(targetAppId) : null;
     var targetOwnerHasEmail = !!(target && target.owner_has_email);
-    showProjectSelectModal(getProjectChoices(), targetAppId, targetOwnerId, {
+    const projects = getProjectChoices();
+    const market = preferredProjectId?.market === true;
+    const preferredId = Number(market ? preferredProjectId.projectId : preferredProjectId);
+    const orderedProjects = preferredId > 0 ? projects.slice().sort((a,b) => Number(Number(b.id||b.app_id)===preferredId)-Number(Number(a.id||a.app_id)===preferredId)) : projects;
+    showProjectSelectModal(orderedProjects, targetAppId, targetOwnerId, {
         sourceButton: sourceButton,
         targetAppId: targetAppId,
         targetOwnerId: targetOwnerId,
         targetAppName: target && target.name ? String(target.name) : '',
         blockedProjects: blockedProjects,
         targetOwnerHasEmail: targetOwnerHasEmail,
+        marketConfirmation: market,
+        marketAutoSelect: market,
+        preferredProjectId: preferredId,
     });
 }
 
@@ -2517,7 +2524,8 @@ async function sendMutualOffer(targetAppId, targetOwnerId, proposerAppId, uiCont
         const liveProposer = (Array.isArray(window.myProjects) ? window.myProjects : []).find(p => Number(p.id || p.app_id) === Number(proposerAppId));
         if (window.LiveDealUI && (liveTarget && liveTarget.phase === 'live' || liveProposer && liveProposer.phase === 'live')) {
             closeProjectSelectModal();
-            const negotiated = await LiveDealUI.open({target_app_id:Number(targetAppId),proposer_app_id:Number(proposerAppId),mode:'request'});
+            const negotiated = await LiveDealUI.open({target_app_id:Number(targetAppId),proposer_app_id:Number(proposerAppId),mode:'request',market:!!uiContext?.market,
+                target_name:liveTarget?.name});
             if (negotiated) {
                 markMutualOfferPendingUi(targetAppId,targetOwnerId,uiContext && uiContext.sourceButton);
                 showToast(window.t('offerSentSuccess',{},lang));

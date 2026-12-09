@@ -48,7 +48,7 @@ async function checkIndex(browser, { language, width, username }) {
             return;
         }
         await page.waitForFunction(() => window.currentUser?.username === 'test_user', undefined, { timeout: 5000 });
-        for (const [tab, label] of [['projects', 'tabProjects'], ['market', 'navMarket'], ['tests', 'tabTests']]) {
+        for (const [tab, label] of [['projects', 'mwProjectsNav'], ['market', 'navMarket'], ['community', 'mwCommunity'], ['tests', 'mwTasksNav']]) {
             const item = page.locator('.bottom-nav .nav-item').filter({ has: page.locator(`[data-i18n="${label}"]`) });
             await item.tap({ timeout: 5000 });
             assert.equal(await page.locator('.tab-content.active').getAttribute('id'), `tab-${tab}`);

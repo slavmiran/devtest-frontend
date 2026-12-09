@@ -1,0 +1,205 @@
+/* Phase-2 offer list, compact reputation and community navigation.
+ * The storefront owns the feed and filter state. Deal forms own admission. */
+(function () {
+    'use strict';
+    const U = window.LiveMarketUI;
+    const {t, e, n} = U;
+    const paths = {
+        search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+        tune: '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h2m4 0h12M9 3v6m6 0v6m-8 0v6"/>',
+        shield: '<path d="M12 22s7-3.2 7-9V5l-7-3-7 3v8c0 5.8 7 9 7 9Z"/>',
+        clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+        bolt: '<path d="m13 2-8 11h6l-1 9 9-12h-6l1-8Z"/>',
+        trophy: '<path d="M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 4v5m-4 0h8"/>',
+        app: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 17h2"/>'
+    };
+    const icon = (name) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
+    const sourceKey = (source) => ({link:'mwLink', web:'mwWeb', keywords:'mwKeywords'}[source] || 'mwLink');
+    const days = (offer) => [Number(offer.min_days || offer.duration_days || 14), Number(offer.max_days || offer.duration_days || 14)];
+    const sources = (offer) => offer.allowed_sources || [offer.source || 'link'];
+    const range = (offer, key) => Number(offer[key] || offer.duration_days || 14);
+    const usable = (offer) => offer.available !== false && (offer.ready || offer.request_queue || offer.instant_install || offer.schemaVersion === 6);
+    const phase = (row) => row._kind === 'live' ? 'live' : 'closed';
+    const pluralRu = new Intl.PluralRules('ru');
+    function amount(value, en, ru) {
+        return n(value,0) + ' ' + (window.lang === 'ru' ? ru[pluralRu.select(value)] || ru.other : value === 1 ? en[0] : en[1]);
+    }
+    const dayLabel = (value) => amount(value, ['day','days'], {one:'день',few:'дня',many:'дней',other:'дня'});
+    const reportLabel = (value) => amount(value, ['report','reports'], {one:'отчёт',few:'отчёта',many:'отчётов',other:'отчёта'});
+    const stepLabel = (value) => amount(value, ['step','steps'], {one:'шаг',few:'шага',many:'шагов',other:'шага'});
+
+    function matching(offer, view, mode) {
+        if ((offer.offer_type === 'contract') !== (mode === 'contracts')) return false;
+        const style = offer.review_mode || 'off';
+        const [low, high] = days(offer);
+        let reportLow = Number(offer.control_day_min || offer.control_day_count || 3);
+        let reportHigh = Number(offer.control_day_max || reportLow);
+        const retention = offer.retention || {};
+        if (view.kd && view.term && view.term !== '28+' && window.LiveCampaignDraft && ['count','interval'].includes(retention.checkpoint_mode)) {
+            reportLow = reportHigh = LiveCampaignDraft.checkpoints(Number(view.term), retention.checkpoint_count,
+                retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null).length;
+        }
+        return (!view.country || !offer.country || offer.country === view.country) &&
+            (!view.source || sources(offer).includes(view.source)) &&
+            (!view.term || (view.term === '28+' ? high >= 28 : Number(view.term) >= low && Number(view.term) <= high)) &&
+            (!view.kd || (view.kd === 'light' ? reportLow <= 2 : reportHigh >= 3 && reportLow <= 5)) &&
+            (!view.scenario || !!(offer.scenario_enabled || offer.activity?.enabled) &&
+                (!view.source || !offer.scenario_sources || offer.scenario_sources.includes(view.source))) &&
+            (!view.instant || offer.instant_install) &&
+            (!view.reviews || (view.reviews === 'not_required' ? style !== 'required' :
+                !!offer.reviews_available && (view.reviews !== 'required' || style === 'required')));
+    }
+
+    function combinations(offer, projects, view) {
+        const own = [];
+        for (const project of projects) {
+            if (project.phase !== 'live') {
+                if (offer.closed_test_compatible || offer.kind === 'closed_bridge') own.push({project, low:range(offer,'min_days'), high:range(offer,'max_days'), sources:sources(offer)});
+                continue;
+            }
+            for (const peer of (project.offers || [])) {
+                if (peer.offer_type === 'contract' || peer.available === false) continue;
+                const low = Math.max(range(offer,'min_days'), range(peer,'min_days'));
+                const high = Math.min(range(offer,'max_days'), range(peer,'max_days'));
+                const common = sources(offer).filter((source) => sources(peer).includes(source) && (!view.source || source === view.source));
+                if (low > high || !common.length || (offer.impression?.mode === 'mutual') !== (peer.impression?.mode === 'mutual')) continue;
+                if (!!offer.scenario_enabled !== !!peer.scenario_enabled || (offer.review_mode === 'required') !== (peer.review_mode === 'required')) continue;
+                if (view.term && (view.term === '28+' ? high < 28 : Number(view.term) < low || Number(view.term) > high)) continue;
+                own.push({project, low, high, sources:common});
+            }
+        }
+        return own;
+    }
+
+    function recommendation(row, offers, context) {
+        const {view, mode, projects} = context;
+        const list = offers.filter((offer) => matching(offer, view, mode)).sort((a, b) =>
+            Number(!!b.route_priority) - Number(!!a.route_priority) ||
+            Number(!!b.preferred_track) - Number(!!a.preferred_track) || Number(a.campaign_id || 0) - Number(b.campaign_id || 0));
+        if (!list.length) return null;
+        const candidates = list.filter(usable).map((offer) => {
+            const compatible = phase(row) === 'live' && mode !== 'contracts' ? combinations(offer, projects, view) : [];
+            return {offer, compatible};
+        });
+        const selected = candidates.find((entry) => entry.compatible.length) || candidates[0] || {offer:list[0], compatible:[]};
+        const offer = selected.offer, pair = selected.compatible[0], availableSources = pair?.sources || sources(offer);
+        const low = pair?.low || range(offer,'min_days'), high = pair?.high || range(offer,'max_days');
+        const desired = view.term ? (view.term === '28+' ? Math.max(28, low) : Number(view.term)) : Number(offer.preferred_track?.days || offer.duration_days || low);
+        const source = view.source || (availableSources.includes(offer.preferred_track?.source) ? offer.preferred_track.source : availableSources[0]);
+        const selectedDays = Math.max(low, Math.min(high, desired));
+        const retention = offer.retention || {};
+        const recalculated = window.LiveCampaignDraft && ['count','interval'].includes(retention.checkpoint_mode) ?
+            LiveCampaignDraft.checkpoints(selectedDays, retention.checkpoint_count, retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null).length : null;
+        const count = recalculated ?? offer.control_day_count ?? offer.control_day_min;
+        // For exchanges compact flexibility requires a demonstrated local intersection;
+        // server deal-options rechecks the pair before any commitment.
+        const flexible = mode === 'contracts'
+            ? candidates.length > 1 || low < high && !view.term || availableSources.length > 1 && !view.source
+            : !!pair && (low < high && !view.term || availableSources.length > 1 && !view.source ||
+                candidates.some((entry) => entry.offer.campaign_id !== offer.campaign_id && entry.compatible.some((p) => p.project.id === pair.project.id)));
+        return {offer, campaign:offer.campaign_id, pair, source, days:selectedDays, count, flexible, candidates};
+    }
+
+    let sprint = {actor:'', expires:0, pending:false, ranks:new Map()};
+    function loadSprint(onUpdate) {
+        const actor = U.auth();
+        if (sprint.actor !== actor) sprint = {actor, expires:0, pending:false, ranks:new Map()};
+        if (!actor || sprint.pending || Date.now() < sprint.expires || typeof window.fetchContributionCurrent !== 'function') return;
+        const current = sprint;
+        current.pending = true;
+        Promise.resolve().then(() => window.fetchContributionCurrent()).then((response) => {
+            if (current !== sprint || actor !== U.auth() || response?.status !== 'success') return;
+            current.ranks = new Map((response.leaderboard || []).map((row, index) =>
+                [String(row.user_id), Number(row.rank ?? row.position ?? index + 1)]).filter(([,rank]) => rank > 0 && rank <= 10));
+            onUpdate?.();
+        }).catch(() => {}).finally(() => {current.pending = false; current.expires = Date.now() + 60000;});
+    }
+    function reputation(owner, contract, key) {
+        const known = (value) => value != null && value !== '' && Number.isFinite(Number(value));
+        const rel = owner.reliability_index, karma = owner.karma, points = owner.contribution_score;
+        const tiers = (value, cutoffs) => known(value) ? (1 + cutoffs.filter((x) => Number(value) >= x).length) / (1 + cutoffs.length) : 0;
+        const levels = [known(rel) ? Math.max(0, Math.min(1, Number(rel) / 100)) : 0, tiers(karma,[50,100,250]), tiers(points,[25,100])];
+        const rank = sprint.ranks.get(String(owner.user_id));
+        const label = contract ? t('mkKarmaFilter') : t('mkReliability');
+        const value = contract ? (known(karma) ? n(karma) : t('mwNew')) : (known(rel) ? n(rel,0) + '%' : t('mwNew'));
+        return '<div class="mw-reputation">' + (rank ? '<span class="mw-trophy" title="' + e(t('mwSprintRank',{n:rank})) + '">' + icon('trophy') + e(rank) + '</span>' : '') +
+            '<button type="button" class="mw-rep-button" data-mw-rep="' + e(key) + '" aria-haspopup="dialog" aria-label="' + e(label + ' · ' + value) + '">' +
+            '<span class="mw-rep-score">' + (contract ? '<span aria-hidden="true">☯</span>' : icon('shield')) + e(value) + '</span><span class="mw-rep-bars" aria-hidden="true">' +
+            levels.map((level) => '<i style="--mw-fill:' + Math.round(level * 100) + '%"></i>').join('') + '</span></button></div>';
+    }
+    function showReputation(owner, breakdown) {
+        const user = String(owner.username || '').replace(/^@+/, '');
+        const rank = sprint.ranks.get(String(owner.user_id));
+        const metric = (value, suffix) => value == null ? t('mwUnknown') : n(value) + (suffix || '');
+        U.sheet(t('mwReputation'), '<div class="mw-rep-sheet">' +
+            (owner.full_name || user ? '<strong>' + e(owner.full_name || '@' + user) + '</strong>' + (owner.full_name && user ? '<small>@' + e(user) + '</small>' : '') : '') +
+            '<dl><div><dt>' + e(t('mkReliability')) + '</dt><dd>' + e(metric(owner.reliability_index,'%')) + '</dd></div><div><dt>' +
+            e(t('mkKarmaFilter')) + '</dt><dd>' + e(metric(owner.karma)) + '</dd></div><div><dt>' + e(t('mkContributionFilter')) + '</dt><dd>' +
+            e(metric(owner.contribution_score)) + '</dd></div>' + (rank ? '<div><dt>' + e(t('mwSprint')) + '</dt><dd>#' + e(rank) + '</dd></div>' : '') + '</dl>' +
+            breakdown + (/^[A-Za-z0-9_]{1,32}$/.test(user) ? '<a class="lm-action" href="https://t.me/' + e(user) + '" target="_blank" rel="noopener noreferrer">' + e(t('mwProfile')) + ' ↗</a>' : '') + '</div>',
+            {presentation:'dialog'});
+    }
+
+    function appCard(row, model, context) {
+        const {mode, owner, activity} = context;
+        const contract = mode === 'contracts', live = phase(row) === 'live';
+        const o = model.offer, p = row.passport || {}, url = row.icon_url || p.icon_url;
+        const trust = reputation(owner, contract, row._key), scenario = o.activity?.enabled ? o.activity : null;
+        const steps = scenario?.steps || [];
+        const effort = [scenario?.proof_mode === 'video' ? t('mwVideo') : '', steps.some((s) => s.question) ? t('mwQuestion') : '',
+            steps.some((s) => s.require_proof) ? t('mwStepProof') : ''].filter(Boolean);
+        const hasScenario = (scenario || o.scenario_enabled) && (!o.scenario_sources || o.scenario_sources.includes(model.source));
+        const date = dayLabel(model.days);
+        const duration = live ? [date, model.count != null ? reportLabel(Number(model.count)) : ''].filter(Boolean).join(' · ') : date + ' · ' + t('mwDaily');
+        const details = [live ? t(sourceKey(model.source)) : '', hasScenario ? t('mwScenario') + (steps.length ? ' (' + stepLabel(steps.length) + ')' : '') : '', ...(hasScenario ? effort : [])].filter(Boolean).join(' · ');
+        const occupied = Number(row.mutual_testers_count ?? row.mutual_count ?? row.current_testers ?? 0);
+        const cap = Number(row.limit_mutual ?? 12);
+        const bounty = Number(o.reward_bust || 0);
+        const estimated = !live && contract && typeof window.getContractPossibleTotalReward === 'function' ?
+            Number(window.getContractPossibleTotalReward(bounty)?.total || bounty) : bounty;
+        const reward = contract && (bounty || o.reward_min) ? '<p class="mw-reward"><strong>' +
+            e(live ? (o.reward_max && o.reward_max !== (o.reward_min || bounty) ? n(o.reward_min || bounty,0) + '–' + n(o.reward_max,0) : n(o.reward_min || bounty,0)) : (estimated > bounty ? '≈ ' : '') + n(estimated || bounty,0)) +
+            ' $BUST</strong>' + (!live && estimated > bounty ? '<small>' + e(t('mwBountyBreakdown',{owner:n(bounty,0),grant:n(estimated-bounty,0)})) + '</small>' : '') + '</p>' : '';
+        const instant = live ? !contract && o.instant_install && o.impression?.mode !== 'mutual' && o.review_mode !== 'required' : o.instant_install === true;
+        const scheduled = live && o.scheduled_cooldown;
+        const action = contract ? 'mwTakeContract' : instant ? 'mwJoin' : 'mwPropose';
+        const canAct = usable(o) && (contract || context.projects.length) && context.available;
+        const statuses = [[instant,'auto','bolt','mwAuto'],[scheduled,'schedule','clock','mwSchedule']].filter(([on]) => on);
+        return '<article class="mw-card" data-mw-card="' + e(row._key) + '"><header class="mw-card-header">' +
+            '<span class="mw-app-icon">' + (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app')) + '</span>' +
+            '<div class="mw-identity"><strong class="notranslate">' + e(row.name || p.title || t('lmProject')) + '</strong><small>' +
+            e(live ? ['Live', row.scoring?.tier ? 'Tier ' + row.scoring.tier : ''].filter(Boolean).join(' · ') : t('mkClosedTest')) + '</small></div>' + trust + '</header>' +
+            (!live && !contract && cap > 0 ? '<div class="mw-recruit-progress"><small>' + activity + '</small><b>' + e(occupied) + '/' + e(cap) + '</b><progress max="' + e(cap) + '" value="' + e(Math.min(cap,occupied)) + '" aria-label="' + e(t('mwRecruit')) + '"></progress></div>' : '') +
+            '<div class="mw-track"><strong>' + e(duration) + '</strong>' + (details ? '<small>' + e(details) + '</small>' : '') + '</div>' + reward +
+            '<div class="mw-actions"><button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
+            (model.flexible ? icon('tune') : '') + e(t('mwTerms')) + '</button>' +
+            (canAct ? '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>' : '') + '</div>' +
+            (statuses.length ? '<div class="mw-status">' + statuses.map(([,key,svg,label]) => '<button type="button" data-mw-status="' + key + '">' + icon(svg) + e(t(label)) + '</button>').join('') + '</div>' : '') + '</article>';
+    }
+
+    // Score each phase within its own scale, then blend only comparable offers.
+    function interleave(rows, score, elevated) {
+        const sorted = (items) => items.sort((a,b) => elevated(b) - elevated(a) || score(b) - score(a) || Number(a.app_id || a.id) - Number(b.app_id || b.id));
+        const closed = sorted(rows.filter((row) => phase(row) === 'closed'));
+        const live = sorted(rows.filter((row) => phase(row) === 'live'));
+        const result = [];
+        let last = 'live';
+        while (closed.length && live.length) {
+            const best = elevated(live[0]) - elevated(closed[0]);
+            last = best === 0 ? (last === 'live' ? 'closed' : 'live') : best > 0 ? 'live' : 'closed';
+            result.push((last === 'live' ? live : closed).shift());
+        }
+        return result.concat(closed, live);
+    }
+
+    const tabScroll = new Map();
+    function rememberTab(tab) {
+        if (tab === 'market' || tab === 'community') tabScroll.set(tab, window.scrollY);
+    }
+    function restoreTab(tab) {
+        if (tab === 'market' || tab === 'community') requestAnimationFrame(() => {
+            if (document.querySelector('#tab-' + tab + '.active')) window.scrollTo(0, tabScroll.get(tab) || 0);
+        });
+    }
+    window.MarketWorkspace = {icon, recommendation, matching, appCard, showReputation, loadSprint, interleave, dayLabel, reportLabel, stepLabel, rememberTab, restoreTab};
+})();

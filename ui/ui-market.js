@@ -8591,12 +8591,14 @@ function showToast(message, duration) {
 function switchTab(tabId, navElement) {
     const normalizedTab = (tabId || '').replace(/^tab-/, '');
     const finalTab = normalizedTab === 'my-tests' ? 'tests' : normalizedTab;
+    const beforeTab = document.querySelector('.tab-content.active')?.id?.replace(/^tab-/, '');
+    if (beforeTab !== finalTab) window.MarketWorkspace?.rememberTab(beforeTab);
 
     document.querySelectorAll('.nav-item').forEach((element) => element.classList.remove('active'));
     if (navElement && navElement.classList) {
         navElement.classList.add('active');
     } else {
-        const map = { tests: 0, projects: 1, market: 2 };
+        const map = { tests: 0, projects: 1, market: 2, community: 3 };
         const idx = map[finalTab];
         const navItems = document.querySelectorAll('.nav-item');
         if (typeof idx === 'number' && navItems[idx]) {
@@ -8613,8 +8615,13 @@ function switchTab(tabId, navElement) {
         doneSection.style.display = 'none';
     }
 
-    if (finalTab === 'tests') {
+    if (finalTab === 'community') {
+        if (window.ShowcaseGeo) ShowcaseGeo.mount();
         renderEvents(true);
+        if (window.loadEvents) window.loadEvents().catch(function() {});
+    }
+
+    if (finalTab === 'tests') {
         renderIncomingOffers(true);
         if (typeof renderBountyApplications === 'function') renderBountyApplications(true);
         if (typeof window.reconcileTestsView === 'function') window.reconcileTestsView();
@@ -8694,6 +8701,7 @@ function switchTab(tabId, navElement) {
         }
     }
 
+    if (beforeTab !== finalTab) window.MarketWorkspace?.restoreTab(finalTab);
     if (tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
     if (typeof syncTelegramBackButton === 'function') syncTelegramBackButton();
 }
@@ -10977,13 +10985,33 @@ function showProjectSelectModal(projects, targetAppId, targetOwnerId, options) {
                 <span class="project-select-reason">${window.escapeHTML(window.t('offerOpenRecruitmentSettings', {}, lang))}</span>
             </span>
         </button>`).join('');
-    window._selectProjectForOffer = async function(proposerAppId) {
+    window._selectProjectForOffer = async function(proposerAppId, confirmed) {
         if (readOnly) return;
         const selectedProject = availableProjects.find(function(item) { return Number(item.id) === Number(proposerAppId); });
+        if (options?.marketConfirmation && selectedProject && selectedProject.phase !== 'live' && !confirmed && window.LiveMarketUI) {
+            const U = window.LiveMarketUI;
+            const side = (key, name) => '<section class="ld-track-summary mw-side-task"><h4>' + U.e(U.t(key)) + '</h4><strong>' + U.e(name) +
+                '</strong><p>' + U.e(U.t('mkClosedTest') + ' · ' + U.t('mwDays',{n:14})) + '</p><small>' + U.e(U.t('mwDaily')) + '</small></section>';
+            closeProjectSelectModal();
+            const layer = U.sheet(U.t('mwTerms'), '<div class="mw-deal-summary">' + side('ldYourTask',options.targetAppName || U.t('lmProject')) +
+                side('ldPartnerTask',selectedProject.name || U.t('lmProject')) + '</div><p class="lm-caption">' + U.e(U.t('mwApprovalHint')) +
+                '</p><div class="mw-actions"><button class="lm-action" type="button" data-mw-pick-other>' + U.e(U.t('ldxOwnProject')) +
+                '</button><button class="lm-action lm-action-primary" type="button" data-mw-send-closed>' + U.e(U.t('mwPropose')) + '</button></div>');
+            layer.querySelector('[data-mw-pick-other]').onclick = function() {
+                U.close(layer);
+                showProjectSelectModal(projects,targetAppId,targetOwnerId,{...options,marketAutoSelect:false});
+            };
+            layer.querySelector('[data-mw-send-closed]').onclick = function() {
+                U.close(layer);
+                window._selectProjectForOffer(proposerAppId,true);
+            };
+            return;
+        }
         const proceed = async function() {
             await window.sendMutualOffer(targetAppId, targetOwnerId, proposerAppId, {
                 targetAppId: targetAppId,
                 targetOwnerId: targetOwnerId,
+                market: !!options?.marketConfirmation,
             });
         };
         // EmailTesterModal: the user's selected project uses manual Email testing → confirm console setup first.
@@ -11041,6 +11069,11 @@ function showProjectSelectModal(projects, targetAppId, targetOwnerId, options) {
         listEl.insertAdjacentHTML('afterbegin', `<p class="project-select-overview">${window.escapeHTML(window.t(introKey, { target_app: targetName }, lang))}</p>`);
     }
     modal.classList.add('active');
+    if (options?.marketAutoSelect) {
+        const candidates = [...listEl.querySelectorAll('button.project-select-item[onclick*="_selectProjectForOffer"]')];
+        const preferred = candidates.find((candidate) => candidate.getAttribute('onclick').includes('(' + Number(options.preferredProjectId) + ')'));
+        if (preferred || candidates.length === 1) (preferred || candidates[0]).click();
+    }
 }
 
 function closeProjectSelectModal() {

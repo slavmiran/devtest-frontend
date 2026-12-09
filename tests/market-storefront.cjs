@@ -1,10 +1,16 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const {marketFixture}=require('./fixtures/live-market-fixture.cjs');
-const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../artifacts/market-upgrade-20261103/market');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-implementation-20261209');fs.mkdirSync(out,{recursive:true});
 function decorate(row){return {...row,package_name:'com.example.notes',icon_url:'https://cdn.fixture/icon.svg',
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
- screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
+ screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
+const activity={enabled:true,title:'Reminder check',open_day:5,proof_mode:'screenshot',steps:[{text:'Set a reminder'},{text:'Check notification',require_proof:true,question:{type:'text',prompt:'Did it fire?'}}]};
+const routeBase={campaign_id:200,name:'Preferred route',offer_type:'mutual',source:'link',allowed_sources:['link','web'],min_days:7,max_days:28,duration_days:14,preferred_track:{days:14,source:'link'},control_day_count:3,retention:{checkpoint_mode:'count',checkpoint_count:2},
+   ready:true,request_queue:true,instant_install:true,scheduled_cooldown:true,available:true,scenario_enabled:true,activity,route_priority:true};
+const child={...routeBase,campaign_id:201,parent_campaign_id:200,route_priority:false,activity:{...activity,title:'Accessibility walkthrough',proof_mode:'video'}};
+const contract={...routeBase,campaign_id:305,offer_type:'contract',schemaVersion:6,reward_min:140,reward_max:350};
+const fixed={...routeBase,campaign_id:209,min_days:14,max_days:14,allowed_sources:['link'],activity:{enabled:false},scenario_enabled:false,scheduled_cooldown:false,instant_install:false};
 function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async function(opts){let last;for(let i=0;i<5;i++){try{return await orig.call(this,opts);}catch(error){last=error;await new Promise(resolve=>setTimeout(resolve,300*(i+1)));}}throw last;};}
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{
  for(const lang of ['ru','en'])for(const width of [360,390,430]){
@@ -15,13 +21,39 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.hostname==='cdn.fixture')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="260"><rect width="160" height="260" rx="20" fill="#37b9a2"/><text x="32" y="140" fill="white" font-size="40">N</text></svg>'});
+   if(url.pathname==='/api/events')return route.fulfill({json:{events:[
+    {created_at:new Date(Date.now()-25*60*1000).toISOString(),text_ru:'<b>Новая лига</b> · Orbit Notes перешёл в Tier 3',text_en:'<b>New league</b> · Orbit Notes moved to Tier 3'},
+    {created_at:new Date(Date.now()-45*60*1000).toISOString(),text_ru:'<b>Опубликовано приложение</b> · Pocket Journal',text_en:'<b>App published</b> · Pocket Journal'}
+   ]}});
+   if(url.pathname==='/api/stats/countries')return route.fulfill({json:{status:'success',total_registered:168,total_active:42,
+    countries:[{country_code:'US',total_count:76,active_count:18},{country_code:'TH',total_count:52,active_count:16},{country_code:'BR',total_count:40,active_count:8}]}});
+   if(url.pathname==='/api/live-market/catalogue')return route.fulfill({json:{status:'success',rows:[decorate({app_id:9999,name:'Published app without an offer',phase:'live'})],has_more:false}});
+   if(url.pathname==='/api/live-deal-projects')return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});
+   if(url.pathname==='/api/live-deal-options'){
+    const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:routeBase;
+    const target={...item,sources:item.allowed_sources,preferred:item.preferred_track,review_mode:'off',control_days:[1,8,14]};
+    return route.fulfill({json:{status:'success',result:{target_name:'Orbit Notes 100',actor_target_owner:false,target_phase:'live',proposer_phase:'live',proposer_name:'My Notes',queue_expected:true,compatibility:'symmetric',
+      target,proposer_campaigns:[{...target,campaign_id:999,retention:{checkpoint_mode:'count',checkpoint_count:3}}],target_routes:[{campaign_id:200,route_priority:true,name:'Preferred route'},{campaign_id:201,name:'Accessibility walkthrough'}]}}});
+   }
+   if(url.pathname==='/api/live-contract-campaigns/305/quote'){
+    const days=Number(url.searchParams.get('days'));
+    return route.fulfill({json:{status:'success',result:{revision:1,terms_hash:'fixture-hash',funded:true,growth_funded:true,selected:{track_reward:days*10,control_days:[1,days],hold_total:30,components:{review:0},scenario_enabled:true,scenario_preview:activity}}}});
+   }
    if(url.pathname==='/api/live-market/snapshot'){
     queries.push(Object.fromEntries(url.searchParams));const data=marketFixture(40,url.searchParams,true);
     const league={};for(let tier=1;tier<=5;tier++){league[String(tier)]=data.ranking.filter(p=>p.scoring.tier===tier).slice(0,10);if(tier<=2)league[String(tier)]=[{...decorate(marketFixture(40,new URLSearchParams(),true).ranking[0]),app_id:9000+tier,own:false,scoring:{...marketFixture(40,new URLSearchParams(),true).ranking[0].scoring,market_score:1050-tier*200,tier}}];}
     data.league_previews=league;data.league_totals=Object.fromEntries(Object.entries(league).map(([k,v])=>[k,v.length]));
     if(url.searchParams.get('tier_group')){data.ranking=league[url.searchParams.get('tier_group')]||[];data.queue=data.ranking.filter(p=>!p.own);}
     if(url.searchParams.has('app_id'))data.ranking=[decorate({...marketFixture(40,new URLSearchParams(),true).ranking[1],app_id:Number(url.searchParams.get('app_id'))})];
-    for(const k of ['ranking','queue','radar'])data[k]=data[k].map(decorate);
+    for(const k of ['ranking','queue','radar'])data[k]=data[k].map(row=>{
+      const item=decorate(row);
+      if(row.own)item.offers=[{...routeBase,campaign_id:999}];
+      else if(row.app_id===100)item.offers=[routeBase,child,contract];
+      else if(row.app_id===101){item.name='Very Long Decision Planner and Independent Offline Journal';item.offers=[fixed];item.owner_public={user_id:882};}
+      else item.offers=row.offers;
+      if(!row.own&&url.searchParams.has('offer_mode'))item.offers=item.offers.filter(o=>(o.offer_type==='contract')===(url.searchParams.get('offer_mode')==='contract'));
+      return item;
+    }).filter(p=>p.own||p.offers.length);
     if(url.searchParams.get('search'))for(const k of ['ranking','queue'])data[k]=data[k].filter(p=>p.name.toLowerCase().includes(url.searchParams.get('search').toLowerCase()));
     return route.fulfill({json:data});
    }
@@ -40,70 +72,110 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    const make=(id,extra={})=>({id,app_id:id,name:'Closed Notes '+id,package_name:'com.example.notes',owner_id:881,owner_full_name:'Developer',owner_username:'developer',status:'active',phase:'testing',current_day:11,limit_mutual:12,mutual_testers_count:4,target_lang:'ALL',test_mode:'google_group',...extra});
    window.mutualSeeking=Array.from({length:9},(_,i)=>make(1000+i));window.mutualReturns=[make(1020)];window.mutualPrelaunch=[make(1021)];window.mutualIsolated=[make(1022,{showcase_read_only:true})];window.bountyContracts=[make(1030,{bounty_per_tester:160,limit_bounty:3})];window.guestProjects=[{id:'4c3e5189-c424-4929-ab2e-63adf648cd39',name:'Guest Notes',package_name:'com.example.guest',owner_username:'guest',owner_telegram_id:882,category:'game'}];
    document.querySelectorAll('.tab-content').forEach(n=>n.classList.remove('active'));document.getElementById('tab-market').classList.add('active');
-   window.ShowcaseGeo.openPicker=o=>o.onChoose('TH');LiveMarket.mount(true);
+   document.querySelectorAll('.bottom-nav .nav-item').forEach((n,i)=>n.classList.toggle('active',i===2));
+   window.ShowcaseGeo.openPicker=o=>o.onChoose('TH');
+   window.openMassInviteModal=id=>{window.selectedMassApp=id;LiveMarketUI.sheet('Mass Invite','<p>Project '+id+'</p>');};
+   window.getContractPossibleTotalReward=bounty=>({total:bounty+75});
+   window.fetchContributionCurrent=async()=>({status:'success',leaderboard:[{user_id:881,rank:2}]});
+   LiveMarket.mount(true);
   },lang);
-  await page.waitForSelector('.mk-shelf .mk-card');
-  await page.waitForFunction(()=>!document.querySelector('.mk-empty[role=status]'));
-  const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal page overflow');
-  assert.equal(await page.locator('#live-market-legacy').evaluate(n=>n.tagName),'DIV');
-  assert.equal(await page.locator('.mk-radar-capsule').getAttribute('open'),null);
-  const rect=await page.locator('.mk-radar-capsule').boundingBox();assert(rect.height<=70);
-  assert.equal(await page.locator('.mk-shelf').count(),10);assert.equal(await page.locator('.mk-card.is-priority[data-mk-project="app:42"]').count(),1);assert(await page.locator('.mk-card.is-own:not(.is-priority)').count()>0);assert(await page.locator('.mk-card').first().isVisible());
-  assert((await page.locator('.mk-card').first().boundingBox()).y<700,'Apps on the first screen');
-  const peek=await page.locator('[data-mk-shelf=sandbox] .mk-carousel').evaluate(n=>({w:n.clientWidth,page:n.firstElementChild.offsetWidth,total:n.scrollWidth}));
-  assert(peek.page<peek.w*.95&&peek.page>peek.w*.8&&peek.total>peek.w,'Visible next-column peek');
-  await page.locator('[data-mk-shelf=sandbox] .mk-carousel').evaluate(n=>n.scrollTo({left:n.firstElementChild.offsetWidth+12}));await page.waitForTimeout(200);assert(await page.locator('[data-mk-shelf=sandbox] .mk-carousel').evaluate(n=>n.scrollLeft>0));
-  assert.equal(await page.locator('#showcase-active-tests').evaluate(n=>n.parentElement.id),'tab-market');
-  const floor1Shelves=await page.locator('.mk-floor1 > [data-mk-shelf]').evaluateAll(nodes=>nodes.map(n=>n.dataset.mkShelf));
-  assert.deepEqual(floor1Shelves,['returns','recommended','contracts','guests']);
-  assert.equal(await page.locator('.mk-title').count(),0);
-  assert.equal(await page.locator('.mk-floor1').evaluate(n=>getComputedStyle(n).borderTopWidth),'0px');
-  await page.locator('[data-mk-shelf=guests]').scrollIntoViewIfNeeded();
-  const guestHeights=await page.locator('.mk-guest-card').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().height)));
-  assert(guestHeights.length>0&&new Set(guestHeights).size===1&&guestHeights[0]>=140&&guestHeights[0]<=180,'Guest cards share one fixed height');
-  const chipWrap=await page.locator('.mk-sections button').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).whiteSpace));
-  assert(chipWrap.every(v=>v==='nowrap'));
-  await page.locator('[data-mk-guide]').click();await page.waitForSelector('.lm-sheet .mk-guide-jump');await page.keyboard.press('Escape');
-  const pillBox=await page.locator('.mk-own-pills button').first().boundingBox();assert(pillBox.height<=36,'Project pills stay compact');
-  assert.equal(await page.locator('[data-mk-shelf=recommended] .mk-page').first().locator('.mk-card').count(),4);
-  const pillStyle=await page.locator('.mk-own-pills button').first().evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();return {w:r.width,h:r.height,display:cs.display,height:cs.height,minHeight:cs.minHeight,padding:cs.padding,whiteSpace:cs.whiteSpace};});
-  assert(pillStyle.h<=36&&pillStyle.whiteSpace==='nowrap',JSON.stringify(pillStyle));
-  await page.locator('[data-mk-shelf=recommended]>header').evaluate(n=>n.scrollIntoView({block:'center'}));
-  await page.locator('[data-mk-rec-info]').click();await page.waitForSelector('.lm-sheet .mk-rec-cards');assert.doesNotMatch(await page.locator('.lm-sheet .mk-rec-cards').innerText(),/1\.\s*1\.|2\.\s*2\./);await page.keyboard.press('Escape');
-  await page.locator('[data-mk-rec-tab=closed]').click();await page.locator('[data-mk-rec-tab=all]').click();
-  await page.locator('[data-mk-shelf=recommended]>header').evaluate(n=>n.scrollIntoView({block:'center'}));
-  await page.screenshot({path:path.join(out,`recommended-${lang}-${width}.png`)});
+  await page.waitForSelector('.mw-card[data-mw-card="app:100"]');
+  await page.waitForFunction(()=>!document.querySelector('.mk-sync'));
+  await page.waitForTimeout(150);
+  const fits=async()=>assert.equal(JSON.stringify(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.lm-sheet,.lm-sheet-body')].filter(el=>el.scrollWidth>el.clientWidth).map(el=>[el.className,el.clientWidth,el.scrollWidth,[...el.querySelectorAll('*')].filter(child=>child.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(child=>child.className?.baseVal||child.className)]))), '[]','No horizontal overflow');
+  const shot=async key=>{if(width===390)await page.screenshot({path:path.join(out,key+'-'+lang+'.png')});};
+  const market=page.locator('#market-storefront');
+  const live=page.locator('.mw-card[data-mw-card="app:100"]');
+  assert.equal(await market.locator('[data-mw-mode=mutual]').getAttribute('aria-pressed'),'true');
+  assert.equal(await market.locator('[data-mw-phase=all]').getAttribute('aria-pressed'),'true');
+  assert.equal(await market.locator('[data-mk-search]').count(),0);
+  assert.equal(await live.locator('[data-mw-terms] svg').count(),1);
+  assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms] svg').count(),0);
+  assert.equal(await live.locator('.mw-status button').count(),2);
+  assert.equal(await live.locator('.mw-rep-bars i').count(),3);
+  const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
+  assert.equal(new Set(keys).size,keys.length);
+  assert((await market.locator('.mw-card').first().boundingBox()).y < 500);
+  await fits();await shot('market');
+  await live.locator('[data-mw-status=auto]').click();
+  await page.keyboard.press('Escape');
+  await live.locator('[data-mw-rep]').click();
+  assert.match(await page.locator('.mw-rep-sheet').innerText(),/Alex Morgan\s+@developer/);
+  await fits();await shot('reputation');
+  await page.keyboard.press('Escape');
+  await live.locator('[data-mw-confirm]').click();
+  await page.waitForSelector('.mw-deal-summary');
+  assert.equal(await page.locator('.mw-deal-summary .mw-side-task').count(),2);
+  assert.equal(await page.locator('.ldx-track').count(),0);
+  await fits();await shot('confirmation');
+  await page.locator('[data-mw-edit]').click();
+  assert.equal(await page.locator('[data-ld-term=target]').getAttribute('open'),null);
+  await page.locator('[data-ld-preset-day=target][data-value="21"]').click();
+  assert.match(await page.locator('.mw-deal-summary').innerText(),/D21/);
+  await page.locator('[data-ld-term=target] summary').click();
+  await page.locator('[data-ld-day=target]').fill('19');
+  await page.locator('[data-ld-day=target]').blur();
+  assert.match(await page.locator('.mw-deal-summary').innerText(),/D19/);
+  await page.locator('.mw-route-option [data-ld-route="201"]').click();
+  await page.waitForFunction(()=>document.querySelector('.mw-route-option [data-ld-route="201"]')?.getAttribute('aria-pressed')==='true');
+  assert.match(await page.locator('.mw-deal-summary').innerText(),/Accessibility walkthrough/);
+  await page.locator('.lm-sheet-body').evaluate(node=>{node.scrollTop=0;});
+  await fits();await shot('terms');
+  await page.locator('.mw-route-option').first().scrollIntoViewIfNeeded();
+  await shot('scenario-options');
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>scrollTo(0,0));
-  await fits();await page.screenshot({path:path.join(out,`market-${lang}-${width}.png`),fullPage:true});
-  await page.locator('.mk-radar-symbol').click();assert.equal(await page.locator('.mk-radar-capsule .lm-factor').count(),6);
-  assert.equal(await page.locator('[data-lm-radar],.mk-priority-select').count(),0);await fits();await page.screenshot({path:path.join(out,`radar-${lang}-${width}.png`)});
-  await page.locator('.mk-radar-symbol').click();
-  await page.locator('[data-mk-shelf="3"] .mk-card').first().click();await page.waitForSelector('.lm-sheet .mk-passport');
-  assert.equal(await page.locator('.mk-gallery img').count(),1);assert.equal(await page.locator('.mk-contribution>div span').count(),6);
-  assert(await page.locator('.lm-sheet .mk-route-builder').count()>0);assert.doesNotMatch(await page.locator('.lm-sheet').innerText(),/①|②|③|④|⑤|Все страны кампании|All campaign countries|не рейтинг Google Play|not a Google Play ranking/);
-  await page.locator('.lm-sheet .mk-route-builder').first().screenshot({path:path.join(out,`task-card-${lang}-${width}.png`)});
-  await page.locator('.mk-contribution>summary').click();await fits();await page.screenshot({path:path.join(out,`about-${lang}-${width}.png`)});
-  await page.locator('.mk-shot').click();await page.waitForSelector('#feedback-image-overlay .fb-slider-image');assert.equal(await page.locator('.lm-sheet').count(),1);
-  assert(Number((await page.locator('#feedback-image-overlay').evaluate(n=>getComputedStyle(n).zIndex))||0)>=25000);
-  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.getElementById('feedback-image-overlay'));assert.equal(await page.locator('.lm-sheet').count(),1,'Closing a screenshot returns to the open About sheet');
-  await page.keyboard.press('Escape');assert.equal(await page.locator('.lm-sheet').count(),0);
-  await page.locator('[data-mk-shelf=sandbox] .mk-card').first().click();assert(await page.locator('.lm-sheet .market-card').count()>0,'Original Closed interaction card reused');await page.keyboard.press('Escape');
-  await page.locator('[data-mk-all=sandbox]').click();await page.waitForSelector('.mk-full-list');assert.equal(await page.locator('.mk-shelf').count(),0);
-  assert(await page.locator('.mk-full-list .mk-card').count()>=9);await page.locator('[data-mk-section=guests]').click();await page.locator('[data-mk-project="guest:4c3e5189-c424-4929-ab2e-63adf648cd39"]').click();assert.equal(await page.locator('.lm-sheet .guest-market-card').count(),1,'UUID guests retain their existing invitation handler');await page.evaluate(()=>handleAppBack());assert.equal(await page.locator('.lm-sheet').count(),0,'Telegram Back closes About without changing participation');await page.locator('[data-mk-project="guest:4c3e5189-c424-4929-ab2e-63adf648cd39"]').click();await page.locator('.lm-sheet .guest-project-cta-btn:not(.guest-project-cta-fast)').click();await page.waitForSelector('#guest-invite-modal.active');assert.equal(await page.locator('.lm-sheet').count(),0,'About must hand off before the original invitation modal');await page.evaluate(()=>closeGuestInviteModal());await fits();
-  await page.evaluate(()=>scrollTo(0,0));await page.locator('[data-mk-search-toggle]').click();await page.locator('[data-mk-search]').fill('Orbit Notes 100');await page.waitForTimeout(600);assert.equal(await page.locator('[data-mk-search]').inputValue(),'Orbit Notes 100');
-  assert.equal(await page.locator('[data-mk-search]').evaluate(n=>n===document.activeElement),true,'Search focus survives server render');assert(queries.some(q=>q.search==='Orbit Notes 100'));
-  await page.locator('[data-mk-search]').fill('');await page.waitForTimeout(600);
-  await page.locator('[data-mk-section=live]').click();await page.locator('[data-mk-league-all="1"]').click();await page.waitForTimeout(300);assert(queries.some(q=>q.tier==='1'));
-  await page.locator('[data-mk-geo]').click();await page.waitForTimeout(300);assert(queries.some(q=>q.country==='TH'));
-  await page.locator('.mk-filter-hub').click();await page.locator('[data-mk-author-choice="reliability"][data-mk-value="95"]').click();await page.locator('[data-mk-author-apply]').click();await page.waitForTimeout(300);assert(queries.some(q=>q.min_reliability==='95'));
-  assert.equal(await page.locator('.mk-refinements').count(),1,'Refinements row appears for modal parameters');
-  await page.locator('[data-mk-menu=reviews]').click();await page.locator('[data-mk-choice=not_required]').click();await page.waitForTimeout(300);assert(queries.some(q=>q.review_filter==='not_required'));
-  await page.locator('.mk-controls').screenshot({path:path.join(out,`filters-active-${lang}-${width}.png`)});
-  await page.locator('[data-mk-clear-all]').click();
-  await page.evaluate(()=>{window.capturedToasts=[];window.showToast=text=>capturedToasts.push(text);showCheckinRewardToasts({already_checked_today:true,earned_contribution:2});showCheckinRewardToasts({already_checked_today:true,earned_contribution:0});});
-  const receipts=await page.evaluate(()=>capturedToasts);assert.match(receipts[0],/\+2/);assert.doesNotMatch(receipts[1],/\+2/);
-  await page.evaluate(async()=>{resetMarketFetchThrottle();await Promise.all([loadMutualFeed(),loadBountyFeed(),loadGuestApps({force:true})]);});assert(feedReads.some(p=>p.includes('/feed/mutual/'))&&feedReads.some(p=>p.includes('/feed/bounty/'))&&feedReads.includes('/api/guest-apps'));
-  await fits();assert.doesNotMatch(await page.locator('body').innerText(),/undefined|NaN/);assert.deepEqual(errors,[]);await page.close();
+  await market.locator('[data-mw-project-context]').selectOption('42');
+  await market.locator('[data-mw-recruit]').click();
+  await fits();await shot('recruitment');
+  await market.locator('[data-mw-mass]').click();
+  assert.equal(await page.evaluate(()=>window.selectedMassApp),42);
+  await page.keyboard.press('Escape');
+  await market.locator('[data-mk-search-toggle]').click();
+  await market.locator('[data-mk-search]').fill('Orbit Notes 100');
+  await page.waitForFunction(()=>document.querySelectorAll('.mw-card').length===1);
+  assert(queries.some(q=>q.search==='Orbit Notes 100'));
+  await market.locator('[data-mk-search-toggle]').click();
+  await page.waitForSelector('.mw-card[data-mw-card="app:101"]');
+  await market.locator('[data-mk-author]').click();
+  for(const k of ['v:source','v:term','v:kd','v:scenario','v:reviews','v:instant','activity','reliability','karma','contribution','v:content','v:tier','v:league'])
+   assert(await page.locator('[data-mk-author-choice="'+k+'"]').count());
+  await page.locator('[data-mw-filter-geo]').click();
+  await page.locator('[data-mk-author-choice="reliability"][data-mk-value="95"]').click();
+  await page.locator('[data-mk-author-apply]').click();
+  await page.waitForTimeout(180);assert(queries.some(q=>q.country==='TH'&&q.min_reliability==='95'));
+  await market.locator('[data-mk-clear-all]').click();
+  await market.locator('[data-mw-mode=contracts]').click();
+  await page.waitForFunction(()=>!document.querySelector('.mk-sync'));
+  assert(queries.some(q=>q.offer_mode==='contract'));
+  assert.equal(await market.locator('[data-mw-project-context]').count(),0);
+  assert.match(await page.locator('.mw-card[data-mw-card="app:1030"] .mw-reward').innerText(),/235/);
+  await fits();await shot('contracts');
+  await live.locator('[data-mw-terms]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-ct-quote]')?.textContent.includes('140'));
+  await page.locator('[data-ld-preset-day=contract][data-value="21"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-ct-quote]')?.textContent.includes('210'));
+  await page.locator('[data-ct-accept]').click();
+  assert.equal(await page.locator('[data-ct-controls]').isVisible(),false);
+  await fits();await shot('contract-terms');
+  await page.keyboard.press('Escape');
+  await page.locator('.mw-community-nav').click();
+  assert.equal(await page.locator('#tab-community').isVisible(),true);
+  assert.equal(await page.locator('#tab-community #community-pulse').count(),1);
+  await page.waitForFunction(()=>document.querySelector('#events-list')?.textContent.includes('Pocket Journal'));
+  assert.equal(await page.locator('#showcase-geo-widget .showcase-geo-cta,#showcase-geo-widget .showcase-geo-change').count(),1);
+  await fits();await shot('community');
+  await page.locator('[data-mw-community-catalogue]').click();
+  await page.waitForSelector('[data-mw-catalogue-app]');
+  await page.locator('[data-mw-catalogue-radar]').click();
+  await page.waitForSelector('[data-mw-radar-context]');
+  await page.evaluate(()=>handleAppBack());
+  assert.equal(await page.locator('[data-mw-radar-context]').count(),0);
+  assert.equal(await page.locator('[data-mw-catalogue-list]').count(),1);
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>switchTab('market'));
+  assert.equal(await market.locator('[data-mw-mode=contracts]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(errors,[]);await page.close();
+  console.log(lang+' '+width+' OK');
  }
- console.log('Market storefront: real index RU/EN × 360/390/430; collapsed Radar, five league shelves and four thematic shelves, peek, metadata, owner, six contribution categories, original Closed actions, filters/query/caret, About sheet/Escape and overflow passed.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

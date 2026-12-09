@@ -39,8 +39,8 @@
         } catch (e) {}
     })();
     </script>
-<script src="./i18n/ru.js?v=20261202-ownership-stars"></script>
-<script src="./i18n/en.js?v=20261202-ownership-stars"></script>
+<script src="./i18n/ru.js?v=20261209-market"></script>
+<script src="./i18n/en.js?v=20261209-market"></script>
     <script src="./i18n/live-campaigns.js?v=20261124-economy-b"></script>
     <script src="./i18n/live-campaign-wizard.js?v=20261124-economy-b"></script>
     <script src="./i18n/live-campaign-pace.js?v=20261124-economy-b"></script>
@@ -54,7 +54,7 @@
     <script src="./i18n/core.js?v=20261124-economy-b"></script>
     <script src="./js/app-state.js?v=20261124-economy-b"></script>
     <script src="./ui/ui-helpers.js?v=20261123-owner-roster-phase"></script>
-    <script src="./ui/ui-tests.js?v=20261129-report-state"></script>
+    <script src="./ui/ui-tests.js?v=20261209-market"></script>
     <script src="./js/play-store-passport.js?v=20261124-economy-b"></script>
     <script src="./js/live-history-import.js?v=20261124-economy-b"></script>
     <script src="./js/live-market-ui.js?v=20261124-economy-b"></script>
@@ -66,12 +66,13 @@
     <script src="./js/profile-reputation.js?v=20261202-ownership-stars"></script>
     <script src="./js/review-credits.js?v=20261124-economy-b"></script>
     <script src="./js/review-flow.js?v=20261124-economy-b"></script>
-    <script src="./js/live-deal-form.js?v=20261124-economy-b"></script>
-    <script src="./js/live-deal-ui.js?v=20261124-economy-b"></script>
-    <script src="./js/live-market.js?v=20261124-economy-b"></script>
-    <script src="./js/market-storefront.js?v=20261124-economy-b"></script>
+    <script src="./js/live-deal-form.js?v=20261209-market"></script>
+    <script src="./js/live-deal-ui.js?v=20261209-market"></script>
+    <script src="./js/live-market.js?v=20261209-market"></script>
+    <script src="./js/market-workspace.js?v=20261209-market"></script>
+    <script src="./js/market-storefront.js?v=20261209-market"></script>
     <script src="./js/live-exchanges.js?v=20261124-economy-b"></script>
-    <script src="./js/live-contracts.js?v=20261124-economy-b"></script>
+    <script src="./js/live-contracts.js?v=20261209-market"></script>
     <script src="./js/live-assist-ui.js?v=20261124-economy-b"></script>
     <script src="./js/live-route-ui.js?v=20261124-economy-b"></script>
     <script src="./js/live-scenario-ui.js?v=20261124-economy-b"></script>
@@ -114,7 +115,7 @@
     <script src="./js/live-campaign-growth-card.js?v=20261124-economy-b"></script>
     <script src="./js/live-campaigns.js?v=20261124-economy-b"></script>
     <script src="./js/project-parameters.js?v=20261124-economy-b"></script>
-    <script src="./ui/ui-market.js?v=20261202-ownership-stars"></script>
+    <script src="./ui/ui-market.js?v=20261209-market"></script>
 <script src="./js/paid-app.js?v=20261122-owner-note-v4"></script>
     <script src="./js/country-catalog.js?v=20261003-geo-v1"></script>
     <script src="./js/showcase-geo.js?v=20261020-geo-v1"></script>
@@ -122,13 +123,13 @@
     <script src="./ui.js?v=20260602-phase44"></script>
     <script src="./js/env-config.js?v=20261124-economy-b"></script>
     <script src="./js/app-config.js?v=20261201-phase-sync"></script>
-    <script src="./js/app-navigation.js?v=20261130-phase-main"></script>
+    <script src="./js/app-navigation.js?v=20261209-market"></script>
     <script src="./js/app-api.js?v=20261202-ownership-stars"></script>
     <script src="./js/deploy-status.js?v=20261124-economy-b"></script>
     <script src="./js/checkin-recovery.js?v=20261124-economy-b"></script>
     <script src="./js/app-device-info.js?v=20261124-economy-b"></script>
     <script src="./js/app-homescreen.js?v=20261124-economy-b"></script>
-    <script src="./js/app-actions.js?v=20261202-ownership-stars"></script>
+    <script src="./js/app-actions.js?v=20261209-market"></script>
     <script src="./js/checkin-proof-upload.js?v=20261130-phase-main"></script>
     <script src="./js/report-economy.js?v=20261124-economy-c"></script>
     <script src="./js/unified-report.js?v=20261124-economy-c"></script>
@@ -218,6 +219,7 @@
     <link rel="stylesheet" href="./css/smart-top-bar.css?v=20261124-economy-b">
     <link rel="stylesheet" href="./css/project-workspace.css?v=20261124-economy-b">
     <link rel="stylesheet" href="./css/market-storefront.css?v=20261124-economy-b">
+    <link rel="stylesheet" href="./css/market-workspace.css?v=20261209-market">
 </head>
 <body>
 
@@ -458,54 +460,7 @@
             </div>
         </div>
 
-        <div id="community-pulse-container">
-            <div id="community-pulse" class="pulse-card ticker-mode">
-                <!-- Collapsed Ticker View -->
-                <div id="pulse-collapsed-view" class="pulse-collapsed-view">
-                    <a href="https://t.me/googleplay_console_12testers" target="_blank" class="pulse-badge-link" aria-label="Community Chat">
-                        <img src="images/tg.jpg" class="pulse-badge-tg-img" alt="Telegram">
-                    </a>
-                    <div id="pulse-ticker-container" class="pulse-ticker-container" onclick="toggleTickerPause(event)">
-                        <div class="pulse-ticker-track">
-                            <div class="pulse-ticker-content" data-i18n="pulseLoading">Загрузка...</div>
-                        </div>
-                    </div>
-                    <button type="button" id="pulse-expand-btn" class="pulse-expand-btn" onclick="toggleEventsExpanded()" aria-label="Expand">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="15 3 21 3 21 9"></polyline>
-                            <polyline points="9 21 3 21 3 15"></polyline>
-                            <line x1="21" y1="3" x2="14" y2="10"></line>
-                            <line x1="3" y1="21" x2="10" y2="14"></line>
-                        </svg>
-                    </button>
-                </div>
 
-                <!-- Expanded View -->
-                <div id="pulse-expanded-view" class="pulse-expanded-view" style="display: none;">
-                    <div class="pulse-title" id="t-pulseTitle" data-i18n="pulseTitle">🌐 Пульс сообщества</div>
-                    <div id="events-list" class="events-list">
-                        <div class="event-time" data-i18n="pulseLoading">Загрузка...</div>
-                    </div>
-                    <div id="pulse-expanded-footer" class="pulse-expanded-footer">
-                        <a href="https://t.me/googleplay_console_12testers" target="_blank" class="pulse-chat-link">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="pulse-chat-icon">
-                                <line x1="22" y1="2" x2="11" y2="13"></line>
-                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                            </svg>
-                            <span id="t-pulseChat" data-i18n="pulseChat">Чат сообщества</span>
-                        </a>
-                        <button type="button" id="events-toggle" class="pulse-collapse-btn" onclick="toggleEventsExpanded()" aria-label="Collapse">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="4 14 10 14 10 20"></polyline>
-                                <polyline points="20 10 14 10 14 4"></polyline>
-                                <line x1="14" y1="10" x2="21" y2="3"></line>
-                                <line x1="10" y1="14" x2="3" y2="21"></line>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
 
         <nav id="tests-filter-bar" class="tests-filter-bar" aria-label="Tasks">
             <div class="tests-filter-track" role="tablist">
@@ -628,7 +583,7 @@
     <div id="tab-market" class="container tab-content">
         <div id="live-market-slot"></div>
         <div id="live-market-legacy" class="market-source-lists" hidden aria-hidden="true">
-        <section id="showcase-geo-widget" class="showcase-geo-widget" aria-labelledby="showcase-geo-title"></section>
+
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:14px;">
             <div class="segmented-control" style="margin-bottom:0; flex:1;">
                 <button class="seg-btn active" onclick="switchMarketSubTab('seeking')" id="market-sub-seeking"><span data-i18n="marketSeekingTitle">🤝 Взаимка</span></button>
@@ -739,20 +694,81 @@
             </div>
     </div>
 
+    <div id="tab-community" class="container tab-content">
+        <header class="mw-market-title"><h1 data-i18n="mwCommunityTitle">Сообщество DevTestHub</h1></header>
+        <section id="showcase-geo-widget" class="showcase-geo-widget" aria-labelledby="showcase-geo-title"></section>
+        <section class="mw-community-links">
+            <button type="button" data-mw-community-sprint><strong data-i18n="mwSprint">Спринт</strong><span aria-hidden="true">›</span></button>
+            <button type="button" data-mw-community-catalogue><span><strong data-i18n="mwCatalogue">Витрина приложений</strong><small data-i18n="mwCatalogueCopy">Публичные паспорта и лиги</small></span><span aria-hidden="true">›</span></button>
+        </section>
+        <div id="community-pulse-container">
+            <div id="community-pulse" class="pulse-card ticker-mode">
+                <!-- Collapsed Ticker View -->
+                <div id="pulse-collapsed-view" class="pulse-collapsed-view">
+                    <a href="https://t.me/googleplay_console_12testers" target="_blank" class="pulse-badge-link" aria-label="Community Chat">
+                        <img src="images/tg.jpg" class="pulse-badge-tg-img" alt="Telegram">
+                    </a>
+                    <div id="pulse-ticker-container" class="pulse-ticker-container" onclick="toggleTickerPause(event)">
+                        <div class="pulse-ticker-track">
+                            <div class="pulse-ticker-content" data-i18n="pulseLoading">Загрузка...</div>
+                        </div>
+                    </div>
+                    <button type="button" id="pulse-expand-btn" class="pulse-expand-btn" onclick="toggleEventsExpanded()" aria-label="Expand">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <polyline points="9 21 3 21 3 15"></polyline>
+                            <line x1="21" y1="3" x2="14" y2="10"></line>
+                            <line x1="3" y1="21" x2="10" y2="14"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Expanded View -->
+                <div id="pulse-expanded-view" class="pulse-expanded-view" style="display: none;">
+                    <div class="pulse-title" data-i18n="mwCommunityPulse">Пульс сообщества</div>
+                    <div id="events-list" class="events-list">
+                        <div class="event-time" data-i18n="pulseLoading">Загрузка...</div>
+                    </div>
+                    <div id="pulse-expanded-footer" class="pulse-expanded-footer">
+                        <a href="https://t.me/googleplay_console_12testers" target="_blank" class="pulse-chat-link">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="pulse-chat-icon">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                            <span id="t-pulseChat" data-i18n="pulseChat">Чат сообщества</span>
+                        </a>
+                        <button type="button" id="events-toggle" class="pulse-collapse-btn" onclick="toggleEventsExpanded()" aria-label="Collapse">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="4 14 10 14 10 20"></polyline>
+                                <polyline points="20 10 14 10 14 4"></polyline>
+                                <line x1="14" y1="10" x2="21" y2="3"></line>
+                                <line x1="10" y1="14" x2="3" y2="21"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bottom Navigation -->
     <div class="bottom-nav">
         <div class="nav-item active" onclick="switchTab('tests', this)">
             <div class="nav-icon">📱<span id="nav-sync-tests" class="nav-sync-dot hidden"></span></div>
-            <div data-i18n="tabTests">Мои тесты</div>
+            <div data-i18n="mwTasksNav">Задания</div>
         </div>
         <div class="nav-item" onclick="switchTab('projects', this)">
             <div class="nav-icon">🚀<span id="nav-sync-projects" class="nav-sync-dot hidden"></span></div>
-            <div data-i18n="tabProjects">Мои проекты</div>
+            <div data-i18n="mwProjectsNav">Проекты</div>
         </div>
         <div class="nav-item" onclick="switchTab('market', this)">
             <div class="nav-icon">🌍<span id="nav-sync-market" class="nav-sync-dot hidden"></span></div>
             <div data-i18n="navMarket">Маркет</div>
         </div>
+        <button type="button" class="nav-item mw-community-nav" onclick="switchTab('community', this)">
+            <span class="nav-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c4 4 4 12 0 16-4-4-4-12 0-16Z"/></svg></span>
+            <span data-i18n="mwCommunity">Сообщество</span>
+        </button>
     </div>
 
     <!-- Add Project Wizard (fullscreen) -->
