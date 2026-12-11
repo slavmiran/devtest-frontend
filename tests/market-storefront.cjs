@@ -6,9 +6,9 @@ function decorate(row){return {...row,package_name:'com.example.notes',icon_url:
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
  screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
 const activity={enabled:true,title:'Reminder check',open_day:5,proof_mode:'screenshot',steps:[{text:'Set a reminder'},{text:'Check notification',require_proof:true,question:{type:'text',prompt:'Did it fire?'}}]};
-const routeBase={campaign_id:200,name:'Preferred route',offer_type:'mutual',source:'link',allowed_sources:['link','web'],min_days:7,max_days:28,duration_days:14,preferred_track:{days:14,source:'link'},control_day_count:3,retention:{checkpoint_mode:'count',checkpoint_count:2},
+const routeBase={campaign_id:200,name:'Preferred route',offer_type:'mutual',source:'link',allowed_sources:['link'],min_days:7,max_days:28,duration_days:14,preferred_track:{days:14,source:'link'},control_day_count:3,retention:{checkpoint_mode:'count',checkpoint_count:2},
    ready:true,request_queue:true,instant_install:true,scheduled_cooldown:true,available:true,scenario_enabled:true,activity,route_priority:true};
-const child={...routeBase,campaign_id:201,parent_campaign_id:200,route_priority:false,activity:{...activity,title:'Accessibility walkthrough',proof_mode:'video'}};
+const child={...routeBase,campaign_id:201,parent_campaign_id:200,route_priority:false,source:'web',allowed_sources:['web'],preferred_track:{days:14,source:'web'},activity:{...activity,title:'Accessibility walkthrough',proof_mode:'video'}};
 const contract={...routeBase,campaign_id:305,offer_type:'contract',schemaVersion:6,reward_min:140,reward_max:350};
 const fixed={...routeBase,campaign_id:209,min_days:14,max_days:14,allowed_sources:['link'],activity:{enabled:false},scenario_enabled:false,scheduled_cooldown:false,instant_install:false};
 function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async function(opts){let last;for(let i=0;i<5;i++){try{return await orig.call(this,opts);}catch(error){last=error;await new Promise(resolve=>setTimeout(resolve,300*(i+1)));}}throw last;};}
@@ -51,7 +51,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
     if(url.searchParams.has('app_id'))data.ranking=[decorate({...marketFixture(40,new URLSearchParams(),true).ranking[1],app_id:Number(url.searchParams.get('app_id'))})];
     for(const k of ['ranking','queue','radar'])data[k]=data[k].map(row=>{
       const item=decorate(row);
-      if(row.own)item.offers=[{...routeBase,campaign_id:999}];
+      if(row.own)item.offers=[{...routeBase,campaign_id:999,allowed_sources:['link','web']}];
       else if(row.app_id===100)item.offers=[routeBase,child,contract];
       else if(row.app_id===101){item.name='Very Long Decision Planner and Independent Offline Journal';item.offers=[fixed];item.owner_public={user_id:882};}
       else item.offers=row.offers;
@@ -79,6 +79,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    document.querySelectorAll('.bottom-nav .nav-item').forEach((n,i)=>n.classList.toggle('active',i===2));
    window.ShowcaseGeo.openPicker=o=>o.onChoose('TH');
    window.openMassInviteModal=id=>{window.selectedMassApp=id;LiveMarketUI.sheet('Mass Invite','<p>Project '+id+'</p>');};
+   window.openAttractTestersSheet=id=>{window.selectedMassApp=id;LiveMarketUI.sheet('Recruitment','<p>Project '+id+'</p>');};
    window.getContractPossibleTotalReward=bounty=>({total:bounty+75});
    window.fetchContributionCurrent=async()=>({status:'success',leaderboard:[{user_id:881,rank:2}]});
    LiveMarket.mount(true);
@@ -90,13 +91,25 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   const shot=async key=>{if(width===390)await page.screenshot({path:path.join(out,key+'-'+lang+'.png')});};
   const market=page.locator('#market-storefront');
   const live=page.locator('.mw-card[data-mw-card="app:100"]');
+  const rangePresentation=await page.evaluate(()=>{
+   const view={};
+   const rows=[
+    {campaign_id:1,offer_type:'contract',source:'link',allowed_sources:['link'],min_days:7,max_days:10,ready:true},
+    {campaign_id:2,offer_type:'contract',source:'web',allowed_sources:['web'],min_days:21,max_days:28,ready:true}
+   ];
+   const row={_kind:'live',_key:'app:500',name:'Range example'};
+   const model=MarketWorkspace.recommendation(row,rows,{view,mode:'contracts',projects:[]});
+   return MarketWorkspace.appCard(row,model,{mode:'contracts',owner:{},activity:'',projects:[],available:true});
+  });
+  assert.match(rangePresentation,/7–10.*21–28/);
+  assert.doesNotMatch(rangePresentation,/7–28/);
   assert.equal(await market.locator('[data-mw-mode=mutual]').getAttribute('aria-pressed'),'true');
   assert.equal(await market.locator('[data-mw-phase=all]').getAttribute('aria-pressed'),'true');
-  assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-expanded'),'false');
+  assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-haspopup'),'dialog');
   assert.equal(await market.locator('.mw-secondary #showcase-active-tests').count(),1);
   assert.equal(await market.locator('[data-mk-search]').count(),0);
-  assert.equal(await live.locator('[data-mw-terms] svg').count(),1);
-  assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms] svg').count(),0);
+  assert.equal(await live.locator('[data-mw-terms] svg').count(),0);
+  assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms]').count(),0);
   assert.equal(await live.locator('.mw-status button').count(),2);
   assert.equal(await live.locator('.mw-rep-bars i').count(),3);
   const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
@@ -115,26 +128,27 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await page.locator('.ldx-track').count(),0);
   await fits();await shot('confirmation');
   await page.locator('[data-mw-edit]').click();
-  assert.equal(await page.locator('[data-ld-term=target]').getAttribute('open'),null);
-  await page.locator('[data-ld-preset-day=target][data-value="21"]').click();
-  assert.match(await page.locator('.mw-deal-summary').innerText(),/D21/);
-  await page.locator('[data-ld-term=target] summary').click();
+  assert.equal(await page.locator('.mw-deal-summary').count(),0);
+  assert.equal(await page.locator('[data-ld-range=target]').count(),1);
+  await page.locator('[data-ld-day=target]').fill('21');
+  await page.locator('[data-ld-day=target]').blur();
+  assert.match(await page.locator('[data-mw-deal-total]').innerText(),/21/);
   await page.locator('[data-ld-day=target]').fill('19');
   await page.locator('[data-ld-day=target]').blur();
-  assert.match(await page.locator('.mw-deal-summary').innerText(),/D19/);
-  await page.locator('.mw-route-option [data-ld-route="201"]').click();
-  await page.waitForFunction(()=>document.querySelector('.mw-route-option [data-ld-route="201"]')?.getAttribute('aria-pressed')==='true');
-  assert.match(await page.locator('.mw-deal-summary').innerText(),/Accessibility walkthrough/);
+  assert.match(await page.locator('[data-mw-deal-total]').innerText(),/19/);
+  await page.locator('[data-ld-source=target][data-value=web]').click();
+  await page.waitForFunction(()=>document.querySelector('.ldx-track')?.textContent.includes('Accessibility walkthrough'));
+  assert.equal(await page.locator('[data-ld-source=target][data-value=web]').getAttribute('aria-checked'),'true');
+  assert.match(await page.locator('.ldx-track').innerText(),/Accessibility walkthrough/);
   await page.locator('.lm-sheet-body').evaluate(node=>{node.scrollTop=0;});
   await fits();await shot('terms');
-  await page.locator('.mw-route-option').first().scrollIntoViewIfNeeded();
+  await page.locator('.mw-route-options').first().scrollIntoViewIfNeeded();
   await shot('scenario-options');
-  await page.keyboard.press('Escape');
+  await page.locator('.mw-deal-sheet [data-lm-close]').click();
   await page.evaluate(()=>scrollTo(0,0));
   await market.locator('[data-mw-project-context]').selectOption('42');
   await market.locator('[data-mw-recruit]').click();
   await fits();await shot('recruitment');
-  await market.locator('[data-mw-mass]').click();
   assert.equal(await page.evaluate(()=>window.selectedMassApp),42);
   await page.keyboard.press('Escape');
   await market.locator('[data-mk-search-toggle]').click();

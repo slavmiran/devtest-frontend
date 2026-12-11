@@ -5,6 +5,7 @@
     var view = {section:'all', search:'', content:'', country:'', reviews:'', instant:false, scenario:false, source:'', term:'', kd:'', league:'', tier:''};
     var author = {reliability:'', karma:'', contribution:'', activity:''};
     var projectId='', phase='all', recruitOpen=false, extrasOpen=false, activeOfferRows=new Map(), selectedOffers=new Map(), uiRequests=new Set();
+    var projectChoicesCache=new Map();
     var inactiveFilter='',inactiveOpen=false,radarOpen=false,actor='',condensed=false,catalogInView=false,searchOpen=false,recTab='all',pulseTimer=0,contributionKeys=['bugs_count','ideas_count','play_reviews_count','five_screens_count','text_reports_count','video_reports_count'];
     var CHEV='<svg class="mk-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8L9.5 4.5"/></svg>';
     function t(key,vars) { return window.t(key,vars||{},window.lang||'ru'); }
@@ -175,19 +176,15 @@
             return '<button type="button" class="meta-chip" data-mk-clear="'+e(key)+'">'+e(text)+' ×</button>';
         }).join('');
         function group(items,key,current,attr){return '<div class="mw-segment '+key+'" role="group" aria-label="'+e(t(key==='mw-mode'?'mwOfferType':'mwPhase'))+'">'+items.map(function(item){return '<button type="button" '+attr+'="'+item[0]+'" aria-pressed="'+(current===item[0])+'">'+e(t(item[1]))+'</button>';}).join('')+'</div>';}
-        var project=mutual&&projects.length?'<label class="mw-project"><span>'+e(t('mwForProject'))+'</span><select data-mw-project-context aria-label="'+e(t('mwForProject'))+'"><option value="">'+e(t('mkAllMine'))+'</option>'+projects.map(function(p){return '<option value="'+e(p.id)+'"'+(String(p.id)===projectId?' selected':'')+'>'+e(p.name)+'</option>';}).join('')+'</select></label>':'';
-        var recruit='<button type="button" data-mw-recruit aria-expanded="'+recruitOpen+'" aria-controls="mw-recruit-panel">'+e(t('mwRecruitTools'))+' '+CHEV+'</button>';
-        var recruitProjects=recruitOpen?recruitmentProjects():[];
-        var recruitPicker=!recruitProjects.some(function(p){return String(p.id)===projectId;})&&recruitProjects.length>1?'<select class="gtw-input" data-mw-recruit-project aria-label="'+e(t('mwForProject'))+'">'+recruitProjects.map(function(p){return '<option value="'+e(p.id)+'">'+e(p.name)+'</option>';}).join('')+'</select>':'';
-        return '<header class="mw-market-title"><h1>'+e(t('navMarket'))+'</h1><button type="button" class="lm-icon" data-lm-refresh aria-label="'+e(t('lmRefresh'))+'">↻</button></header>'+
+        var project=mutual&&projects.length?'<label class="mw-project"><select data-mw-project-context aria-label="'+e(t('mwForProject'))+'"><option value="">'+e(t('mkAllMine'))+'</option>'+projects.map(function(p){return '<option value="'+e(p.id)+'"'+(String(p.id)===projectId?' selected':'')+'>'+e(p.name)+'</option>';}).join('')+'</select></label>':'';
+        var recruit='<button type="button" data-mw-recruit aria-haspopup="dialog">'+e(t('mwRecruitTools'))+' '+CHEV+'</button>';
+        return '<header class="mw-market-title"><h1>'+e(t('navMarket'))+'</h1>'+project+'</header>'+
           group([['mutual','mwMutual'],['contracts','mwContractsMode']],'mw-mode',workspaceMode(),'data-mw-mode')+
-          group([['all','mkAll'],['closed','mkClosedTest'],['live','mwPublished']],'mw-phase',phase,'data-mw-phase')+project+
+          group([['all','mkAll'],['closed','mkClosedTest'],['live','mwPublished']],'mw-phase',phase,'data-mw-phase')+
           '<div class="mw-tools"><div class="mw-tool-row">'+recruit+'<button type="button" data-mk-search-toggle aria-expanded="'+searchOpen+'" aria-label="'+e(t('mkSearch'))+'">'+W.icon('search')+'</button>'+
           '<button type="button" data-mk-author>'+W.icon('tune')+e(t('mwFilters'))+(count?' · '+count:'')+'</button>'+(count?'<button type="button" data-mk-clear-all aria-label="'+e(t('mkReset'))+'">×</button>':'')+'</div>'+
           (searchOpen?'<input class="gtw-input" type="search" maxlength="100" data-mk-search value="'+e(view.search)+'" placeholder="'+e(t('mkSearch'))+'" aria-label="'+e(t('mkSearch'))+'">':'')+'</div>'+
-          (active?'<div class="mw-active-filters" aria-label="'+e(t('mwFilters'))+'">'+active+'</div>':'')+
-          (recruitOpen?'<div class="mw-recruit-tools" id="mw-recruit-panel"><strong>'+e(t('mwMassInvite'))+'</strong><small>'+e(t('mwMassInviteCopy'))+'</small>'+recruitPicker+
-            (recruitProjects.length?'<button type="button" class="lm-action" data-mw-mass>'+e(t('mwOpen'))+'</button>':'<small>'+e(t('lmNoProject'))+'</small>')+'</div>':'');
+          (active?'<div class="mw-active-filters" aria-label="'+e(t('mwFilters'))+'">'+active+'</div>':'');
     }
     function offerRows(row,mode){
         if(row._kind==='live')return row.offers||[];
@@ -244,6 +241,14 @@
     function publishedIntroSeen(){try{return introDismissed||localStorage.getItem(introKey())==='1';}catch(_){return introDismissed;}}
     function contractMode(){return workspaceMode()==='contracts';}
     function reputationOwner(row){return Object.assign({user_id:row.owner_id,username:row.owner_username,full_name:row.owner_full_name},owner(row));}
+    function projectChoices(query, identity){
+        var key=identity+'|'+query.toString(),now=Date.now(),entry=projectChoicesCache.get(key);
+        if(entry&&entry.expires>now)return entry.promise;
+        var promise=U.api('/live-deal-projects?'+query).catch(function(error){projectChoicesCache.delete(key);throw error;});
+        projectChoicesCache.set(key,{expires:now+5000,promise:promise});
+        if(projectChoicesCache.size>30)projectChoicesCache.delete(projectChoicesCache.keys().next().value);
+        return promise;
+    }
     async function openWorkspaceOffer(key, edit, button){
         var row=activeOfferRows.get(key), model=selectedOffers.get(key);
         if(!row||!model||uiRequests.has(key))return;
@@ -270,6 +275,7 @@
         // The feed is an inexpensive projection. Confirm the pair against the
         // same signed options used by the deal editor before advertising it.
         button.disabled=true;uiRequests.add(key);
+        var loadingSheet=U.sheet(t('mwTerms'),passportHead(row)+'<p role="status" class="lm-caption">'+e(t('lmLoading'))+'</p>');
         try{
             var ordered=[{offer:model.offer,compatible:model.pair?[model.pair]:[]}].concat(model.candidates.filter(function(c){return c.offer!==model.offer;}));
             for(var candidate of ordered){
@@ -277,9 +283,9 @@
                 var query=new URLSearchParams({target_app_id:id(row),campaign_id:offer.campaign_id});
                 if(projectId)query.set('proposer_app_id',projectId);
                 var response;
-                try{response=await U.api('/live-deal-projects?'+query);}
+                try{response=await projectChoices(query,identity);}
                 catch(error){if(error.status===404||error.status===409)continue;throw error;}
-                if(identity!==U.auth()||!document.querySelector('#tab-market.active'))return;
+                if(identity!==U.auth()||!document.querySelector('#tab-market.active')||!loadingSheet.isConnected)return;
                 var choices=(response.result||[]).filter(function(p){return p.compatibility!=='locked'&&scope.some(function(own){return Number(own.id)===Number(p.app_id);});});
                 var preferred=candidate.compatible[0]?.project?.id;
                 choices.sort(function(a,b){return Number(a.compatibility==='pro'||a.asymmetry_required)-Number(b.compatibility==='pro'||b.asymmetry_required)||Number(b.app_id===preferred)-Number(a.app_id===preferred);});
@@ -287,8 +293,10 @@
                 var result=await LiveDealUI.open({target_app_id:id(row),proposer_app_id:Number(choices[0].app_id),
                     campaign_id:offer.campaign_id,source:offer===model.offer?model.source:view.source,
                     days:offer===model.offer?model.days:view.term&&view.term!=='28+'?Number(view.term):null,
-                    mode:offer.instant_install?'instant':'request',market:true,editing:edit,target_name:row.name,about:passportHead(row)+passportRest(row),
-                    market_routes:ordered.map(function(c){return c.offer;}),market_mode_by_campaign:Object.fromEntries(ordered.map(function(c){return [c.offer.campaign_id,c.offer.instant_install?'instant':'request'];}))});
+                    mode:offer.instant_install?'instant':'request',market:true,editing:edit,flexible:model.flexible,target_name:row.name,about:passportHead(row)+passportRest(row),loadingSheet:loadingSheet,
+                    market_routes:ordered.map(function(c){return Object.assign({},c.offer,{
+                     matching_projects:c.compatible.map(function(pair){return {id:Number(pair.project.id),sources:pair.sources,low:pair.low,high:pair.high};})
+                    });}),market_mode_by_campaign:Object.fromEntries(ordered.map(function(c){return [c.offer.campaign_id,c.offer.instant_install?'instant':'request'];}))});
                 if(result&&identity===U.auth()){
                     if(window.LiveExchanges)LiveExchanges.load(true);
                     if(window.showToast)showToast(t(result.result?.status==='pending'?'lmSent':'lmCreated'));
@@ -297,9 +305,9 @@
                 }
                 return;
             }
-            U.sheet(t('mwTerms'),passportHead(row)+'<p class="lm-caption">'+e(t('ldNoMirror'))+'</p>'+passportRest(row));
+            if(loadingSheet.isConnected)loadingSheet.querySelector('.lm-sheet-body').innerHTML=passportHead(row)+'<p class="lm-caption">'+e(t('ldNoMirror'))+'</p>'+passportRest(row);
         }catch(error){
-            if(identity===U.auth()&&window.showToast)showToast(t(error.status===401||error.status===403?'lxNoPermission':'lmUnavailable'));
+            if(identity===U.auth()&&loadingSheet.isConnected)loadingSheet.querySelector('.lm-sheet-body').innerHTML=passportHead(row)+'<p role="alert" class="lm-error">'+e(t(error.status===401||error.status===403?'lxNoPermission':'lmUnavailable'))+'</p>';
         }finally{button.disabled=false;uiRequests.delete(key);}
     }
     document.addEventListener('click',function(event){
@@ -308,12 +316,21 @@
         var d=button.dataset;
         if(d.mwMode){view.section=d.mwMode==='contracts'?'contracts':'all';refreshQuery();return;}
         if(d.mwPhase){phase=d.mwPhase;paint();return;}
-        if('mwRecruit' in d){recruitOpen=!recruitOpen;paint();root.querySelector('[data-mw-recruit]')?.focus();return;}
+        if('mwRecruit' in d){
+            var projects=recruitmentProjects(),chosen=projects.find(function(p){return String(p.id)===projectId;});
+            if(chosen&&typeof window.openAttractTestersSheet==='function'){window.openAttractTestersSheet(Number(chosen.id),{fromMarket:true});return;}
+            var picker=!chosen&&projects.length>1?'<select class="gtw-input" data-mw-recruit-project aria-label="'+e(t('mwForProject'))+'">'+projects.map(function(p){return '<option value="'+e(p.id)+'">'+e(p.name)+'</option>';}).join('')+'</select>':'';
+            var sheet=U.sheet(t('mwRecruitTools'),'<div class="mw-recruit-tools"><strong>'+e(t('mwForProject'))+'</strong>'+(picker||((projects[0]&&e(projects[0].name))||''))+
+                (projects.length?'<button type="button" class="lm-action" data-mw-mass>'+e(t('mwOpen'))+'</button>':'<small>'+e(t('lmNoProject'))+'</small>')+'</div>');
+            sheet.dataset.mwRecruitSheet='1';
+            return;
+        }
         if('mwMass' in d){
             var projects=recruitmentProjects();
-            var selected=root.querySelector('[data-mw-recruit-project]')?.value||
+            var sheet=button.closest('[data-mw-recruit-sheet]');
+            var selected=sheet?.querySelector('[data-mw-recruit-project]')?.value||
                 projects.find(function(p){return String(p.id)===projectId;})?.id||projects[0]?.id;
-            if(selected&&typeof window.openMassInviteModal==='function')window.openMassInviteModal(Number(selected));
+            if(selected&&typeof window.openAttractTestersSheet==='function'){if(sheet)U.close(sheet);window.openAttractTestersSheet(Number(selected),{fromMarket:true});}
             return;
         }
         if(d.mwRep){var row=activeOfferRows.get(d.mwRep);if(row)MarketWorkspace.showReputation(reputationOwner(row),contribution(row));return;}

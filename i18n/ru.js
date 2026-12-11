@@ -6294,6 +6294,12 @@ Object.assign(window.I18NRU, {
     "mwPhaseApiMissing": "На Test сейчас недоступен API Phase‑2. Подключите сервер Phase‑2 и обновите приложение.",
     "mwExchangeTracks": "Что делает каждая сторона",
     "mwByApproval": "По согласованию",
+    "mwSourceCount": "Способы установки: {n}",
+    "mwReportRange": "{min}–{max} отчётов",
+    "mwScenarioAvailable": "Доступен сценарий",
+    "mwCampaignInfoTitle": "Условия кампаний",
+    "mwCommonTerms": "Общие условия",
+    "mwCampaignInfo": "У проекта несколько кампаний. Доступные сроки, сценарии и способы установки зависят от выбранного маршрута и совместимости ваших проектов.",
     "mwYourProject": "Ваш проект"
 });
 

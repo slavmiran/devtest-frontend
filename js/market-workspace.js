@@ -81,7 +81,9 @@
             const compatible = phase(row) === 'live' && mode !== 'contracts' ? combinations(offer, projects, view) : [];
             return {offer, compatible};
         });
-        const selected = candidates.find((entry) => entry.compatible.length) || candidates[0] || {offer:list[0], compatible:[]};
+        const selected = candidates.find((entry) => entry.compatible.length) ||
+            candidates.find((entry) => entry.offer.kind !== 'closed_bridge') ||
+            candidates[0] || {offer:list[0], compatible:[]};
         const offer = selected.offer, pair = selected.compatible[0], availableSources = pair?.sources || sources(offer);
         const low = pair?.low || range(offer,'min_days'), high = pair?.high || range(offer,'max_days');
         const desired = view.term ? (view.term === '28+' ? Math.max(28, low) : Number(view.term)) : Number(offer.preferred_track?.days || offer.duration_days || low);
@@ -93,10 +95,25 @@
         const count = recalculated ?? offer.control_day_count ?? offer.control_day_min;
         // For exchanges compact flexibility requires a demonstrated local intersection;
         // server deal-options rechecks the pair before any commitment.
+        function termsSignature(entry, compatible) {
+            const route=entry.offer, activity=route.activity||{};
+            return JSON.stringify([
+                compatible?.low ?? range(route,'min_days'), compatible?.high ?? range(route,'max_days'),
+                [...(compatible?.sources || sources(route))].sort(),
+                route.web_mode||'', route.country||'', !!(route.scenario_enabled||activity.enabled),
+                activity.title||'', activity.steps||[], activity.proof_mode||'', activity.open_day||null,
+                activity.iterations_count||1, activity.iterations_interval_days||0, activity.owner_bonus_bust||0,
+                route.impression||null, route.control_day_min ?? route.control_day_count,
+                route.control_day_max ?? route.control_day_count
+            ]);
+        }
+        const comparable = candidates.filter((entry) => mode === 'contracts' ||
+            entry.compatible.some((item) => item.project.id === pair?.project.id));
+        const distinctTerms = new Set(comparable.map((entry) => termsSignature(entry,
+            entry.compatible.find((item) => item.project.id === pair?.project.id))));
         const flexible = mode === 'contracts'
-            ? candidates.length > 1 || low < high && !view.term || availableSources.length > 1 && !view.source
-            : !!pair && (low < high && !view.term || availableSources.length > 1 && !view.source ||
-                candidates.some((entry) => entry.offer.campaign_id !== offer.campaign_id && entry.compatible.some((p) => p.project.id === pair.project.id)));
+            ? distinctTerms.size > 1 || low < high || availableSources.length > 1
+            : !!pair && (low < high || availableSources.length > 1 || distinctTerms.size > 1);
         return {offer, campaign:offer.campaign_id, pair, source, days:selectedDays, count, flexible, candidates};
     }
 
@@ -149,9 +166,36 @@
         const effort = [scenario?.proof_mode === 'video' ? t('mwVideo') : '', steps.some((s) => s.question) ? t('mwQuestion') : '',
             steps.some((s) => s.require_proof) ? t('mwStepProof') : ''].filter(Boolean);
         const hasScenario = (scenario || o.scenario_enabled) && (!o.scenario_sources || o.scenario_sources.includes(model.source));
-        const date = dayLabel(model.days);
-        const duration = live ? [date, model.count != null ? reportLabel(Number(model.count)) : ''].filter(Boolean).join(' · ') : date + ' · ' + t('mwDaily');
-        const details = [live ? t(sourceKey(model.source)) : '', hasScenario ? t('mwScenario') + (steps.length ? ' (' + stepLabel(steps.length) + ')' : '') : '', ...(hasScenario ? effort : [])].filter(Boolean).join(' · ');
+        const applicable = model.candidates.filter((candidate) => contract || !model.pair ||
+            candidate.compatible.some((item) => item.project.id === model.pair.project.id));
+        const intervals = applicable.map((candidate) => {
+            const pair = model.pair && candidate.compatible.find((item) => item.project.id === model.pair.project.id);
+            return [pair?.low ?? range(candidate.offer,'min_days'), pair?.high ?? range(candidate.offer,'max_days')];
+        }).sort((a,b) => a[0]-b[0]);
+        const merged = [];
+        intervals.forEach(([low,high]) => {
+            const last=merged[merged.length-1];
+            if(last && low<=last[1]+1)last[1]=Math.max(last[1],high);
+            else merged.push([low,high]);
+        });
+        const date = live && merged.length ? merged.map(([low,high]) => low===high ? dayLabel(low) :
+            (window.lang==='ru' ? low+'–'+high+' дней' : low+'–'+high+' days')).join(' · ') : dayLabel(model.days);
+        const availableSources = new Set(applicable.flatMap((candidate) => {
+            const pair = model.pair && candidate.compatible.find((item) => item.project.id === model.pair.project.id);
+            return pair?.sources || sources(candidate.offer);
+        }));
+        const reportCounts = applicable.flatMap(({offer}) =>
+            [offer.control_day_min ?? offer.control_day_count, offer.control_day_max ?? offer.control_day_count]
+                .filter((value) => value != null).map(Number).filter(Number.isFinite));
+        const reportRange = reportCounts.length ? [Math.min(...reportCounts),Math.max(...reportCounts)] : null;
+        const reports = reportRange && reportRange[0] !== reportRange[1]
+            ? t('mwReportRange',{min:reportRange[0],max:reportRange[1]})
+            : model.count != null ? reportLabel(Number(model.count)) : '';
+        const alternativeScenario = !hasScenario && applicable.some(({offer}) => offer.scenario_enabled || offer.activity?.enabled);
+        const duration = live ? date : date + ' · ' + t('mwDaily');
+        const details = [duration, live ? reports : '',
+            live ? (availableSources.size>1 ? t('mwSourceCount',{n:availableSources.size}) : t(sourceKey(model.source))) : '',
+            hasScenario ? [t('mwScenario') + (steps.length ? ' (' + stepLabel(steps.length) + ')' : ''), ...effort].join(' · ') : alternativeScenario ? t('mwScenarioAvailable') : ''].filter(Boolean);
         const occupied = Number(row.mutual_testers_count ?? row.mutual_count ?? row.current_testers ?? 0);
         const cap = Number(row.limit_mutual ?? 12);
         const bounty = Number(o.reward_bust || 0);
@@ -170,9 +214,9 @@
             '<div class="mw-identity"><strong class="notranslate">' + e(row.name || p.title || t('lmProject')) + '</strong><small>' +
             e(live ? ['Live', row.scoring?.tier ? 'Tier ' + row.scoring.tier : ''].filter(Boolean).join(' · ') : t('mkClosedTest')) + '</small></div>' + trust + '</header>' +
             (!live && !contract && cap > 0 ? '<div class="mw-recruit-progress"><small>' + activity + '</small><b>' + e(occupied) + '/' + e(cap) + '</b><progress max="' + e(cap) + '" value="' + e(Math.min(cap,occupied)) + '" aria-label="' + e(t('mwRecruit')) + '"></progress></div>' : '') +
-            '<div class="mw-track"><strong>' + e(duration) + '</strong>' + (details ? '<small>' + e(details) + '</small>' : '') + '</div>' + reward +
-            '<div class="mw-actions"><button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
-            (model.flexible ? icon('tune') : '') + e(t('mwTerms')) + '</button>' +
+            '<div class="mw-track mw-track-blocks">' + details.map((item) => '<span>' + e(item) + '</span>').join('') + '</div>' + reward +
+            '<div class="mw-actions">' + (model.flexible || !canAct ? '<button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
+            e(t('mwTerms')) + '</button>' : '') +
             (canAct ? '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>' : '') + '</div>' +
             (statuses.length ? '<div class="mw-status">' + statuses.map(([,key,svg,label]) => '<button type="button" data-mw-status="' + key + '">' + icon(svg) + e(t(label)) + '</button>').join('') + '</div>' : '') + '</article>';
     }

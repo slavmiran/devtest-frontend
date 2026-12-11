@@ -6278,6 +6278,12 @@ Object.assign(window.I18NEN, {
     "mwPhaseApiMissing": "The Phase‑2 API is unavailable on Test. Connect the Phase‑2 server and reload the app.",
     "mwExchangeTracks": "What each side will do",
     "mwByApproval": "By approval",
+    "mwSourceCount": "Install methods: {n}",
+    "mwReportRange": "{min}–{max} reports",
+    "mwScenarioAvailable": "Scenario available",
+    "mwCampaignInfoTitle": "Campaign terms",
+    "mwCommonTerms": "Shared terms",
+    "mwCampaignInfo": "This project has multiple campaigns. Available durations, scenarios and install methods depend on the selected route and your projects' compatibility.",
     "mwYourProject": "Your project"
 });
 

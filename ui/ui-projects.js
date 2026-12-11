@@ -9391,7 +9391,7 @@ function _fillAttractTestersSheet(projectId, project, activeOrders) {
     `;
 }
 
-function openAttractTestersSheet(projectId) {
+function openAttractTestersSheet(projectId, options) {
     var project = myProjects.find(function (p) { return p.id === projectId; });
     if (!project) return;
 
@@ -9401,6 +9401,10 @@ function openAttractTestersSheet(projectId) {
 
     overlay.setAttribute('data-project-id', String(projectId));
     _fillAttractTestersSheet(projectId, project, Array.isArray(_gtActiveOrdersCache) ? _gtActiveOrdersCache : []);
+    if (options && options.fromMarket) {
+        var marketButton = content.querySelector('[onclick^="openMutualCatalogTesterSearch"]');
+        if (marketButton) marketButton.remove();
+    }
 
     if (!overlay.classList.contains('is-active')) {
         requestAnimationFrame(function () {
