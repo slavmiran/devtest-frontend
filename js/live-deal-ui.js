@@ -50,22 +50,72 @@
   else html+='<div class="lx-tracks">'+[{v:av,label:'ldYourTask'},{v:bv,label:'ldPartnerTask'}].map(function(p){return '<section class="ld-track-summary"><h4>'+e(t(p.label))+'</h4>'+keys.map(function(k){return '<div class="lx-term'+(different.includes(k)?' is-different':'')+'" data-lx-term="'+k+'"><small>'+e(k==='checkpoints'?'📸':text(k))+'</small><span>'+e(p.v[k])+'</span></div>';}).join('')+'</section>';}).join('')+'</div>';
   return html+'</div>';
  }
- var recentOptions=new Map();
- async function readOptions(options){
+ var recentOptions=new Map(), projectCache=new Map(), FRESH=15000, KEEP=180000;
+ function optionQuery(options){
   var query=new URLSearchParams({target_app_id:options.target_app_id,proposer_app_id:options.proposer_app_id});
   if(options.campaign_id)query.set('campaign_id',options.campaign_id);
   if(options.offer)query.set('offer_id',options.offer.offer_id);
-  if(options.offer||!options.market)return (await U.api('/live-deal-options?'+query)).result;
-  var key=U.auth()+'|'+query,entry=recentOptions.get(key);
-  if(!entry||Date.now()>entry.until){
-   entry={until:Infinity,pending:U.api('/live-deal-options?'+query)};
-   recentOptions.set(key,entry);
-   if(recentOptions.size>24)recentOptions.delete(recentOptions.keys().next().value);
-   entry.pending.then(function(){entry.until=Date.now()+10000;},function(){if(recentOptions.get(key)===entry)recentOptions.delete(key);});
-  }
-  return JSON.parse(JSON.stringify((await entry.pending).result));
+  return query;
  }
- window.addEventListener('live-market:changed',function(){recentOptions.clear();});
+ function remember(map,key,data){
+  map.set(key,{data:data,fresh:Date.now()+FRESH,keep:Date.now()+KEEP});
+  if(map.size>24)map.delete(map.keys().next().value);
+ }
+ function cached(map,key){
+  var entry=map.get(key);
+  if(!entry||!entry.data||Date.now()>entry.keep)return null;
+  return entry;
+ }
+ function peekOptions(options){
+  if(options.offer||!options.market)return null;
+  var entry=cached(recentOptions,U.auth()+'|'+optionQuery(options));
+  return entry?JSON.parse(JSON.stringify(entry.data)):null;
+ }
+ async function readOptions(options){
+  var query=optionQuery(options), key=U.auth()+'|'+query;
+  if(options.offer||!options.market)return (await U.api('/live-deal-options?'+query)).result;
+  var entry=cached(recentOptions,key);
+  if(entry){
+   if(Date.now()>entry.fresh&&!entry.refreshing){
+    entry.refreshing=true; entry.fresh=Date.now()+FRESH;
+    U.api('/live-deal-options?'+query).then(function(response){remember(recentOptions,key,response.result);},function(){}).finally(function(){entry.refreshing=false;});
+   }
+   return JSON.parse(JSON.stringify(entry.data));
+  }
+  var pending=recentOptions.get(key);
+  if(pending&&pending.pending)return JSON.parse(JSON.stringify((await pending.pending).result));
+  pending={pending:U.api('/live-deal-options?'+query),fresh:Infinity,keep:Infinity};
+  recentOptions.set(key,pending);
+  try{var response=await pending.pending; remember(recentOptions,key,response.result); return JSON.parse(JSON.stringify(response.result));}
+  catch(error){if(recentOptions.get(key)===pending)recentOptions.delete(key); throw error;}
+ }
+ function projectQuery(options){
+  var query=new URLSearchParams({target_app_id:options.target_app_id});
+  if(options.campaign_id)query.set('campaign_id',options.campaign_id);
+  if(options.proposer_app_id)query.set('proposer_app_id',options.proposer_app_id);
+  return query;
+ }
+ function peekProjects(options){
+  var entry=cached(projectCache,U.auth()+'|'+projectQuery(options));
+  return entry?JSON.parse(JSON.stringify(entry.data)):null;
+ }
+ async function readProjects(options){
+  var query=projectQuery(options), key=U.auth()+'|'+query, entry=cached(projectCache,key);
+  if(entry){
+   if(Date.now()>entry.fresh&&!entry.refreshing){
+    entry.refreshing=true; entry.fresh=Date.now()+FRESH;
+    U.api('/live-deal-projects?'+query).then(function(response){remember(projectCache,key,response.result||[]);},function(){}).finally(function(){entry.refreshing=false;});
+   }
+   return JSON.parse(JSON.stringify(entry.data));
+  }
+  var pending=projectCache.get(key);
+  if(pending&&pending.pending)return JSON.parse(JSON.stringify((await pending.pending).result||[]));
+  pending={pending:U.api('/live-deal-projects?'+query),fresh:Infinity,keep:Infinity};
+  projectCache.set(key,pending);
+  try{var response=await pending.pending; remember(projectCache,key,response.result||[]); return JSON.parse(JSON.stringify(response.result||[]));}
+  catch(error){if(projectCache.get(key)===pending)projectCache.delete(key); throw error;}
+ }
+ window.addEventListener('live-market:changed',function(){recentOptions.clear();projectCache.clear();});
  async function open(options){
   var actor=U.auth(),cfg=options.initialOptions||await readOptions(options);
   if(actor!==U.auth()||options.loadingSheet&&!options.loadingSheet.isConnected)return null;
@@ -88,6 +138,10 @@
    (cfg.proposer_campaigns||[]).forEach(function(c){c.market_phase=cfg.proposer_phase;});
   }
   decorate();
+  if(market)(cfg.target_routes||[]).slice(0,4).forEach(function(route){
+   if(Number(route.campaign_id)&&Number(route.campaign_id)!==Number(cfg.target.campaign_id))
+    readOptions({market:true,target_app_id:options.target_app_id,proposer_app_id:options.proposer_app_id,campaign_id:route.campaign_id}).catch(function(){});
+  });
   var requested={};
   if(!options.offer&&Number.isInteger(options.days)&&options.days>=Number(cfg.target.min_days)&&options.days<=Number(cfg.target.max_days))requested.days=options.days;
   if(!options.offer&&cfg.target.sources.includes(options.source))requested.source=options.source;
@@ -222,5 +276,5 @@
    });if(!current&&!ours.some(compatible)&&cfg.pro_available)pro=true;paint();
   });
  }
- window.LiveDealUI={open:open,readOptions:readOptions,comparison:comparison,summary:summary,text:text,tracks:tracks,projectPair:projectPair,targetOwner:targetOwner};
+ window.LiveDealUI={open:open,readOptions:readOptions,peekOptions:peekOptions,readProjects:readProjects,peekProjects:peekProjects,comparison:comparison,summary:summary,text:text,tracks:tracks,projectPair:projectPair,targetOwner:targetOwner};
 })();

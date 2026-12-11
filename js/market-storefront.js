@@ -251,6 +251,9 @@
     function contractMode(){return workspaceMode()==='contracts';}
     function reputationOwner(row){return Object.assign({user_id:row.owner_id,username:row.owner_username,full_name:row.owner_full_name},owner(row));}
     function projectChoices(query, identity){
+        if(window.LiveDealUI&&LiveDealUI.readProjects){
+            return LiveDealUI.readProjects({target_app_id:query.get('target_app_id'),campaign_id:query.get('campaign_id'),proposer_app_id:query.get('proposer_app_id')}).then(function(rows){return {result:rows};});
+        }
         var key=identity+'|'+query.toString(),now=Date.now(),entry=projectChoicesCache.get(key);
         if(entry&&entry.expires>now)return entry.promise;
         var promise=U.api('/live-deal-projects?'+query).catch(function(error){projectChoicesCache.delete(key);throw error;});
@@ -284,7 +287,8 @@
         // The feed is an inexpensive projection. Confirm the pair against the
         // same signed options used by the deal editor before advertising it.
         button.disabled=true;uiRequests.add(key);
-        var loadingSheet=U.sheet(t('mwTerms'),passportHead(row)+'<p role="status" class="lm-caption">'+e(t('lmLoading'))+'</p>');
+        var peeked=window.LiveDealUI&&LiveDealUI.peekOptions&&LiveDealUI.peekOptions({market:true,target_app_id:id(row),proposer_app_id:Number((model.candidates.find(function(c){return c.offer===model.offer;})||model.candidates[0]||{}).compatible?.[0]?.project?.id||projectId),campaign_id:model.offer.campaign_id});
+        var loadingSheet=U.sheet(t('mwTerms'),passportHead(row)+(peeked?'':('<p role="status" class="lm-caption">'+e(t('lmLoading'))+'</p>')));
         try{
             var ordered=[model.candidates.find(function(c){return c.offer===model.offer;})||{offer:model.offer,compatible:[]}].concat(model.candidates.filter(function(c){return c.offer!==model.offer;}));
             if(edit&&model.offer.kind==='closed_bridge')ordered.sort(function(a,b){return Number(a.offer.kind==='closed_bridge')-Number(b.offer.kind==='closed_bridge');});
