@@ -317,7 +317,7 @@
                 var result=await LiveDealUI.open({target_app_id:id(row),proposer_app_id:Number(choices[0].app_id),
                     campaign_id:offer.campaign_id,source:offer===model.offer?model.source:view.source,
                     days:offer===model.offer?model.days:view.term&&view.term!=='28+'?Number(view.term):null,
-                    mode:offer.instant_install?'instant':'request',market:true,editing:edit,flexible:model.flexible,initialOptions:initialOptions,target_name:row.name,target_icon:row.icon_url||row.passport?.icon_url,about:passportHead(row)+passportRest(row),loadingSheet:loadingSheet,
+                    mode:offer.instant_install?'instant':'request',market:true,editing:edit,flexible:model.flexible,initialOptions:initialOptions,target_name:row.name,target_icon:row.icon_url||row.passport?.icon_url,about:passportHead(row)+passportRest(row),appProfile:{name:row.name,passport:row.passport||{},package_name:row.package_name,owner:row.owner_username,category:metadata(row),tier:row.scoring&&row.scoring.tier},loadingSheet:loadingSheet,
                     market_projects:ownProjects,market_routes:(choicesModel?.candidates||ordered).map(function(c){return Object.assign({},c.offer,{
                      matching_projects:c.compatible.map(function(pair){return {id:Number(pair.project.id),sources:pair.sources,low:pair.low,high:pair.high};})
                     });}),market_mode_by_campaign:Object.fromEntries(ordered.map(function(c){return [c.offer.campaign_id,c.offer.instant_install?'instant':'request'];}))});

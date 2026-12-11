@@ -174,8 +174,21 @@
     return {amount:Math.abs(ca-cb),from:ca>=cb?'target':'proposer'};
    }
    function updateClearing(){
-    body.querySelector('[data-ld-scenario-payment]').innerHTML=scenarioPayment(clearing(),!!cfg.actor_target_owner);
-    if(clearing().invalid)body.querySelector('[data-ld-error]').textContent=t('ldErr_scenario_bonus_direction');
+    var slot=body.querySelector('[data-ld-scenario-payment]');
+    if(slot)slot.innerHTML=scenarioPayment(clearing(),!!cfg.actor_target_owner);
+    var error=body.querySelector('[data-ld-error]');
+    if(error&&clearing().invalid)error.textContent=t('ldErr_scenario_bonus_direction');
+   }
+   function scenePayLabel(){
+    var bill=clearing();
+    if(!bill||bill.amount==null||!bill.amount)return ruLabel('Без доплаты','No extra pay');
+    var userPays=bill.from===(cfg.actor_target_owner?'target':'proposer');
+    return (userPays?'−':'+')+n(bill.amount,0)+' $BUST';
+   }
+   function ruLabel(a,b){return window.lang==='ru'?a:b;}
+   function openDialog(title,html){
+    var layerDialog=U.sheet(title,html,{presentation:'dialog'});
+    return layerDialog;
    }
    function valid(){return cfg.compatibility!=='locked'&&!clearing().invalid&&!premiumProblem()&&cfg.target.available!==false&&!!selected&&selected.available!==false&&[target,peer].every(function(v){return Number.isInteger(v.days);})&&target.days>=Number(cfg.target.min_days)&&target.days<=Number(cfg.target.max_days)&&peer.days>=Number(selected.min_days)&&peer.days<=Number(selected.max_days)&&cfg.target.sources.includes(target.source)&&selected.sources.includes(peer.source)&&Number.isInteger(bonus)&&bonus>=0&&bonus<=500;}
    function summary() {
@@ -199,23 +212,28 @@
      var sources=cfg.target.sources.filter(function(source){return selected.sources.includes(source);});
      if(low<=high&&sources.length)editorCfg=Object.assign({},cfg,{target:Object.assign({},cfg.target,{min_days:low,max_days:high,sources:sources})});
     }
-    var editor=(!market||editing)?LiveDealForm.html({cfg:editorCfg,options:options,pro:pro,bonus:bonus,pay:pay,ours:ours,selected:selected,target:target,peer:peer,termState:market?termState:null,market:market}):'';
-    var about=market&&options.about?'<details class="mw-deal-passport"><summary>'+e(t('mwPassport'))+'</summary>'+options.about+'</details>':'';
-    var policy='<details class="rv-policy"><summary>'+e(t('ldReservationInfo'))+'</summary><p>'+e(t('ldMoneyAtAccept'))+'</p></details>';
-    var label=busy?'lcgSaving':options.offer?'ldCounterSend':options.mode==='instant'&&!explicit()?'mwJoin':'mwPropose';
-    var submit='<button type="button" class="lm-action lm-action-primary" data-ld-send'+(!valid()||busy?' disabled':'')+'>'+e(t(market&&editing?'mwContinue':market?label:label==='mwJoin'?'lmInstall':label==='mwPropose'?'lmRequest':label))+'</button>';
+    var editor=(!market||editing||market)?LiveDealForm.html({cfg:editorCfg,options:options,pro:pro,bonus:bonus,pay:pay,ours:ours,selected:selected,target:target,peer:peer,termState:market?termState:null,market:market,scenePay:market&&!pro?scenePayLabel():''}):'';
     var multiple=(cfg.target_routes||[]).length>1;
     var iconUrl=options.target_icon||'';
-    var partnerIcon=/^https:\/\//i.test(iconUrl)?'<img class="mw-app-icon" src="'+e(iconUrl)+'" alt="" referrerpolicy="no-referrer">':'';
-    var ownChoice=market&&!options.offer?'<button type="button" class="mw-edit-project" data-ld-own><small>'+e(t('ldxOwnProject'))+'</small><strong class="notranslate">'+e(cfg.proposer_name||t('lmProject'))+'</strong><span aria-hidden="true">⌄</span></button>':'';
-    var hero=market?'<header class="mw-deal-hero"><div class="mw-deal-heading"><div class="mw-deal-party">'+partnerIcon+'<div><h3 class="notranslate">'+e(cfg.target_name||options.target_name||t('lmProject'))+'</h3><span>'+e(cfg.target_phase==='live'?t('mwPublished'):t('mkClosedTest'))+'</span></div></div>'+
-      (multiple?'<button type="button" class="lm-icon" data-mw-campaign-info aria-label="'+e(t('mwCampaignInfoTitle'))+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4-8-4Zm0 4 8 4 8-4M4 16l8 4 8-4"/></svg></button>':'')+'</div>'+about+'</header>':'';
-    body.innerHTML=(market?'<div class="mw-deal-pair">'+hero+(ownChoice?'<span class="mw-deal-swap" aria-hidden="true">⇄</span>'+ownChoice:'')+'</div>':'')+editor+(market&&!editing?'<div data-mw-deal-summary>'+summary()+'</div>':'')+
-      '<div data-ld-scenario-payment></div>'+policy+'<p class="lm-error" role="alert" data-ld-error>'+
-      (!selected?e(t('ldNoMirror')):premiumProblem()?e(t('ldErr_review_premium_required')):'')+'</p>'+(market?'':submit);
-    if(footer)footer.innerHTML='<small data-mw-deal-total>'+e((window.MarketWorkspace?MarketWorkspace.dayLabel(target.days):t('mwDays',{n:target.days})))+' · '+e(summarySource(target.source))+'</small><div class="mw-actions">'+
-      (!editing?(options.flexible!==false?'<button type="button" class="lm-action" data-mw-edit>'+e(t('mwEditTerms'))+'</button>':''):
-      '<button type="button" class="lm-action" data-mw-reset-route title="'+e(t('mwResetRoute'))+'">'+e(t('mkReset'))+'</button>')+submit+'</div>';
+    var partnerIcon=/^https:\/\//i.test(iconUrl)?'<img class="mwx-app" src="'+e(iconUrl)+'" alt="" referrerpolicy="no-referrer">':'<span class="mwx-app mwx-app-fallback"></span>';
+    var phaseLabel=cfg.target_phase==='live'?t('mwPublished'):t('mkClosedTest');
+    var campaignCount=(cfg.target_routes||[]).length;
+    var overviewBtn='<button type="button" class="mwx-icon mwx-overview'+(multiple?' has-layers':'')+'" data-mw-overview aria-label="'+e(ruLabel('Обзор приложения','App overview'))+'">'+(window.LiveDealForm.icon?LiveDealForm.icon('app'):'')+(multiple?'<i>'+LiveDealForm.icon('layers')+'</i>':'')+'</button>';
+    var party=market?'<section class="mwx-party"><div class="mwx-partner">'+partnerIcon+'<div><strong class="notranslate">'+e(cfg.target_name||options.target_name||t('lmProject'))+'</strong><small>'+e(phaseLabel)+(campaignCount>1?' · '+campaignCount+' '+(window.lang==='ru'?'кампании':'campaigns'):'')+'</small></div>'+overviewBtn+'</div><div class="mwx-own"><span>'+e(ruLabel('Мой проект','My project'))+'</span><button type="button" data-ld-own><b class="notranslate">'+e(cfg.proposer_name||t('lmProject'))+'</b><span aria-hidden="true">▾</span></button></div></section>':'';
+    var impression=market&&cfg.target.impression&&cfg.target.impression.mode&&cfg.target.impression.mode!=='off'?'<button type="button" class="mwx-pill" data-mw-impression>'+(window.LiveDealForm.icon?LiveDealForm.icon('star'):'')+'<span>'+e(cfg.target.impression.mode==='mutual'?ruLabel('Взаимный отклик','Mutual response'):ruLabel('Добровольный отклик','Voluntary response'))+(Number(cfg.target.impression.bonus)?' · +'+n(cfg.target.impression.bonus,0)+' $BUST':'')+'</span></button>':'';
+    var money=market?'<button type="button" class="mwx-pill" data-mw-money>'+(window.LiveDealForm.icon?LiveDealForm.icon('wallet'):'')+'<span>'+e(scenePayLabel())+'</span></button>':'';
+    var admit=market?'<button type="button" class="mwx-admit" data-mw-admit>'+(window.LiveDealForm.icon?LiveDealForm.icon(cfg.queue_expected?'clock':options.mode==='instant'&&!explicit()?'bolt':'user'):'')+'<span>'+e(t(cfg.queue_expected?'ldxQueueNotice':options.mode==='instant'&&!explicit()?'mwAuto':'mwByApproval'))+'</span></button>':'';
+    var label=busy?'lcgSaving':options.offer?'ldCounterSend':options.mode==='instant'&&!explicit()?'mwJoin':'mwPropose';
+    var submit='<button type="button" class="lm-action lm-action-primary" data-ld-send'+(!valid()||busy?' disabled':'')+'>'+e(t(label==='mwJoin'?'lmInstall':label==='mwPropose'?'lmRequest':label))+'</button>';
+    var errorHtml='<p class="lm-error" role="alert" data-ld-error>'+(!selected?e(t('ldNoMirror')):premiumProblem()?e(t('ldErr_review_premium_required')):'')+'</p>';
+    if(market&&!editing)body.innerHTML=party+'<div data-mw-deal-summary>'+summary()+'</div>'+errorHtml;
+    else if(market)body.innerHTML=party+editor+'<div class="mwx-pills">'+impression+money+'</div>'+admit+errorHtml;
+    else body.innerHTML=editor+'<div data-ld-scenario-payment></div>'+errorHtml+submit;
+    var head=layer.querySelector('.lm-sheet-header');
+    var resetBtn=head&&head.querySelector('[data-mw-reset-route]');
+    if(market&&editing&&options.flexible!==false){if(!resetBtn)head.querySelector('h2').insertAdjacentHTML('afterend','<button type="button" class="lm-icon mwx-reset" data-mw-reset-route aria-label="'+e(ruLabel('Сбросить','Reset'))+'">↺</button>');}
+    else if(resetBtn)resetBtn.remove();
+    if(footer)footer.innerHTML=market?'<button type="button" class="lm-action lm-action-primary mwx-go" data-ld-send'+(!valid()||busy?' disabled':'')+'>'+e(editing?ruLabel('К подтверждению →','Continue →'):t(label==='mwJoin'?'lmInstall':label==='mwPropose'?'lmRequest':label))+'</button>':'';
     updateClearing();
     if(busy)layer.querySelectorAll('[data-ld-body] :is(button,input,select),.mw-deal-foot button').forEach(function(el){el.disabled=true;});
     if(focusInBody&&!layer.contains(document.activeElement))layer.querySelector('[data-lm-close]').focus({preventScroll:true});
@@ -267,11 +285,48 @@
      if(window.showToast)showToast(t('lmUnavailable'));
     }finally{busy=false;if(layer.isConnected)paint();}
    }
+   function scenarioHtml(route, trackValue){
+    if(!route)return '<p>'+e(ruLabel('Сценарий не задан','No scenario'))+'</p>';
+    var activity=route.activity||{};
+    if(window.LiveRouteUI&&activity.enabled)return '<div class="mwx-scenario">'+LiveRouteUI.scenario(activity,route.campaign_id)+'</div>';
+    return '<p>'+e(ruLabel('Без сценария','No scenario'))+'</p>';
+   }
+   function openScenario(side){
+    var route=side==='proposer'?selected:cfg.target;
+    U.sheet(ruLabel('Сценарий','Scenario'),scenarioHtml(route,side==='proposer'?peer:target),{presentation:'dialog'});
+   }
+   function openKeys(){
+    var rows=(cfg.target.keywords||[]).map(function(k){return '<div class="mwx-key"><b>'+e(k.keyword)+'</b><small>'+e(k.installs||0)+'</small></div>';}).join('');
+    U.sheet(ruLabel('Ключевые слова','Keywords'),rows||'<p>'+e(ruLabel('Список откроется после старта','The list opens after the start'))+'</p>',{presentation:'dialog'});
+   }
+   function openMoney(){
+    var bill=clearing();
+    var lines='<div class="mwx-money"><p>'+e(ruLabel('Экономика взаимки','Exchange economics'))+'</p>';
+    if(bill&&bill.amount)lines+='<div><span>'+e(ruLabel('Разница сценариев','Scenario difference'))+'</span><b>'+e(scenePayLabel())+'</b></div>';
+    else lines+='<div><span>'+e(ruLabel('Доплата за сценарии','Scenario top-up'))+'</span><b>'+e(ruLabel('Без доплаты','No extra pay'))+'</b></div>';
+    lines+='<p>'+e(t('ldMoneyAtAccept'))+'</p></div>';
+    U.sheet(ruLabel('Экономика взаимки','Exchange economics'),lines,{presentation:'dialog'});
+   }
+   function openImpression(){
+    var mode=cfg.target.impression&&cfg.target.impression.mode;
+    U.sheet(ruLabel('Отклик','Response'),'<p>'+e(mode==='mutual'?ruLabel('Взаимный отклик: обе стороны оставляют внутреннюю оценку.','Mutual response: both sides leave an internal rating.'):ruLabel('Добровольный отклик. Положительная оценка не обязательна.','Voluntary response. A positive rating is not required.'))+'</p>',{presentation:'dialog'});
+   }
+   function openOverview(){
+    var profile=options.appProfile||{};
+    var passport=profile.passport||{};
+    var shots=(passport.screenshots_preview||[]).filter(function(src){return /^https:\/\//.test(src);}).map(function(src,index){return '<button type="button" class="mk-shot" data-mk-shot="'+index+'" data-mk-src="'+e(src)+'"><img src="'+e(src)+'" alt="" referrerpolicy="no-referrer"></button>';}).join('');
+    var play=profile.package_name?'<a class="lm-action lm-action-primary mwx-go" href="https://play.google.com/store/apps/details?id='+encodeURIComponent(profile.package_name)+'" target="_blank" rel="noopener noreferrer">'+e(ruLabel('Открыть в Google Play','Open in Google Play'))+'</a>':'';
+    var flex=(cfg.target_routes||[]).length>1?'<section class="mwx-flex"><strong>'+e(ruLabel('Гибкие условия взаимки','Flexible exchange terms'))+'</strong><p>'+e(t('mwCampaignInfo'))+'</p></section>':'';
+    var shortText=passport.short_description||passport.summary||'';
+    var html='<section class="mwx-overview"><header><strong class="notranslate">'+e(profile.name||cfg.target_name||'')+'</strong><small>'+e(profile.category||'')+(profile.tier?' · Tier '+e(profile.tier):'')+'</small></header>'+(profile.owner?'<button type="button" class="mwx-owner" data-mw-owner>@'+e(String(profile.owner).replace(/^@/,''))+'</button>':'')+'<div class="mwx-store"><span>'+(passport.rating!=null?e(n(passport.rating,1))+' ★':'—')+'<small>Google Play</small></span><span>'+(passport.ratings!=null?e(n(passport.ratings,0)):'—')+'<small>'+e(ruLabel('оценок','ratings'))+'</small></span></div>'+(shortText?'<p>'+e(shortText)+'</p>':'')+'<div class="mk-gallery">'+shots+'</div>'+(passport.description?'<details><summary>'+e(ruLabel('Описание приложения','App description'))+'</summary><p>'+e(passport.description)+'</p></details>':'')+flex+play+'</section>';
+    var dialog=U.sheet(ruLabel('Обзор приложения','App overview'),html,{presentation:'dialog'});
+    dialog.addEventListener('click',function(event){var shot=event.target.closest('[data-mk-shot]');if(shot&&typeof window.openFeedbackImageSlider==='function'){window.feedbackMediaRegistry=window.feedbackMediaRegistry||{};window.feedbackMediaRegistry.market=Array.from(dialog.querySelectorAll('[data-mk-src]')).map(function(node){return node.dataset.mkSrc;});openFeedbackImageSlider('market',Number(shot.dataset.mkShot)||0);}});
+   }
    function compatible(c){return c&&c.available!==false&&(c.impression?.mode==='mutual')===(cfg.target.impression?.mode==='mutual')&&(cfg.target_phase!=='live'||cfg.proposer_phase!=='live'||Math.max(c.min_days,cfg.target.min_days)<=Math.min(c.max_days,cfg.target.max_days)&&c.sources.some(function(s){return cfg.target.sources.includes(s);})&&(c.review_mode==='required')===(cfg.target.review_mode==='required')&&!!(c.activity&&c.activity.enabled)===!!(cfg.target.activity&&cfg.target.activity.enabled));}
    layer.addEventListener('input',function(ev){if(busy)return;var el=ev.target,v=Number(el.value);var side=el.dataset.ldDay||el.dataset.ldRange;if(side){var opt=side==='target'?cfg.target:selected,good=/^\d+$/.test(el.value)&&Number.isInteger(v)&&v>=Number(el.min||opt.min_days)&&v<=Number(el.max||opt.max_days);el.setAttribute('aria-invalid',String(!good));el.setCustomValidity(good?'':t('ldInvalidTrack'));if(good){(side==='target'?target:peer).days=v;version++;mirror();var other=el.dataset.ldDay?'ld-range':'ld-day',sibling=body.querySelector('[data-'+other+'='+side+']');if(sibling)sibling.value=(side==='target'?target:peer).days;updatePreview();}layer.querySelector('[data-ld-send]').disabled=!good||!valid();}else if(el.hasAttribute('data-ld-bonus')){bonus=v;version++;body.querySelector('[data-ld-error]').textContent='';updateClearing();layer.querySelector('[data-ld-send]').disabled=!/^\d+$/.test(el.value)||!valid();}});
    layer.addEventListener('toggle',function(ev){if(ev.target.dataset.ldTerm)termState[ev.target.dataset.ldTerm]=ev.target.open;},true);
-   layer.addEventListener('change',function(ev){if((ev.target.dataset.ldDay||ev.target.dataset.ldRange)&&!busy&&!body.querySelector('[aria-invalid=true]'))paint();if(ev.target.hasAttribute('data-ld-pay')&&!busy){pay=ev.target.value;bonus=pay==='none'?0:Math.max(1,bonus);version++;paint();}if(ev.target.hasAttribute('data-ld-route-select'))reload(null,Number(ev.target.value));});
-   layer.addEventListener('click',async function(ev){var b=ev.target.closest('button');if(!b||busy||actor!==U.auth())return;if(b.hasAttribute('data-mw-campaign-info')){U.sheet(t('mwCampaignInfoTitle'),'<p>'+e(t('mwCampaignInfo'))+'</p>',{presentation:'dialog'});return;}if(b.hasAttribute('data-mw-edit')){editing=true;paint();return;}if(b.hasAttribute('data-mw-reset-route')){reload(null,initialCampaign,true);return;}if(b.dataset.ldPresetDay){(b.dataset.ldPresetDay==='target'?target:peer).days=Number(b.dataset.value);version++;paint();return;}if(b.hasAttribute('data-ld-own')){var choose=options.market_projects?.length?LiveDealForm.chooseMarketProject:LiveDealForm.choose;choose(options,function(app){if(app!==Number(options.proposer_app_id))reload(app);});return;}if(b.hasAttribute('data-ld-route')){reload(null,Number(b.dataset.ldRoute));return;}if(b.dataset.ldDelta){var value=b.dataset.ldDelta==='target'?target:peer,opt=b.dataset.ldDelta==='target'?cfg.target:selected;value.days=Math.max(Number(opt.min_days),Math.min(Number(opt.max_days),value.days+Number(b.dataset.value)));version++;paint();return;}if(b.hasAttribute('data-ld-pro')){pro=!pro;if(!pro){bonus=0;pay='none';}version++;paint();return;}if(b.dataset.ldSource){var sourceValue=b.dataset.value;if(market&&!pro&&b.dataset.ldSource==='target'&&!cfg.target.sources.includes(sourceValue)){var route=(cfg.target_routes||[]).find(function(r){return r.available!==false&&(r.sources||[]).includes(sourceValue);});if(route)reload(null,Number(route.campaign_id),false,sourceValue);return;}(b.dataset.ldSource==='target'?target:peer).source=sourceValue;version++;paint();return;}if(b.dataset.ldReview){(b.dataset.ldReview==='target'?target:peer).review_mode=b.dataset.value;version++;paint();return;}if(b.hasAttribute('data-ld-campaign')){selected=ours[Number(b.dataset.ldCampaign)];cid=selected.campaign_id;peer=Object.assign({},selected.preferred);version++;paint();return;}if(!b.hasAttribute('data-ld-send')||!valid())return;if(market&&editing){editing=false;paint();layer.querySelector('.lm-sheet-body').scrollTop=0;return;}
+   layer.addEventListener('change',function(ev){if((ev.target.dataset.ldDay||ev.target.dataset.ldRange)&&!busy&&!body.querySelector('[aria-invalid=true]'))paint();if(ev.target.hasAttribute('data-ld-pay')&&!busy){pay=ev.target.value;bonus=pay==='none'?0:Math.max(1,bonus);version++;paint();}if(ev.target.hasAttribute('data-ld-route-select'))reload(null,Number(ev.target.value));if(ev.target.hasAttribute('data-ld-campaign-select')&&!busy){selected=ours.find(function(c){return Number(c.campaign_id)===Number(ev.target.value);})||selected;cid=selected&&selected.campaign_id;peer=Object.assign({},selected&&selected.preferred);version++;paint();}});
+   layer.addEventListener('click',async function(ev){var b=ev.target.closest('button');if(!b||busy||actor!==U.auth())return;if(b.hasAttribute('data-mw-overview')){openOverview();return;}if(b.hasAttribute('data-mw-view')){openScenario(b.dataset.mwView);return;}if(b.hasAttribute('data-mw-keys')){openKeys();return;}if(b.hasAttribute('data-mw-money')){openMoney();return;}if(b.hasAttribute('data-mw-impression')){openImpression();return;}if(b.hasAttribute('data-mw-admit')){U.sheet(t(cfg.queue_expected?'ldxQueueNotice':options.mode==='instant'&&!explicit()?'mwAuto':'mwByApproval'),'<p>'+e(t(cfg.queue_expected?'ldxQueueNotice':options.mode==='instant'&&!explicit()?'mwAutoHint':'mwApprovalHint'))+'</p>'+(cfg.queue_expected?'':('<p>'+e(t('ldMoneyAtAccept'))+'</p>')),{presentation:'dialog'});return;}if(b.hasAttribute('data-mw-day-edit')){var field=body.querySelector('[data-ld-range=target]');if(field)field.focus();return;}if(b.hasAttribute('data-mw-campaign-info')){openOverview();return;}if(b.hasAttribute('data-mw-edit')){editing=true;paint();return;}if(b.hasAttribute('data-mw-reset-route')){reload(null,initialCampaign,true);return;}if(b.dataset.ldPresetDay){(b.dataset.ldPresetDay==='target'?target:peer).days=Number(b.dataset.value);version++;paint();return;}if(b.hasAttribute('data-ld-own')){var choose=options.market_projects?.length?LiveDealForm.chooseMarketProject:LiveDealForm.choose;choose(options,function(app){if(app!==Number(options.proposer_app_id))reload(app);});return;}if(b.hasAttribute('data-ld-route')){reload(null,Number(b.dataset.ldRoute));return;}if(b.dataset.ldDelta){var value=b.dataset.ldDelta==='target'?target:peer,opt=b.dataset.ldDelta==='target'?cfg.target:selected;value.days=Math.max(Number(opt.min_days),Math.min(Number(opt.max_days),value.days+Number(b.dataset.value)));version++;paint();return;}if(b.hasAttribute('data-ld-pro')){pro=!pro;if(!pro){bonus=0;pay='none';}version++;paint();return;}if(b.dataset.ldSource){var sourceValue=b.dataset.value;if(market&&!pro&&b.dataset.ldSource==='target'&&!cfg.target.sources.includes(sourceValue)){var route=(cfg.target_routes||[]).find(function(r){return r.available!==false&&(r.sources||[]).includes(sourceValue);});if(route)reload(null,Number(route.campaign_id),false,sourceValue);return;}(b.dataset.ldSource==='target'?target:peer).source=sourceValue;version++;paint();return;}if(b.dataset.ldReview){(b.dataset.ldReview==='target'?target:peer).review_mode=b.dataset.value;version++;paint();return;}if(b.hasAttribute('data-ld-campaign')){selected=ours[Number(b.dataset.ldCampaign)];cid=selected.campaign_id;peer=Object.assign({},selected.preferred);version++;paint();return;}if(!b.hasAttribute('data-ld-send')||!valid())return;if(market&&editing){editing=false;paint();layer.querySelector('.lm-sheet-body').scrollTop=0;return;}
     var choice={target:target,asymmetric:pro,balancing_bust:pro?bonus:0,proposer_campaign_id:cid};if(pro){choice.proposer=peer;if(bonus)choice.balancing_from=(pay==='offer')===(!!cfg.actor_target_owner)?'target':'proposer';}if(!attempt||attempt.version!==version)attempt={version:version,key:uuid()};busy=true;paint();try{var result=options.offer?await U.api('/live-exchanges/'+options.offer.offer_id+'/counter','POST',{revision:options.offer.deal.revision,request_key:attempt.key,proposal:choice}):await U.api('/live-exchanges/'+(options.mode==='instant'&&!explicit()?'instant':'request'),'POST',{target_app_id:options.target_app_id,proposer_app_id:options.proposer_app_id,campaign_id:cfg.target.campaign_id||options.campaign_id,request_key:attempt.key,proposal:choice});recentOptions.clear();if(actor!==U.auth()){done=true;resolve(null);return;}if(!layer.isConnected){if(window.LiveExchanges)LiveExchanges.load(true);window.dispatchEvent(new CustomEvent('live-market:changed'));return;}done=true;U.close(layer);resolve(result);}catch(err){if(layer.isConnected){var key='ldErr_'+err.message;body.querySelector('[data-ld-error]').textContent=t(key)===key?t('lmUnavailable'):t(key);}}finally{busy=false;if(layer.isConnected){var errorText=body.querySelector('[data-ld-error]').textContent;paint();body.querySelector('[data-ld-error]').textContent=errorText;layer.querySelector('[data-ld-send]').focus({preventScroll:true});}}
    });if(!current&&!ours.some(compatible)&&cfg.pro_available)pro=true;paint();
   });

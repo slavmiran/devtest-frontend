@@ -68,7 +68,49 @@
   var detail=active?[src((c.target.preferred&&c.target.preferred.source)||c.target.sources&&c.target.sources[0]||'link'),'D'+(low===high?low:low+'–'+high),'📸 '+cp.length+' '+t('lrCheckpointsShort'),(c.target.activity&&c.target.activity.enabled?t('lrScenario'):''),(c.target.review_mode&&c.target.review_mode!=='off'?t('ldReview_'+c.target.review_mode):'')].filter(Boolean).join(' · '):(preferred.name||'D14');
   return '<section class="ldx-priority-card"><div><strong>⭐ '+e(t('mkOwnerPreferredRoute'))+': '+e(preferred.name||detail)+'</strong><small>'+e(detail)+'</small></div><button type="button" class="ldx-priority" data-ld-route="'+preferred.campaign_id+'" aria-pressed="'+active+'">'+e(t(active?'mkRouteSelected':'mkChooseOwnerRoute'))+'</button></section>';
  }
- function html(s){var c=s.cfg,p=(window.myProjects||[]).find(function(p){return Number(p.id||p.app_id)===Number(c.actor_target_owner?s.options.target_app_id:s.options.proposer_app_id);}),preferred=(c.target_routes||[]).find(function(r){return r.route_priority;})||(c.target&&c.target.route_priority?{campaign_id:c.target.campaign_id,name:c.target.name,route_priority:true}:null),left=c.actor_target_owner?'proposer':'target';
+ function ru(){return window.lang==='ru';}
+ function shortSrc(s){return {link:ru()?'Прямой':'Direct',keywords:ru()?'Ключи GP':'GP keys',web:ru()?'Веб-поиск':'Web'}[s]||src(s);}
+ function icon(name){
+  var paths={
+   link:'<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/>',
+   search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-3.5-3.5"/>',
+   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+   list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+   app:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+   layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+   wallet:'<path d="M3 7a2 2 0 0 1 2-2h12v14H5a2 2 0 0 1-2-2Z"/><path d="M17 9h3a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-3a2 2 0 0 1 0-6Z"/>',
+   star:'<path d="m12 3 2.4 5.4L20 9.2l-4 3.8.9 5.8L12 16.2 7.1 18.8 8 13 4 9.2l5.6-.8Z"/>',
+   bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',
+   user:'<circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/>',
+   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/>'
+  };
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||'')+'</svg>';
+ }
+ function marketBoard(s){
+  var c=s.cfg,opt=c.target,value=s.target,low=Number(opt.min_days),high=Number(opt.max_days),fixed=low===high;
+  var methods=Array.from(new Set((opt.sources||[]).concat((c.target_routes||[]).filter(function(r){return r.available!==false;}).flatMap(function(r){return r.sources||[];}))));
+  if(!methods.length)methods=opt.sources||['link'];
+  var sourceBlock=methods.length<2
+   ?'<section class="mwx-card mwx-fixed"><span>'+(ru()?'Установка':'Install')+'</span><b>'+e(shortSrc(value.source))+'</b></section>'
+   :'<section class="mwx-card"><header><span>'+(ru()?'Установка':'Install')+'</span>'+(value.source==='keywords'||value.source==='web'?'<button type="button" class="mwx-chip" data-mw-keys>'+icon(value.source==='keywords'?'search':'globe')+'<em>'+e(value.source==='keywords'?(ru()?'Ключевые слова':'Keywords')+' · '+((opt.keywords||[]).length):(ru()?'Веб':'Web'))+'</em></button>':'')+'</header><div class="mwx-sources" role="radiogroup">'+methods.map(function(method){return '<button type="button" data-ld-source="target" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'">'+icon(method==='keywords'?'search':method==='web'?'globe':'link')+'<span>'+e(shortSrc(method))+'</span></button>';}).join('')+'</div></section>';
+  var partnerRoutes=(c.target_routes||[]).filter(function(r){return r.available!==false;});
+  var ownRoutes=(s.ours||[]).filter(function(r){return r.available!==false;});
+  var partnerOn=hasScenario(opt,value), ownOn=hasScenario(s.selected,s.peer);
+  var noScenes=!partnerOn&&!ownOn&&partnerRoutes.filter(function(r){return r.activity&&r.activity.enabled;}).length<2&&ownRoutes.filter(function(r){return r.activity&&r.activity.enabled;}).length<2;
+  var scenePay=s.scenePay||'';
+  var sceneBlock=noScenes
+   ?'<section class="mwx-card mwx-fixed"><span>'+(ru()?'Сценарии':'Scenarios')+'</span><b>'+(ru()?'Без сценариев':'No scenarios')+'</b></section>'
+   :'<section class="mwx-card"><header><span>'+(ru()?'Сценарии':'Scenarios')+'</span>'+(scenePay?'<em class="mwx-pay'+(String(scenePay).charAt(0)==='+'?' is-in':String(scenePay).charAt(0)==='−'||String(scenePay).charAt(0)==='-'?' is-out':'')+'">'+e(scenePay)+'</em>':'')+'</header>'+
+    '<label class="mwx-line"><span>'+(ru()?'Я выполняю':'I do')+'</span>'+(partnerRoutes.length>1?'<select data-ld-route-select aria-label="'+(ru()?'Сценарий':'Scenario')+'">'+partnerRoutes.map(function(r){var on=Number(r.campaign_id)===Number(opt.campaign_id),title=(r.activity&&r.activity.enabled?r.activity.title||r.name:t('lrNoScenario'));var steps=r.activity&&r.activity.steps?r.activity.steps.length:0;return '<option value="'+Number(r.campaign_id)+'"'+(on?' selected':'')+'>'+e(title+(steps?' · '+steps:''))+'</option>';}).join('')+'</select>':'<b>'+e(partnerOn?(opt.activity.title||opt.name||t('mwScenario')):t('lrNoScenario'))+'</b>')+'<button type="button" class="mwx-icon" data-mw-view="target" aria-label="'+(ru()?'Смотреть сценарий':'View scenario')+'">'+icon('list')+'</button></label>'+
+    '<label class="mwx-line"><span>'+(ru()?'В ответ':'In return')+'</span>'+(ownRoutes.length>1?'<select data-ld-campaign-select aria-label="'+(ru()?'Ответный сценарий':'Return scenario')+'">'+ownRoutes.map(function(r){var title=r.activity&&r.activity.enabled?r.activity.title||r.name:t('lrNoScenario');return '<option value="'+Number(r.campaign_id)+'"'+(s.selected===r?' selected':'')+'>'+e(title)+'</option>';}).join('')+'</select>':'<b>'+e(ownOn?(s.selected&&s.selected.activity&&s.selected.activity.title||s.selected&&s.selected.name||t('mwScenario')):t('lrNoScenario'))+'</b>')+'<button type="button" class="mwx-icon" data-mw-view="proposer" aria-label="'+(ru()?'Смотреть ответный сценарий':'View return scenario')+'">'+icon('list')+'</button></label></section>';
+  var reports=calendar(opt,value.days).map(function(d){return '<b>D'+d+'</b>';}).join('');
+  var retain=fixed
+   ?'<div class="mwx-grid"><section class="mwx-card mwx-fixed"><span>'+(ru()?'Удержание':'Retention')+'</span><b>'+e(value.days)+' '+(ru()?'дней':'days')+'</b></section><section class="mwx-card mwx-fixed mwx-reports"><span>'+(ru()?'Отчёты':'Reports')+'</span><div data-mw-report-track="target">'+reports+'</div></section></div>'
+   :'<section class="mwx-card mwx-retain"><div class="mwx-retain-top"><div><span>'+(ru()?'Удержание':'Retention')+'</span><button type="button" class="mwx-days" data-mw-day-edit>'+e(value.days)+' '+(ru()?'дней':'days')+'</button></div><div class="mwx-reports"><span>'+(ru()?'Отчёты':'Reports')+'</span><div data-mw-report-track="target">'+reports+'</div></div></div><input type="range" min="'+low+'" max="'+high+'" value="'+value.days+'" data-ld-range="target" aria-label="'+(ru()?'Удержание':'Retention')+'"><div class="mwx-bounds"><span>'+low+' '+(ru()?'дней':'days')+'</span><span>'+high+' '+(ru()?'дней':'days')+'</span></div></section>';
+  return sourceBlock+sceneBlock+retain+'<div data-ld-scenario-payment hidden></div>';
+ }
+ function html(s){if(s.market&&!s.pro)return marketBoard(s);var c=s.cfg,p=(window.myProjects||[]).find(function(p){return Number(p.id||p.app_id)===Number(c.actor_target_owner?s.options.target_app_id:s.options.proposer_app_id);}),preferred=(c.target_routes||[]).find(function(r){return r.route_priority;})||(c.target&&c.target.route_priority?{campaign_id:c.target.campaign_id,name:c.target.name,route_priority:true}:null),left=c.actor_target_owner?'proposer':'target';
   return (s.market?'':priorityCard(c,preferred)+'<button type="button" class="ldx-own" data-ld-own'+(s.options.offer?' disabled':'')+'><span><small>'+e(t('ldxOwnProject'))+'</small><strong>'+e(p&&p.name||c.proposer_name||t('lmProject'))+'</strong><small>'+e(t(c.compatibility==='locked'?'ldxStatus_locked':c.queue_expected?'ldxQueued':s.pro?'ldxProCompatible':'ldxCompatible'))+'</small></span><span aria-hidden="true">⌄</span></button>')+(!s.market&&c.queue_expected?'<aside class="lcp-note">'+e(t('ldxQueueNotice'))+'</aside>':'')+(!s.market&&(c.target_routes||[]).length>1?'<div class="gtw-label">'+e(t('ldxTargetRoute'))+routePicker(c.target_routes,c.target.campaign_id)+'</div>':'')+(s.market&&!c.pro_available?'':'<button type="button" class="pc-project-param ld-pro" role="switch" aria-checked="'+s.pro+'" data-ld-pro'+(!c.pro_available?' disabled':'')+'>'+e(t(c.pro_available?'ldxPro':'ldProLocked'))+'</button>')+(s.pro?'<div class="ldx-columns">'+(left==='target'?track('target',c.target,s.target,'ldYourTask',true,s.ours,s.selected,s.termState,left==='target'&&s.market?c.target_routes:null)+track('proposer',s.selected,s.peer,'ldPartnerTask',true,s.ours,s.selected,s.termState):track('proposer',s.selected,s.peer,'ldYourTask',true,s.ours,s.selected,s.termState)+track('target',c.target,s.target,'ldPartnerTask',true,s.ours,s.selected,s.termState,s.market?c.target_routes:null))+'</div><section class="ldx-balance"><h4>'+e(t('ldBalancing'))+'</h4><select class="gtw-input" data-ld-pay>'+['none','offer','request'].map(function(k){return '<option value="'+k+'"'+(s.pay===k?' selected':'')+'>'+e(t('ldxPay_'+k))+'</option>';}).join('')+'</select>'+(s.pay!=='none'?'<input class="gtw-input" type="number" min="1" max="500" value="'+s.bonus+'" data-ld-bonus aria-label="$BUST">':'')+'</section>':track('target',c.target,s.target,'ldxShared',false,s.ours,s.selected,s.termState,s.market?c.target_routes:null)+'<section class="ldx-step"><h4>'+e(t('ldxReturnScenario'))+'</h4>'+campaigns(s.ours,s.selected,s.termState)+(hasScenario(s.selected,s.peer)?LiveRouteUI.scenario(s.selected.activity,s.selected.campaign_id):'')+'<small>'+e(t(c.target_phase!=='live'||c.proposer_phase!=='live'?'ldPhase1Exception':'ldMirrorHint'))+'</small></section>');
  }
  function routePicker(routes,current){
@@ -96,5 +138,5 @@
    if(button){U.close(layer);onChoose(Number(button.dataset.ldPick));}
   });
  }
- window.LiveDealForm={track,html,choose,chooseMarketProject,dayControls,taskSummary,calendar,routePicker};
+ window.LiveDealForm={track,html,marketBoard,choose,chooseMarketProject,dayControls,taskSummary,calendar,routePicker,icon};
 })();
