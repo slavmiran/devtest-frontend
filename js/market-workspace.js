@@ -9,6 +9,11 @@
         tune: '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h2m4 0h12M9 3v6m6 0v6m-8 0v6"/>',
         shield: '<path d="M12 22s7-3.2 7-9V5l-7-3-7 3v8c0 5.8 7 9 7 9Z"/>',
         clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+        calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/>',
+        link: '<path d="M10 13l4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0)"/>',
+        reports: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h3"/>',
+        scenario: '<path d="m4 7 2 2 3-4m-5 10 2 2 3-4m3-6h8m-8 8h8"/>',
+        projects: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
         bolt: '<path d="m13 2-8 11h6l-1 9 9-12h-6l1-8Z"/>',
         trophy: '<path d="M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H4v2a4 4 0 0 0 3 4m10-6h3v2a4 4 0 0 1-3 4m-5 4v5m-4 0h8"/>',
         app: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 17h2"/>'
@@ -54,11 +59,12 @@
         const own = [];
         for (const project of projects) {
             if (project.phase !== 'live') {
-                if (offer.closed_test_compatible || offer.kind === 'closed_bridge') own.push({project, low:range(offer,'min_days'), high:range(offer,'max_days'), sources:sources(offer)});
+                if (offer.impression?.mode !== 'mutual') own.push({project, low:range(offer,'min_days'), high:range(offer,'max_days'), sources:sources(offer)});
                 continue;
             }
+            if (offer.kind === 'closed_bridge') continue;
             for (const peer of (project.offers || [])) {
-                if (peer.offer_type === 'contract' || peer.available === false) continue;
+                if (peer.offer_type === 'contract' || peer.kind === 'closed_bridge' || peer.available === false) continue;
                 const low = Math.max(range(offer,'min_days'), range(peer,'min_days'));
                 const high = Math.min(range(offer,'max_days'), range(peer,'max_days'));
                 const common = sources(offer).filter((source) => sources(peer).includes(source) && (!view.source || source === view.source));
@@ -81,7 +87,9 @@
             const compatible = phase(row) === 'live' && mode !== 'contracts' ? combinations(offer, projects, view) : [];
             return {offer, compatible};
         });
-        const selected = candidates.find((entry) => entry.compatible.length) ||
+        const bridge = context.projectSelected && projects[0]?.phase !== 'live'
+            ? candidates.find((entry) => entry.offer.kind === 'closed_bridge' && entry.compatible.length) : null;
+        const selected = bridge || candidates.find((entry) => entry.offer.kind !== 'closed_bridge' && entry.compatible.length) ||
             candidates.find((entry) => entry.offer.kind !== 'closed_bridge') ||
             candidates[0] || {offer:list[0], compatible:[]};
         const offer = selected.offer, pair = selected.compatible[0], availableSources = pair?.sources || sources(offer);
@@ -113,8 +121,11 @@
             entry.compatible.find((item) => item.project.id === pair?.project.id))));
         const flexible = mode === 'contracts'
             ? distinctTerms.size > 1 || low < high || availableSources.length > 1
-            : !!pair && (low < high || availableSources.length > 1 || distinctTerms.size > 1);
-        return {offer, campaign:offer.campaign_id, pair, source, days:selectedDays, count, flexible, candidates};
+            : phase(row) === 'live' && !!pair && (low < high || availableSources.length > 1 || distinctTerms.size > 1);
+        const inspectRoute = phase(row) === 'live' && candidates.some(({offer: route}) =>
+            route.kind !== 'closed_bridge' && (range(route,'min_days') < range(route,'max_days') ||
+                sources(route).length > 1 || route.scenario_enabled || route.activity?.enabled));
+        return {offer, campaign:offer.campaign_id, pair, source, days:selectedDays, count, flexible, inspectRoute, candidates};
     }
 
     let sprint = {actor:'', expires:0, pending:false, ranks:new Map()};
@@ -166,8 +177,12 @@
         const effort = [scenario?.proof_mode === 'video' ? t('mwVideo') : '', steps.some((s) => s.question) ? t('mwQuestion') : '',
             steps.some((s) => s.require_proof) ? t('mwStepProof') : ''].filter(Boolean);
         const hasScenario = (scenario || o.scenario_enabled) && (!o.scenario_sources || o.scenario_sources.includes(model.source));
-        const applicable = model.candidates.filter((candidate) => contract || !model.pair ||
-            candidate.compatible.some((item) => item.project.id === model.pair.project.id));
+        const liveCandidates = model.candidates.filter(({offer}) => offer.kind !== 'closed_bridge');
+        const bridgeSelected = o.kind === 'closed_bridge' && model.pair && model.pair.project.phase !== 'live';
+        const compatibleLive = model.pair ? liveCandidates.filter((candidate) =>
+            candidate.compatible.some(({project}) => project.id === model.pair.project.id)) : liveCandidates;
+        const applicable = bridgeSelected ? [model.candidates.find(({offer}) => offer === o)] :
+            compatibleLive.length ? compatibleLive : live && liveCandidates.length ? liveCandidates : model.candidates;
         const intervals = applicable.map((candidate) => {
             const pair = model.pair && candidate.compatible.find((item) => item.project.id === model.pair.project.id);
             return [pair?.low ?? range(candidate.offer,'min_days'), pair?.high ?? range(candidate.offer,'max_days')];
@@ -194,8 +209,8 @@
         const alternativeScenario = !hasScenario && applicable.some(({offer}) => offer.scenario_enabled || offer.activity?.enabled);
         const duration = live ? date : date + ' · ' + t('mwDaily');
         const details = [duration, live ? reports : '',
-            live ? (availableSources.size>1 ? t('mwSourceCount',{n:availableSources.size}) : t(sourceKey(model.source))) : '',
-            hasScenario ? [t('mwScenario') + (steps.length ? ' (' + stepLabel(steps.length) + ')' : ''), ...effort].join(' · ') : alternativeScenario ? t('mwScenarioAvailable') : ''].filter(Boolean);
+            live ? (availableSources.size>1 ? t('mwSourceCount',{n:availableSources.size}) : t(sourceKey(availableSources.values().next().value||model.source))) : '',
+            hasScenario ? [t('mwScenario') + (steps.length ? ' (' + stepLabel(steps.length) + ')' : ''), ...effort].join(' · ') : alternativeScenario ? t('mwScenarioAvailable') : ''];
         const occupied = Number(row.mutual_testers_count ?? row.mutual_count ?? row.current_testers ?? 0);
         const cap = Number(row.limit_mutual ?? 12);
         const bounty = Number(o.reward_bust || 0);
@@ -214,8 +229,9 @@
             '<div class="mw-identity"><strong class="notranslate">' + e(row.name || p.title || t('lmProject')) + '</strong><small>' +
             e(live ? ['Live', row.scoring?.tier ? 'Tier ' + row.scoring.tier : ''].filter(Boolean).join(' · ') : t('mkClosedTest')) + '</small></div>' + trust + '</header>' +
             (!live && !contract && cap > 0 ? '<div class="mw-recruit-progress"><small>' + activity + '</small><b>' + e(occupied) + '/' + e(cap) + '</b><progress max="' + e(cap) + '" value="' + e(Math.min(cap,occupied)) + '" aria-label="' + e(t('mwRecruit')) + '"></progress></div>' : '') +
-            '<div class="mw-track mw-track-blocks">' + details.map((item) => '<span>' + e(item) + '</span>').join('') + '</div>' + reward +
-            '<div class="mw-actions">' + (model.flexible || !canAct ? '<button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
+            '<div class="mw-track mw-track-blocks">' + details.map((item,index) => item ? '<span>' + icon(['calendar','reports','link','scenario'][index]) + e(item) + '</span>' : '').join('') + '</div>' +
+            (live && !contract && model.candidates.some(({offer}) => offer.kind==='closed_bridge' || offer.closed_test_compatible) ? '<small class="mw-bridge-label">'+icon('shield')+e(t('mwClosedBridge'))+'</small>' : '') + reward +
+            '<div class="mw-actions">' + (model.flexible || model.inspectRoute || !canAct ? '<button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
             e(t('mwTerms')) + '</button>' : '') +
             (canAct ? '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>' : '') + '</div>' +
             (statuses.length ? '<div class="mw-status">' + statuses.map(([,key,svg,label]) => '<button type="button" data-mw-status="' + key + '">' + icon(svg) + e(t(label)) + '</button>').join('') + '</div>' : '') + '</article>';

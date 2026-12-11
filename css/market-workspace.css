@@ -43,6 +43,27 @@
 .mw-tool-row button[data-mw-recruit] { flex: 1; justify-content: space-between; min-width: 0; }
 .mw-market-title .mw-project { flex: 0 1 48%; min-width: 0; }
 .mw-market-title .mw-project select { width: 100%; max-width: 100%; }
+.mw-market-title .mw-project-icon { position:relative; flex:0 0 auto; gap:5px; padding:6px; border:1px solid var(--border-subtle); border-radius:10px; min-height:36px; color:var(--text-primary); cursor:pointer; }
+.mw-project-icon img { width:27px; height:27px; object-fit:cover; border-radius:6px; }
+.mw-market-title .mw-project-icon select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.mw-project-icon:focus-within { outline:2px solid var(--accent-primary); }
+.mw-track-blocks span,.mw-bridge-label { display:inline-flex; align-items:center; gap:4px; }
+.mw-track-blocks svg,.mw-bridge-label svg { width:13px; height:13px; flex:none; }
+.mw-bridge-label { color:var(--text-secondary); font-size:11px; }
+.mw-deal-pair { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,0.8fr); align-items:start; gap:7px; padding-bottom:10px; border-bottom:1px solid var(--border-subtle); }
+.mw-deal-pair:has(.mw-deal-hero:only-child) { grid-template-columns:minmax(0,1fr); }
+.mw-deal-pair .mw-deal-hero { background:none; border:0; padding:0; min-width:0; }
+.mw-deal-pair .mw-deal-hero h3 { font-size:14px; margin:0; overflow-wrap:anywhere; }
+.mw-deal-party { display:flex; align-items:center; gap:6px; min-width:0; }
+.mw-deal-pair .mw-app-icon { width:28px; height:28px; flex:0 0 28px; object-fit:cover; }
+.mw-deal-pair .lm-icon { width:27px; height:27px; flex:none; }
+.mw-edit-project { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:start; gap:3px; min-width:0; border:0; background:none; color:var(--text-primary); padding:0; }
+.mw-edit-project small { color:var(--text-secondary); grid-column:1/-1; }
+.mw-edit-project strong { overflow-wrap:anywhere; }
+.mw-deal-swap { margin-top:8px; color:var(--text-secondary); }
+.mw-deal-sheet .ldx-track.mw-simple-track { background:none; border:0; padding:0; }
+.mw-simple-track .ldx-step { padding:10px 0; }
+.mw-deal-sheet .ld-pro { padding:5px 8px; font-size:12px; margin:0; min-height:35px; }
 .mw-tool-row [data-mw-recruit] { white-space: normal; text-align: start; }
 .mw-note, .mw-recruit-tools {
     border: 1px solid var(--border-subtle); background: var(--bg-surface-1); border-radius: 10px; padding: 9px;

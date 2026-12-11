@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const {marketFixture}=require('./fixtures/live-market-fixture.cjs');
-const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-fix-20261209');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-live-routes-20261211');fs.mkdirSync(out,{recursive:true});
 function decorate(row){return {...row,package_name:'com.example.notes',icon_url:'https://cdn.fixture/icon.svg',
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
  screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
@@ -11,10 +11,11 @@ const routeBase={campaign_id:200,name:'Preferred route',offer_type:'mutual',sour
 const child={...routeBase,campaign_id:201,parent_campaign_id:200,route_priority:false,source:'web',allowed_sources:['web'],preferred_track:{days:14,source:'web'},activity:{...activity,title:'Accessibility walkthrough',proof_mode:'video'}};
 const contract={...routeBase,campaign_id:305,offer_type:'contract',schemaVersion:6,reward_min:140,reward_max:350};
 const fixed={...routeBase,campaign_id:209,min_days:14,max_days:14,allowed_sources:['link'],activity:{enabled:false},scenario_enabled:false,scheduled_cooldown:false,instant_install:false};
+const bridge={...fixed,campaign_id:199,kind:'closed_bridge',closed_test_compatible:true,control_day_count:5};
 function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async function(opts){let last;for(let i=0;i<5;i++){try{return await orig.call(this,opts);}catch(error){last=error;await new Promise(resolve=>setTimeout(resolve,300*(i+1)));}}throw last;};}
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{
  for(const lang of ['ru','en'])for(const width of [360,390,430]){
-  const page=await browser.newPage({viewport:{width,height:844}}),errors=[],queries=[],feedReads=[];
+  const page=await browser.newPage({viewport:{width,height:844}}),errors=[],queries=[],feedReads=[],dealReads=[];
   if(lang==='ru'&&width===360){retryShot(Object.getPrototypeOf(page));retryShot(Object.getPrototypeOf(page.locator('body')));}
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(lang=>{window.Telegram={WebApp:{initDataUnsafe:{user:{id:880,language_code:lang}},themeParams:{},colorScheme:'dark',expand(){},ready(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.tgBack=fn;},offClick(){}}}};},lang);
@@ -32,9 +33,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
     decorate({app_id:9998,name:'Live app in Tier 2',phase:'live',scoring:{tier:2}}),
     decorate({app_id:9997,name:'Live app in Tier 4',phase:'live',scoring:{tier:4}})
    ],has_more:false}});
-   if(url.pathname==='/api/live-deal-projects')return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});
+   if(url.pathname==='/api/live-deal-projects'){dealReads.push('projects');return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});}
    if(url.pathname==='/api/live-deal-options'){
-    const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:routeBase;
+    const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:campaign===199?bridge:routeBase;
+    dealReads.push(campaign);
     const target={...item,sources:item.allowed_sources,preferred:item.preferred_track,review_mode:'off',control_days:[1,8,14]};
     return route.fulfill({json:{status:'success',result:{target_name:'Orbit Notes 100',actor_target_owner:false,target_phase:'live',proposer_phase:'live',proposer_name:'My Notes',queue_expected:true,compatibility:'symmetric',
       target,proposer_campaigns:[{...target,campaign_id:999,retention:{checkpoint_mode:'count',checkpoint_count:3}}],target_routes:[{campaign_id:200,route_priority:true,name:'Preferred route'},{campaign_id:201,name:'Accessibility walkthrough'}]}}});
@@ -52,7 +54,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
     for(const k of ['ranking','queue','radar'])data[k]=data[k].map(row=>{
       const item=decorate(row);
       if(row.own)item.offers=[{...routeBase,campaign_id:999,allowed_sources:['link','web']}];
-      else if(row.app_id===100)item.offers=[routeBase,child,contract];
+      else if(row.app_id===100)item.offers=[bridge,routeBase,child,contract];
       else if(row.app_id===101){item.name='Very Long Decision Planner and Independent Offline Journal';item.offers=[fixed];item.owner_public={user_id:882};}
       else item.offers=row.offers;
       if(!row.own&&url.searchParams.has('offer_mode'))item.offers=item.offers.filter(o=>(o.offer_type==='contract')===(url.searchParams.get('offer_mode')==='contract'));
@@ -103,19 +105,35 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   });
   assert.match(rangePresentation,/7–10.*21–28/);
   assert.doesNotMatch(rangePresentation,/7–28/);
+  const bridgeDays=await page.evaluate(() => {
+   const row={_kind:'live', _key:'app:500', name:'Mixed routes'};
+   const offers=[
+    {campaign_id:1,offer_type:'mutual',kind:'closed_bridge',ready:true,min_days:14,max_days:14,source:'link'},
+    {campaign_id:2,offer_type:'mutual',kind:'custom',ready:true,min_days:26,max_days:35,source:'web',scenario_enabled:true}
+   ];
+   const projects=[{id:741,phase:'testing'}];
+   const model=MarketWorkspace.recommendation(row,offers,{view:{},mode:'mutual',projects,projectSelected:true});
+   return {campaign:model.campaign,inspectRoute:model.inspectRoute,days:model.days};
+  });
+  assert.deepEqual(bridgeDays,{campaign:1,inspectRoute:true,days:14});
   assert.equal(await market.locator('[data-mw-mode=mutual]').getAttribute('aria-pressed'),'true');
   assert.equal(await market.locator('[data-mw-phase=all]').getAttribute('aria-pressed'),'true');
   assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-haspopup'),'dialog');
   assert.equal(await market.locator('.mw-secondary #showcase-active-tests').count(),1);
   assert.equal(await market.locator('[data-mk-search]').count(),0);
-  assert.equal(await live.locator('[data-mw-terms] svg').count(),0);
+  assert.equal(await live.locator('[data-mw-terms]').count(),1);
+  assert.equal(await live.locator('.mw-track svg').count(),4);
+  assert.match(await live.locator('.mw-track').innerText(),/7–28/);
+  assert.match(await live.locator('.mw-track').innerText(),/Сценарий|Scenario/);
+  assert.equal(await live.locator('.mw-bridge-label').count(),1);
   assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms]').count(),0);
   assert.equal(await live.locator('.mw-status button').count(),2);
   assert.equal(await live.locator('.mw-rep-bars i').count(),3);
   const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
   assert.equal(new Set(keys).size,keys.length);
   assert((await market.locator('.mw-card').first().boundingBox()).y < 500);
-  await fits();await shot('market');
+  await fits();
+  if(width===390){await market.locator('[data-mw-phase=live]').click();await shot('market');await market.locator('[data-mw-phase=all]').click();}
   await live.locator('[data-mw-status=auto]').click();
   await page.keyboard.press('Escape');
   await live.locator('[data-mw-rep]').click();
@@ -124,6 +142,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.keyboard.press('Escape');
   await live.locator('[data-mw-confirm]').click();
   await page.waitForSelector('.mw-deal-summary');
+  assert.deepEqual(dealReads,[200],'A known pair loads authoritative Live options directly, even with a priority bridge');
   assert.equal(await page.locator('.mw-deal-summary .mw-side-task').count(),2);
   assert.equal(await page.locator('.ldx-track').count(),0);
   await fits();await shot('confirmation');
@@ -146,7 +165,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await shot('scenario-options');
   await page.locator('.mw-deal-sheet [data-lm-close]').click();
   await page.evaluate(()=>scrollTo(0,0));
+  const requestsBeforeProjectChange=queries.length;
   await market.locator('[data-mw-project-context]').selectOption('42');
+  assert.equal(await market.locator('.mw-project-icon img').count(),1);
+  assert.equal(queries.length,requestsBeforeProjectChange,'Changing the project redraws from the current snapshot');
   await market.locator('[data-mw-recruit]').click();
   await fits();await shot('recruitment');
   assert.equal(await page.evaluate(()=>window.selectedMassApp),42);
