@@ -11,7 +11,8 @@
         clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
         calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/>',
         link: '<path d="M10 13l4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0)"/>',
-        reports: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h3"/>',
+        reports: '<path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/>',
+        checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
         scenario: '<path d="m4 7 2 2 3-4m-5 10 2 2 3-4m3-6h8m-8 8h8"/>',
         projects: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
         bolt: '<path d="m13 2-8 11h6l-1 9 9-12h-6l1-8Z"/>',
@@ -230,7 +231,7 @@
             e(live ? ['Live', row.scoring?.tier ? 'Tier ' + row.scoring.tier : ''].filter(Boolean).join(' · ') : t('mkClosedTest')) + '</small></div>' + trust + '</header>' +
             (!live && !contract && cap > 0 ? '<div class="mw-recruit-progress"><small>' + activity + '</small><b>' + e(occupied) + '/' + e(cap) + '</b><progress max="' + e(cap) + '" value="' + e(Math.min(cap,occupied)) + '" aria-label="' + e(t('mwRecruit')) + '"></progress></div>' : '') +
             '<div class="mw-track mw-track-blocks">' + details.map((item,index) => item ? '<span>' + icon(['calendar','reports','link','scenario'][index]) + e(item) + '</span>' : '').join('') + '</div>' +
-            (live && !contract && model.candidates.some(({offer}) => offer.kind==='closed_bridge' || offer.closed_test_compatible) ? '<small class="mw-bridge-label">'+icon('shield')+e(t('mwClosedBridge'))+'</small>' : '') + reward +
+            (live && !contract && model.candidates.some(({offer}) => offer.kind==='closed_bridge' || offer.closed_test_compatible) ? '<small class="mw-bridge-label">'+icon('checkCircle')+e(t('mwClosedBridge'))+'</small>' : '') + reward +
             '<div class="mw-actions">' + (model.flexible || model.inspectRoute || !canAct ? '<button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
             e(t('mwTerms')) + '</button>' : '') +
             (canAct ? '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>' : '') + '</div>' +
