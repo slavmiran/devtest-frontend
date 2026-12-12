@@ -76,7 +76,7 @@
                 interval,v=>t('lseEveryDays',{n:v})):'')+
             '<small'+(lastDay(activity)>allowed?' class="lse-error"':'')+'>'+e(t(lastDay(activity)>allowed?'lseOutsideRetention':'lseCalendar',
                 {day:lastDay(activity),limit:allowed}))+'</small>'+
-            setting('proof_mode','growthProofMode',['screenshot','video'],activity.proof_mode||'screenshot',v=>t(v==='video'?'growthVideo':'growthScreenshot'))+
+            setting('proof_mode','growthProofMode',['screenshot','video'],activity.proof_mode||'screenshot',v=>t(v==='video'?'growthVideo':'growthScreenshot')+(v==='video'?' · +15 $BUST / +0.25 ⚡':''))+
             '<label class="lse-checkbox"><input type="checkbox" data-lse-setting="dose"'+(share<100?' checked':'')+'> '+e(t('growthDose'))+'</label>'+
             (share<100?'<div class="lse-dose"><div class="lse-options">'+[10,15,25,35,50].map(v=>'<button type="button" class="meta-chip" data-lse-dose="'+v+'">'+v+'%</button>').join('')+
                 '</div><label>'+e(t('growthShare'))+'<input class="gtw-input" type="number" min="5" max="95" data-lse-setting="scenario_share_pct" value="'+e(share)+'"></label></div>':
@@ -103,7 +103,7 @@
             '<input class="gtw-input" maxlength="90" aria-label="'+e(t('lseText'))+'" placeholder="'+e(t('lseActionHint'))+'"'+field+'text" value="'+e(step.text)+'">'+
             '<button type="button" class="meta-chip" data-lse-remove="'+key+'" aria-label="'+e(t('lseRemove'))+'"'+(count===1?' disabled':'')+'>×</button></header>'+
             '<div class="lse-options">'+chip('description','📝 '+t('lseExplanation'),showDesc)+chip('quick_copy','📋 '+t('lseCopy'),showCopy)+chip('media','🖼️ '+t('lseSample'),showMedia)+
-            chip('require_proof','📸 '+t('lseStepProof'),step.require_proof,proofCount>=5&&!step.require_proof)+chip('question','❓ '+t('lseQuestion'),step.question)+'</div>'+
+            chip('require_proof','📸 '+t('lseStepProof')+' · +10 $BUST / +0.20 ⚡',step.require_proof,proofCount>=5&&!step.require_proof)+chip('question','❓ '+t('lseQuestion')+' · +10 $BUST / +0.15 ⚡',step.question)+'</div>'+
             (showDesc?'<label>'+e(t('lseDescription'))+'<textarea class="gtw-textarea" maxlength="220"'+field+'description">'+e(step.description)+'</textarea></label>':'')+
             (showCopy?'<label>'+e(t('growthQuickCopy'))+'<input class="gtw-input" maxlength="100"'+field+'quick_copy" value="'+e(step.quick_copy)+'"></label>':'')+
             (showMedia?(media?'<div class="lse-media">'+(step.media.kind==='video'?'<video controls preload="none" src="'+e(media.url)+'"></video>':
@@ -115,6 +115,7 @@
         activity.economy_version=2;
         var steps=normalize(activity), proofs=steps.filter(step=>step.require_proof).length;
         return '<section class="lse-editor"><header><strong>'+e(t('growthScenario'))+'</strong><span data-lse-fee aria-live="polite">'+e(feeLabel(activity))+'</span></header>'+
+            '<div class="lse-economy" aria-live="polite"><div class="lse-economy-head"><strong>'+e(t('lseEconomyTitle'))+'</strong><b data-lse-total></b></div><div class="lse-economy-lines" data-lse-breakdown></div><small>'+e(t('lseEconomyHint'))+'</small></div>'+
             '<details class="lse-import"><summary>📋 '+e(t('lseImport'))+'</summary><textarea class="gtw-textarea" maxlength="5000" aria-label="'+e(t('lseImport'))+'" placeholder="'+e(t('lseImportHint'))+'" data-lse-import-text></textarea>'+
             '<button type="button" class="meta-chip" data-lse-import>'+e(t('lseImportAdd'))+'</button><small data-lse-import-error class="lse-error" role="alert"></small></details>'+
             '<div class="lse-meta-fields"><label>'+e(t('lrScenarioTitle'))+'<input class="gtw-input" data-lcw-input="scenarioTitle" maxlength="80" value="'+e(activity.title)+'"></label>'+
@@ -135,6 +136,18 @@
         var price=cost(activity);
         editor.querySelector('[data-lse-fee]').textContent=feeLabel(activity);
         editor.querySelector('[data-lse-reward]').textContent=t('lseReward',{n:price.total,artifacts:price.artifacts});
+        var economy=editor.querySelector('[data-lse-breakdown]');
+        if(economy){
+            var rounds=price.rounds||1, fmt=function(value){return Number(value).toLocaleString(window.lang==='ru'?'ru':'en');};
+            var lines=[t('lseEconomyProofs',{n:price.proofs||0,amount:fmt((price.proofs||0)*10*rounds)}),
+                t('lseEconomyQuestions',{n:price.questions||0,amount:fmt((price.questions||0)*10*rounds)}),
+                t('lseEconomyVideo',{n:fmt(price.video?15*rounds:0)}),
+                t('lseEconomyBonus',{n:fmt(Number(activity.owner_bonus_bust||0))})];
+            if(rounds>1)lines.push(t('lseEconomyIterations',{n:rounds}));
+            economy.innerHTML=lines.map(function(line){return '<span>'+e(line)+'</span>';}).join('');
+            editor.querySelector('[data-lse-total]').textContent=fmt(price.total)+' $BUST';
+        }
+
         editor.querySelector('[data-lse-cost]').textContent=t('lseQuotaBreakdown',{proofs:price.proofs,questions:price.questions,
             video:price.video?(window.lang==='ru'?'0,25':'0.25'):'0',rounds:price.rounds,
             quota:(price.quota/100).toLocaleString(window.lang==='ru'?'ru':'en',{minimumFractionDigits:2,maximumFractionDigits:2})});

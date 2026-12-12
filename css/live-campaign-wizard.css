@@ -407,3 +407,9 @@ button.bp-node-head{cursor:pointer}
 .lcw-estimate-line{font-size:12px}
 .lcw-details-label{font-size:11px}
 @media(max-width:370px){.lcw-estimate-line{font-size:11px}.lcw-details-label{font-size:10px}.bp-template-grid{gap:6px}.bp-template{padding:8px}.bp-template-icon{flex-basis:28px;height:28px}.bp-experience{gap:6px}}
+
+.lse-economy { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface-2); }
+.lse-economy-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
+.lse-economy-head b { white-space: nowrap; color: var(--text-primary); }
+.lse-economy-lines { display: grid; gap: 4px; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.lse-economy small { color: var(--text-secondary); line-height: 1.4; }
