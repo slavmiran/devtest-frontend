@@ -9,6 +9,8 @@
         tune: '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h2m4 0h12M9 3v6m6 0v6m-8 0v6"/>',
         shield: '<path d="M12 22s7-3.2 7-9V5l-7-3-7 3v8c0 5.8 7 9 7 9Z"/>',
         clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+        approval: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 10-4.5m2 3 2 2 4-5"/>',
+        schedule: '<rect x="3" y="5" width="15" height="15" rx="2"/><path d="M7 3v4m7-4v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/>',
         calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/>',
         link: '<path d="M10 13l4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0)"/>',
         reports: '<path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3"/>',
@@ -217,7 +219,10 @@
         const scheduled = live && o.scheduled_cooldown;
         const action = contract ? 'mwTakeContract' : instant ? 'mwJoin' : 'mwPropose';
         const canAct = usable(o) && (contract || context.projects.length) && context.available;
-        const statuses = [[instant,'auto','bolt','mwAuto'],[scheduled,'schedule','clock','mwSchedule']].filter(([on]) => on);
+        const statuses = !contract && canAct ? [instant ? 'auto' : 'approval', ...(scheduled ? ['schedule'] : [])] : [];
+        const statusIcons = {auto:'bolt', approval:'approval', schedule:'schedule', queue:'clock'};
+        const statusKeys = {auto:'mwAuto', approval:'mwByApproval', schedule:'mwSchedule', queue:'mwQueueStatus'};
+        const statusNames = statuses.map((key) => t(statusKeys[key])).join(' · ');
         return '<article class="mw-card" data-mw-card="' + e(row._key) + '"><header class="mw-card-header">' +
             '<span class="mw-app-icon">' + (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app')) + '</span>' +
             '<div class="mw-identity"><strong class="notranslate">' + e(row.name || p.title || t('lmProject')) + '</strong><small>' +
@@ -225,10 +230,10 @@
             (!live && !contract && cap > 0 ? '<div class="mw-recruit-progress"><small>' + activity + '</small><b>' + e(occupied) + '/' + e(cap) + '</b><progress max="' + e(cap) + '" value="' + e(Math.min(cap,occupied)) + '" aria-label="' + e(t('mwRecruit')) + '"></progress></div>' : '') +
             '<div class="mw-track mw-track-blocks">' + details.map((item,index) => item ? '<span>' + icon(['calendar','reports','link','scenario'][index]) + e(item) + '</span>' : '').join('') + '</div>' +
             (live && !contract && model.candidates.some(({offer}) => offer.kind==='closed_bridge' || offer.closed_test_compatible) ? '<small class="mw-bridge-label">'+icon('checkCircle')+e(t('mwClosedBridge'))+'</small>' : '') + reward +
-            (statuses.length ? '<div class="mw-status">' + statuses.map(([,key,svg,label]) => '<button type="button" data-mw-status="' + key + '">' + icon(svg) + e(t(label)) + '</button>').join('') + '</div>' : '') +
             '<div class="mw-actions">' + (model.flexible || model.inspectRoute || !canAct ? '<button type="button" class="lm-action" data-mw-terms="' + e(row._key) + '">' +
             e(t('mwTerms')) + '</button>' : '') +
-            (canAct ? '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>' : '') + '</div>'  + '</article>';
+            (canAct ? (statuses.length ? '<div class="mw-split-action"><button type="button" class="mw-split-info" data-mw-status="'+e(statuses.join(','))+'" aria-label="'+e(statusNames)+'" title="'+e(statusNames)+'">'+statuses.map((key)=>icon(statusIcons[key])).join('')+'</button><button type="button" class="lm-action lm-action-primary" data-mw-confirm="'+e(row._key)+'">'+e(t(action))+'</button></div>' :
+             '<button type="button" class="lm-action lm-action-primary" data-mw-confirm="' + e(row._key) + '">' + e(t(action)) + '</button>') : '') + '</div>'  + '</article>';
     }
 
     // Score each phase within its own scale, then blend only comparable offers.

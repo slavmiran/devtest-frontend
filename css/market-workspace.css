@@ -565,3 +565,10 @@ button.mwx-pro-tag { display: inline-flex; gap: 6px; align-items: center; border
 .mw-deal-sheet .lm-sheet { padding: 8px 0 0 !important; }
 .mwx-pay-value { margin: 0 !important; display: flex !important; }
 .mwx-pay-value b { flex: none; }
+
+.mw-actions > .mw-split-action { display: flex; flex: 1.7; min-width: 0; align-self: stretch; overflow: hidden; border-radius: 10px; background: var(--accent-primary); }
+.mw-split-action > .mw-split-info { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 42px; padding: 0 7px; border: 0; border-inline-end: 1px solid rgba(255,255,255,.3); background: transparent; color: white; }
+.mw-split-action > .mw-split-info svg { width: 15px; height: 15px; flex: none; }
+.mw-split-action > [data-mw-confirm] { flex: 1; min-width: 0; min-height: 40px; margin: 0; border: 0; border-radius: 0; padding: 5px 6px; line-height: 1.15; white-space: normal; }
+.mw-status-explanation + .mw-status-explanation { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.mw-status-explanation p { margin: 4px 0 10px; }

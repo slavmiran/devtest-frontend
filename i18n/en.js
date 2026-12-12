@@ -6253,6 +6253,8 @@ Object.assign(window.I18NEN, {
     "mwStepProof": "Screenshots",
     "mwBountyBreakdown": "{owner} from the owner · up to {grant} from the grant",
     "mwAuto": "Auto-accept",
+    "mwStatusTitle": "Joining conditions",
+    "mwQueueStatus": "Pace queue",
     "mwSchedule": "Scheduled",
     "mwAutoHint": "Eligible requests can be accepted automatically. Installation starts in the available window.",
     "mwScheduleHint": "Installation opens in the project’s scheduled window. Check the terms before joining.",

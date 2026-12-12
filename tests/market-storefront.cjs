@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const {marketFixture}=require('./fixtures/live-market-fixture.cjs');
-const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-pro-editor-20261212');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-split-status-20261212');fs.mkdirSync(out,{recursive:true});
 function decorate(row){return {...row,package_name:'com.example.notes',icon_url:'https://cdn.fixture/icon.svg',
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
  screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
@@ -128,16 +128,35 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.match(await live.locator('.mw-track').innerText(),/Сценарий|Scenario/);
   assert.equal(await live.locator('.mw-bridge-label').count(),1);
   assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms]').count(),0);
-  assert.equal(await live.locator('.mw-status button').count(),2);
+  assert.equal(await live.locator('[data-mw-status] svg').count(),2);
   assert.equal(await live.locator('.mw-rep-bars i').count(),3);
-  assert(await live.locator('.mw-status').evaluate(node=>node.nextElementSibling.matches('.mw-actions')));
+  assert.equal(await live.locator('.mw-status').count(),0);
   assert(await market.locator('.mw-card').count()<=15,'Offers are revealed in batches');
+  const statusVariants=await page.evaluate(()=>{
+   const make=(offer,contract=false)=>{
+    const row={_kind:'live',_key:'app:900',name:'Example'};
+    const model=MarketWorkspace.recommendation(row,[offer],{view:{},mode:contract?'contracts':'mutual',projects:[]});
+    return MarketWorkspace.appCard(row,model,{mode:contract?'contracts':'mutual',owner:{},projects:[{id:1}],available:true});
+   };
+   const base={campaign_id:1,offer_type:'mutual',source:'link',ready:true};
+   return [make({...base,instant_install:true}),make(base),make({...base,instant_install:true,scheduled_cooldown:true}),make({...base,scheduled_cooldown:true}),make({...base,offer_type:'contract'},true)];
+  });
+  assert.match(statusVariants[0],/data-mw-status="auto"/);
+  assert.match(statusVariants[1],/data-mw-status="approval"/);
+  assert.match(statusVariants[2],/data-mw-status="auto,schedule"/);
+  assert.match(statusVariants[3],/data-mw-status="approval,schedule"/);
+  assert.doesNotMatch(statusVariants[4],/data-mw-status/);
   const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
   assert.equal(new Set(keys).size,keys.length);
   assert((await market.locator('.mw-card').first().boundingBox()).y < 500);
   await fits();
   if(width===390){await market.locator('[data-mw-phase=live]').click();await shot('market');await market.locator('[data-mw-phase=all]').click();}
-  await live.locator('[data-mw-status=auto]').click();
+  const beforeStatus=dealReads.length;
+  await live.locator('[data-mw-status]').click();
+  assert.equal(await page.locator('.mw-status-explanation').count(),2);
+  assert.equal(dealReads.length,beforeStatus,'Status info does not initiate exchange');
+  await shot('status-info');
+  assert.match(await page.locator('.mw-status-explanation').first().innerText(),/Автопринятие|Auto-accept/);
   await page.keyboard.press('Escape');
   await live.locator('[data-mw-rep]').click();
   assert.match(await page.locator('.mw-rep-sheet').innerText(),/Alex Morgan\s+@developer/);

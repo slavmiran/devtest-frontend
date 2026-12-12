@@ -41,3 +41,7 @@ campaign changes, and returning to symmetric terms removes the individual paymen
 from the active proposal. See the [approved PRO reference](MARKET_PRO_EDITOR.md). The app overview links
 to the owner’s public Telegram profile when a username is available and shows
 Google Play and DevTestHub statistics in separate views.
+
+Mutual offer cards present the admission mode in an independent information
+segment of the primary action. Scheduled installation is shown alongside it
+when the feed provides that status. The detail sheet keeps both meanings visible.

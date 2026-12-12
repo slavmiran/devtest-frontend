@@ -375,8 +375,9 @@
      '<span>'+e(ruLabel('Экономика','Economy'))+'<small>'+e(paymentLabel())+'</small></span><i aria-hidden="true">›</i></button>':'';
     var admission=t(options.mode==='instant'&&!explicit()?'mwAuto':'mwByApproval');
     var route=options.market_routes?.find(function(item){return Number(item.campaign_id)===Number(cfg.target.campaign_id);});
-    var schedule=cfg.queue_expected||route?.scheduled_cooldown?ruLabel('Установка по расписанию','Scheduled installation'):'';
-    var admit=market?'<button type="button" class="mwx-admit" data-mw-admit>'+LiveDealForm.icon(schedule?'clock':options.mode==='instant'&&!explicit()?'bolt':'user')+
+    var schedule=cfg.queue_expected?t('mwQueueStatus'):route?.scheduled_cooldown?t('mwSchedule'):'';
+    var admit=market?'<button type="button" class="mwx-admit" data-mw-admit>'+(window.MarketWorkspace?MarketWorkspace.icon(options.mode==='instant'&&!explicit()?'bolt':'approval'):LiveDealForm.icon(options.mode==='instant'&&!explicit()?'bolt':'user'))+
+     (schedule&&window.MarketWorkspace?MarketWorkspace.icon(cfg.queue_expected?'clock':'schedule'):'')+
      '<span>'+e([admission,schedule].filter(Boolean).join(' · '))+'</span></button>':'';
     var label=busy?'lcgSaving':options.offer?'ldCounterSend':options.mode==='instant'&&!explicit()?'mwJoin':'mwPropose';
     var submit='<button type="button" class="lm-action lm-action-primary" data-ld-send'+(!valid()||busy?' disabled':'')+'>'+e(t(label==='mwJoin'?'lmInstall':label==='mwPropose'?'lmRequest':label))+'</button>';

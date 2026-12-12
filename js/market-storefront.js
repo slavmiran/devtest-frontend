@@ -378,7 +378,13 @@
         }
         if(d.mwRep){var row=activeOfferRows.get(d.mwRep);if(row)MarketWorkspace.showReputation(reputationOwner(row),contribution(row));return;}
         if(d.mwTerms||d.mwConfirm){openWorkspaceOffer(d.mwTerms||d.mwConfirm,!!d.mwTerms,button);return;}
-        if(d.mwStatus){var auto=d.mwStatus==='auto';U.sheet(t(auto?'mwAuto':'mwSchedule'),'<p class="lm-caption">'+e(t(auto?'mwAutoHint':'mwScheduleHint'))+'</p>',{presentation:'dialog'});return;}
+        if(d.mwStatus){
+            var statusKeys={auto:['mwAuto','mwAutoHint'],approval:['mwByApproval','mwApprovalHint'],schedule:['mwSchedule','mwScheduleHint'],queue:['mwQueueStatus','ldxQueueNotice']};
+            var details=d.mwStatus.split(',').filter(function(key){return statusKeys[key];}).map(function(key){
+                var item=statusKeys[key];return '<section class="mw-status-explanation"><strong>'+e(t(item[0]))+'</strong><p>'+e(t(item[1]))+'</p></section>';
+            }).join('');
+            U.sheet(t('mwStatusTitle'),details,{presentation:'dialog'});return;
+        }
         if('mwNewProject' in d){if(typeof window.switchTab==='function')switchTab('projects');if(typeof window.openAddProjectChooser==='function')window.openAddProjectChooser();return;}
         if('mwLoadGuests' in d){showGuests();return;}
         if('mwMore' in d){var shown=Number(root.querySelector('.mw-offer-list header span')?.textContent);if(visibleOffers>=shown)LiveMarket.more();visibleOffers+=pageSize;paint();return;}
