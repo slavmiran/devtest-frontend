@@ -188,7 +188,9 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    await shot('pro-full');
    await page.setViewportSize({width,height:844});
   }
+  assert.match(await panel.locator('[data-mw-impression] small').innerText(),/По желанию|Optional/);
   await panel.locator('[data-mw-money]').click();
+  assert.match(await page.locator('.mwx-money').innerText(),/Возможное вознаграждение мне|Potential reward to me/);
   await shot('pro-economy');
   await page.keyboard.press('Escape');
   assert.equal(await panel.locator('[data-mwx-mode=pro]').getAttribute('aria-pressed'),'true');
@@ -212,6 +214,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await panel.locator('[data-mwx-pay=request]').click();
   assert.equal(await panel.locator('[data-ld-send]').isDisabled(),false);
   assert.match(await panel.locator('.mwx-scene-cost b').innerText(),/\+30/);
+  assert.match(await panel.locator('.mwx-scene-cost').innerText(),/из индивидуальной доплаты|from individual payment/);
+  await panel.locator('[data-mw-money]').click();
+  assert.match(await page.locator('.mwx-money').innerText(),/одна выплата|one payment/i);
+  await page.keyboard.press('Escape');
   assert.equal(dealReads.length,readsBefore,'Changing modes, return campaign and payment reuses signed options');
   if(width===390){
    await page.setViewportSize({width,height:1510});

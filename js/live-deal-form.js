@@ -139,7 +139,7 @@
   const scenes='<section class="mwx-card mwx-scenes">'+header(local('Сценарии','Scenarios'),s.pro?proTag:'')+
    (scenesAvailable?scene('target',target,targetScenes,doLabel)+scene('proposer',peer,ownScenes,returnLabel):
     '<b>'+e(local('Без сценариев','No scenarios'))+'</b>')+
-   (s.scenePay&&s.scenePay!==local('Без доплаты','No extra pay')?'<div class="mwx-scene-cost"><span>'+e(local('Компенсация за сценарий','Scenario compensation'))+
+   (s.scenePay&&s.scenePay!==local('Без доплаты','No extra pay')?'<div class="mwx-scene-cost"><span>'+e(s.sceneFromBonus?local('Компенсация из индивидуальной доплаты','Compensation from individual payment'):local('Компенсация за сценарий','Scenario compensation'))+
     '</span><b class="mwx-pay '+(s.scenePay.startsWith('+')?'is-in':'is-out')+'">'+e(s.scenePay)+'</b></div>':'')+'</section>';
   const daysLabel=(days)=>window.MarketWorkspace?MarketWorkspace.dayLabel(days):t('mwDays',{n:days});
   const reports=(side,route,days)=>'<div data-mw-report-track="'+side+'">'+calendar(route,days).map((d)=>'<b>D'+d+'</b>').join('')+'</div>';

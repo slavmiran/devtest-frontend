@@ -328,7 +328,7 @@
     if(alternatives)editorCfg={...editorCfg,target_routes:alternatives.routes};
     var editor=LiveDealForm.html({cfg:editorCfg,options:options,pro:pro,bonus:bonus,pay:pay,
      ours:alternatives?.own||ours,selected:selected,target:target,peer:peer,termState:market?termState:null,market:market,
-     scenePay:market?scenePayLabel():'',proSources:alternatives?.proSources,proTargetRoutes:alternatives?.proTargetRoutes,
+     scenePay:market?scenePayLabel():'',sceneFromBonus:market&&!individualExtra()&&pro&&bonus>0&&!!scenarioActivity(cfg.target,target)!==!!scenarioActivity(selected,peer),proSources:alternatives?.proSources,proTargetRoutes:alternatives?.proTargetRoutes,
      proPeerRoutes:alternatives?.proPeerRoutes,needsPro:pro&&!ours.some(compatible),
      proTerm:!pro&&cfg.pro_available&&(editorCfg.target.min_days!==cfg.target.min_days||editorCfg.target.max_days!==cfg.target.max_days)});
     var multiple=(cfg.target_routes||[]).length>1;
@@ -339,11 +339,11 @@
     var overviewBtn='<button type="button" class="mwx-icon mwx-overview'+(multiple?' has-layers':'')+'" data-mw-overview aria-label="'+e(ruLabel('Обзор приложения','App overview'))+'">'+(window.LiveDealForm.icon?LiveDealForm.icon('app'):'')+(multiple?'<i>'+LiveDealForm.icon('layers')+'</i>':'')+'</button>';
     var party=market?'<section class="mwx-party"><div class="mwx-partner">'+partnerIcon+'<div><strong class="notranslate">'+e(cfg.target_name||options.target_name||t('lmProject'))+'</strong><small>'+e(phaseLabel)+(campaignCount>1?' · '+campaignCount+' '+(window.lang==='ru'?'кампании':'campaigns'):'')+'</small></div>'+overviewBtn+'</div><div class="mwx-own"><span>'+e(ruLabel('Мой проект','My project'))+'</span><button type="button" data-ld-own><b class="notranslate">'+e(cfg.proposer_name||t('lmProject'))+'</b><span aria-hidden="true">▾</span></button></div></section>':'';
     var impressionInfo=[cfg.target.impression,selected?.impression].filter(function(value){return value?.mode&&value.mode!=='off';});
-    var impressionBonus=Math.max(0,...impressionInfo.map(function(value){return Number(value.bonus)||0;}));
+    var modes=Array.from(new Set(impressionInfo.map(function(value){return value.mode;})));
+    var status=modes.includes('mutual')?(modes.includes('voluntary')?ruLabel('Взаимный · по желанию','Mutual · optional'):ruLabel('Взаимный','Mutual')):
+     modes.includes('voluntary')?ruLabel('По желанию','Optional'):ruLabel('Отключён','Off');
     var impression=market&&impressionInfo.length?'<button type="button" class="mwx-pill" data-mw-impression>'+LiveDealForm.icon('star')+
-     '<span>'+e(ruLabel('Оценка и отклик','Ratings and response'))+'<small>'+e(impressionBonus?
-      ruLabel('Бонус до +','Bonus up to +')+n(impressionBonus,0)+' $BUST':impressionInfo.some(function(value){return value.mode==='mutual';})?
-      ruLabel('Взаимный отклик','Mutual response'):ruLabel('Добровольный отклик','Voluntary response'))+'</small></span></button>':'';
+     '<span>'+e(ruLabel('Оценка и отклик','Ratings and response'))+'<small>'+e(status)+'</small></span></button>':'';
     var money=market?'<button type="button" class="mwx-pill" data-mw-money>'+LiveDealForm.icon('wallet')+
      '<span>'+e(ruLabel('Экономика','Economy'))+'<small>'+e(paymentLabel())+'</small></span><i aria-hidden="true">›</i></button>':'';
     var admission=t(options.mode==='instant'&&!explicit()?'mwAuto':'mwByApproval');
@@ -457,11 +457,20 @@
     var lines='<div class="mwx-money">'+
      row(ruLabel('Контрольные отчёты','Checkpoint reports'),LiveDealForm.calendar(cfg.target,target.days).length+' / '+LiveDealForm.calendar(selected,peer.days).length)+
      row(ruLabel('Сумма резерва','Reserve total'),ruLabel('Определяется при принятии','Calculated at acceptance'));
-    if(bill.amount)lines+=row(ruLabel('Компенсация за сценарий','Scenario compensation'),scenePayLabel());
+    if(bill.amount){
+     var fromBonus=pro&&bonus>0&&!individualExtra();
+     lines+=row(fromBonus?ruLabel('Компенсация за сценарий из индивидуальной доплаты','Scenario compensation from individual payment'):ruLabel('Компенсация за сценарий','Scenario compensation'),scenePayLabel());
+     if(fromBonus)lines+='<p>'+e(ruLabel('Это одна выплата. Отдельная индивидуальная доплата не добавляется.','This is one payment. No separate individual payment is added.'))+'</p>';
+    }
     if(individualExtra())lines+=row(ruLabel('Индивидуальная доплата','Individual payment'),(pay==='offer'?'−':'+')+n(bonus,0)+' $BUST');
-    var rewards=[cfg.target.impression,selected?.impression].filter(function(value){return value?.mode==='voluntary'&&Number(value.bonus)>0;});
-    if(rewards.length)lines+=row(ruLabel('Возможные бонусы за отклик','Potential response bonuses'),
-     rewards.map(function(value){return '+'+n(value.bonus,0)+' $BUST';}).join(' / '));
+    [cfg.target.impression,selected?.impression].forEach(function(value,index){
+     if(value?.mode==='voluntary'&&Number(value.bonus)>0){
+      var direction=index===0?ruLabel('Возможное вознаграждение мне','Potential reward to me'):
+       ruLabel('Возможное вознаграждение партнёру','Potential reward to partner');
+      lines+=row(direction,'+'+n(value.bonus,0)+' $BUST');
+     }
+    });
+    lines+='<p>'+e(ruLabel('Бонус за отклик возможен при выполнении условий, он не уменьшает обязательный резерв.','A response bonus is conditional and does not reduce the required reserve.'))+'</p>';
     if(bill.invalid)lines+='<p class="lm-error">'+e(t('ldErr_scenario_bonus_direction'))+'</p>';
     lines+='<p>'+e(t('ldMoneyAtAccept'))+'</p></div>';
     openDialog(ruLabel('Экономика взаимки','Exchange economy'),lines);
@@ -474,7 +483,7 @@
      return '<p><strong>'+e(label)+'</strong> · '+e(mode)+(Number(info.bonus)>0?' · '+e(ruLabel('Бонус до +','Bonus up to +')+n(info.bonus,0)+' $BUST'):'')+'</p>';
     }
     openDialog(ruLabel('Оценка и отклик','Ratings and response'),detail(cfg.target,ruLabel('Я выполняю','I do'))+
-     detail(selected,ruLabel('В ответ','In return'))+'<p>'+e(ruLabel('Оценка относится к проекту в DevTestHub.','The rating is for the project in DevTestHub.'))+'</p>');
+     detail(selected,ruLabel('В ответ','In return'))+'<p>'+e(ruLabel('Это внутренняя оценка опыта в DevTestHub. Отклик должен отражать реальный опыт участника.','This is an internal DevTestHub experience rating. The response should reflect the participant’s actual experience.'))+'</p>');
    }
    function openOverview(){
     var profile=options.appProfile||{};
