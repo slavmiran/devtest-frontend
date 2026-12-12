@@ -46,7 +46,7 @@
         if (state.loading && append) return;
         if(controller)controller.abort();controller=new AbortController();
         var query=JSON.stringify([state.tab,state.country,state.source,state.term,state.kd,state.tier,state.instant,state.contracts,state.reviews,state.reviewFilter,state.search,state.content,state.scenario,state.league,state.offerMode,state.minReliability,state.minKarma,state.minContribution,state.ownerActivity]);
-        if(state.query!==query){state.offset=0;state.query=query;state.inactiveLoaded=false;append=false;}
+        if(state.query!==query){state.offset=0;state.queue=[];state.ranking=[];state.query=query;state.inactiveLoaded=false;append=false;}
         var params=new URLSearchParams({init_data:auth,tab:state.tab,offset:append?state.offset:0,limit:30});
         if(window.MarketStorefront)params.delete('tab');
         if(window.MarketStorefront&&state.offerMode)params.set('offer_mode',state.offerMode);if(state.search)params.set('search',state.search);if(state.content)params.set('content_type',state.content);if(state.scenario)params.set('scenario_only','true');if(state.league)params.set('tier_group',state.league);

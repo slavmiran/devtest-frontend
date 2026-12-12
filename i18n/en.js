@@ -6283,6 +6283,10 @@ Object.assign(window.I18NEN, {
     "mwScenarioAvailable": "Scenario available",
     "mwCampaignInfoTitle": "Campaign terms",
     "mwCommonTerms": "Shared terms",
+    "mwClosedTesting": "Closed testing",
+    "mwGuestEmpty": "No guest projects yet",
+    "mwGuestDemo": "Test demo projects",
+    "mwMoreOffers": "Show more offers",
     "mwClosedBridge": "Exchange available for closed testing",
     "mwCampaignInfo": "This project has multiple campaigns. Available durations, scenarios and install methods depend on the selected route and your projects' compatibility.",
     "mwYourProject": "Your project"

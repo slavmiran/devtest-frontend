@@ -6299,6 +6299,10 @@ Object.assign(window.I18NRU, {
     "mwScenarioAvailable": "Доступен сценарий",
     "mwCampaignInfoTitle": "Условия кампаний",
     "mwCommonTerms": "Общие условия",
+    "mwClosedTesting": "Закрытое тестирование",
+    "mwGuestEmpty": "Гостевых проектов пока нет",
+    "mwGuestDemo": "Демонстрационные проекты Test",
+    "mwMoreOffers": "Показать ещё предложения",
     "mwClosedBridge": "Доступен обмен для закрытого тестирования",
     "mwCampaignInfo": "У проекта несколько кампаний. Доступные сроки, сценарии и способы установки зависят от выбранного маршрута и совместимости ваших проектов.",
     "mwYourProject": "Ваш проект"

@@ -130,18 +130,14 @@
    if(allowed.size)cfg.target_routes=(cfg.target_routes||[]).filter(function(r){return allowed.has(Number(r.campaign_id));}).map(function(r){
     var offer=allowed.get(Number(r.campaign_id));
     var pair=(offer.matching_projects||[]).find(function(p){return p.id===Number(options.proposer_app_id);});
-    var forProject=Number(r.campaign_id)===Number(cfg.target.campaign_id)||!!pair||cfg.proposer_phase!=='live';
-    return Object.assign({},r,{activity:Number(r.campaign_id)===Number(cfg.target.campaign_id)?cfg.target.activity:offer.activity,available:offer.available!==false&&forProject,
-     sources:pair?.sources||[],min_days:pair?.low??offer.min_days,max_days:pair?.high??offer.max_days});
+    var forProject=offer.kind!=='closed_bridge'||Number(r.campaign_id)===Number(cfg.target.campaign_id)||cfg.proposer_phase!=='live';
+    return Object.assign({},r,{activity:Number(r.campaign_id)===Number(cfg.target.campaign_id)?(cfg.target.activity||offer.activity):offer.activity,available:offer.available!==false&&forProject,
+     sources:pair?.sources||offer.allowed_sources||[offer.source||'link'],min_days:pair?.low??offer.min_days,max_days:pair?.high??offer.max_days});
    });
    cfg.target.market_phase=cfg.target_phase;
    (cfg.proposer_campaigns||[]).forEach(function(c){c.market_phase=cfg.proposer_phase;});
   }
   decorate();
-  if(market)(cfg.target_routes||[]).slice(0,4).forEach(function(route){
-   if(Number(route.campaign_id)&&Number(route.campaign_id)!==Number(cfg.target.campaign_id))
-    readOptions({market:true,target_app_id:options.target_app_id,proposer_app_id:options.proposer_app_id,campaign_id:route.campaign_id}).catch(function(){});
-  });
   var requested={};
   if(!options.offer&&Number.isInteger(options.days)&&options.days>=Number(cfg.target.min_days)&&options.days<=Number(cfg.target.max_days))requested.days=options.days;
   if(!options.offer&&cfg.target.sources.includes(options.source))requested.source=options.source;
@@ -265,10 +261,6 @@
      var next=await readOptions({market:options.market,target_app_id:options.target_app_id,proposer_app_id:app||options.proposer_app_id,
       campaign_id:campaign||alternative?.campaign_id||options.campaign_id});
      if(actor!==U.auth()||!layer.isConnected)return;
-     if(next.compatibility==='locked'){
-      if(window.showToast)window.showToast(t('ldNoMirror'));
-      return;
-     }
      cfg=next;
      options.proposer_app_id=app||options.proposer_app_id;
      decorate();

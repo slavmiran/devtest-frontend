@@ -27,3 +27,9 @@ lookups and reuses the target project data while checking multiple own projects.
 Browser regression checks are in `tests/market-storefront.cjs` and
 `tests/live-deals.cjs`. They use fixtures, including different routes and
 disjoint duration ranges, in RU and EN at 360, 390 and 430 pixels.
+
+The All Projects view shows ranges across the Live campaigns. The 14-day bridge
+can represent the offer when a Closed Testing project is explicitly selected. The
+main list reveals eight offers at a time and fetches further Live pages on request.
+Guest projects open in a separate sheet. The Phase-2 Test hostname displays
+labeled examples when its guest list is empty.

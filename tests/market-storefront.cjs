@@ -64,6 +64,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
     return route.fulfill({json:data});
    }
    if(/^\/api\/(feed\/(mutual|bounty)\/|guest-apps$)/.test(url.pathname)){feedReads.push(url.pathname);assert.equal(url.searchParams.get('init_data'),'signed-fixture','Legacy market reads must carry the signed actor');}
+   if(url.pathname==='/api/guest-apps')return route.fulfill({json:{status:'success',items:[{id:'4c3e5189-c424-4929-ab2e-63adf648cd39',name:'Guest Notes',package_name:'com.example.guest'}],total:1}});
    if(url.pathname.startsWith('/api/'))return route.fulfill({json:{status:'success',projects:[],tests:[],result:[],countries:[]}});
    if(url.hostname!=='fixture.local')return route.fulfill({contentType:'application/javascript',body:''});
    const file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));assert(file.startsWith(root+path.sep));
@@ -129,6 +130,8 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms]').count(),0);
   assert.equal(await live.locator('.mw-status button').count(),2);
   assert.equal(await live.locator('.mw-rep-bars i').count(),3);
+  assert(await live.locator('.mw-status').evaluate(node=>node.nextElementSibling.matches('.mw-actions')));
+  assert(await market.locator('.mw-card').count()<=8,'Offers are revealed in batches');
   const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
   assert.equal(new Set(keys).size,keys.length);
   assert((await market.locator('.mw-card').first().boundingBox()).y < 500);
@@ -149,22 +152,24 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.locator('[data-mw-edit]').click();
   assert.equal(await page.locator('.mw-deal-summary').count(),0);
   assert.equal(await page.locator('[data-ld-range=target]').count(),1);
-  await page.locator('[data-ld-day=target]').fill('21');
-  await page.locator('[data-ld-day=target]').blur();
-  assert.match(await page.locator('[data-mw-deal-total]').innerText(),/21/);
-  await page.locator('[data-ld-day=target]').fill('19');
-  await page.locator('[data-ld-day=target]').blur();
-  assert.match(await page.locator('[data-mw-deal-total]').innerText(),/19/);
+  await page.locator('[data-ld-range=target]').fill('21');
+  assert.match(await page.locator('[data-mw-day-edit]').innerText(),/21/);
+  await page.locator('[data-ld-range=target]').fill('19');
+  assert.match(await page.locator('[data-mw-day-edit]').innerText(),/19/);
   await page.locator('[data-ld-source=target][data-value=web]').click();
-  await page.waitForFunction(()=>document.querySelector('.ldx-track')?.textContent.includes('Accessibility walkthrough'));
+  await page.waitForFunction(()=>document.querySelector('[data-ld-route-select]')?.value==='201');
   assert.equal(await page.locator('[data-ld-source=target][data-value=web]').getAttribute('aria-checked'),'true');
-  assert.match(await page.locator('.ldx-track').innerText(),/Accessibility walkthrough/);
+  assert.match(await page.locator('[data-ld-route-select] option:checked').innerText(),/Accessibility walkthrough/);
   await page.locator('.lm-sheet-body').evaluate(node=>{node.scrollTop=0;});
   await fits();await shot('terms');
-  await page.locator('.mw-route-options').first().scrollIntoViewIfNeeded();
+  await page.locator('[data-ld-route-select]').scrollIntoViewIfNeeded();
   await shot('scenario-options');
   await page.locator('.mw-deal-sheet [data-lm-close]').click();
   await page.evaluate(()=>scrollTo(0,0));
+  await market.locator('.mw-secondary > summary').click();
+  await market.locator('[data-mw-load-guests]').click();
+  await page.locator('.lm-sheet .mk-guest-card').getByText('Guest Notes').waitFor();
+  await page.keyboard.press('Escape');
   const requestsBeforeProjectChange=queries.length;
   await market.locator('[data-mw-project-context]').selectOption('42');
   assert.equal(await market.locator('.mw-project-icon img').count(),1);
