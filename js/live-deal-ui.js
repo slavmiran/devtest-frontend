@@ -498,40 +498,45 @@
     return labels.join(' · ')||ruLabel('Отчёты и резерв','Reports and reserve');
    }
    function openMoney(){
-    var bill=clearing();
+    var bill=clearing(), a=scenarioActivity(cfg.target,target), b=scenarioActivity(selected,peer);
     function row(label,value){return '<div class="mwx-money-row"><span>'+e(label)+'</span><b>'+e(value)+'</b></div>';}
-    var lines='<div class="mwx-money">'+
-     row(ruLabel('Контрольные отчёты','Checkpoint reports'),ruLabel('Я: ','Me: ')+LiveDealForm.calendar(cfg.target,target.days).length+' · '+ruLabel('Партнёр: ','Partner: ')+(selected?LiveDealForm.calendar(selected,peer.days).length:ruLabel('нет кампании','no campaign')))+
-     row(ruLabel('Сумма резерва','Reserve total'),ruLabel('Определяется при принятии','Calculated at acceptance'));
+    function scenarioCost(activity){return activity&&window.LiveScenarioEditor?LiveScenarioEditor.cost(activity):null;}
+    function scenarioDetail(activity,label){
+     var c=scenarioCost(activity); if(!c)return '';
+     var parts=[ruLabel('Бонус владельца: ','Owner bonus: ')+n(Number(activity.owner_bonus_bust||0),0),ruLabel('Артефакты: ','Artifacts: ')+n(c.artifacts,0)];
+     return row(label,n(c.total,0)+' $BUST')+'<p>'+e(parts.join(' + ')+' $BUST'+(c.rounds>1?' · '+ruLabel('повторов: ','iterations: ')+c.rounds:''))+'</p>';
+    }
+    var lines='<div class="mwx-money">';
+    if(cfg.target_phase==='live'&&cfg.proposer_phase==='live'&&selected){
+     var myReports=Math.max(0,LiveDealForm.calendar(cfg.target,target.days).length-1), partnerReports=Math.max(0,LiveDealForm.calendar(selected,peer.days).length-1);
+     lines+=row(ruLabel('Мои отчёты: возможная награда','My reports: potential reward'),'+'+n(myReports*5,0)+' $BUST');
+     lines+=row(ruLabel('Отчёты партнёра: мой резерв','Partner reports: my reserve'),'−'+n(partnerReports*10,0)+' $BUST');
+     var netReports=myReports*5-partnerReports*10;
+     lines+=row(ruLabel('Разница по отчётам при выполнении','Net reports if completed'),(netReports>0?'+':netReports<0?'−':'')+n(Math.abs(netReports),0)+' $BUST');
+     var userPaysScenario=bill.amount&&bill.from===(cfg.actor_target_owner?'target':'proposer');
+     var extraPay=individualExtra()&&pay==='offer'?Number(bonus):0;
+     lines+=row(ruLabel('Оценка моего резерва: отчёты и доплаты','Estimated my reserve: reports and payments'),n(partnerReports*10+(userPaysScenario?Number(bill.amount):0)+extraPay,0)+' $BUST');
+     lines+='<p>'+e(ruLabel('D1 бесплатен. За каждый следующий отчёт владелец резервирует 10 $BUST: 5 получает тестер, 5 сжигаются после подтверждения.','D1 is free. The owner reserves 10 $BUST for each later report: 5 goes to the tester and 5 is burned upon approval.'))+'</p>';
+    }else lines+='<p>'+e(ruLabel('Стоимость отчётов зависит от доступного бесплатного места моста на момент принятия.','Report cost depends on bridge free-seat availability at acceptance.'))+'</p>';
+    lines+=scenarioDetail(a,ruLabel('Сценарий, который я выполняю','Scenario I perform'))+scenarioDetail(b,ruLabel('Встречный сценарий','Return scenario'));
     if(bill.amount){
      var fromBonus=pro&&bonus>0&&!individualExtra();
-     lines+=row(fromBonus?ruLabel('Компенсация за сценарий из индивидуальной доплаты','Scenario compensation from individual payment'):ruLabel('Компенсация за сценарий','Scenario compensation'),scenePayLabel());
-     if(fromBonus)lines+='<p>'+e(ruLabel('Это одна выплата. Отдельная индивидуальная доплата не добавляется.','This is one payment. No separate individual payment is added.'))+'</p>';
+     lines+=row(fromBonus?ruLabel('Согласованная доплата за сценарий','Agreed scenario payment'):ruLabel('Разница стоимости сценариев','Difference between scenario costs'),scenePayLabel());
+     lines+='<p>'+e(fromBonus?ruLabel('Это одна выплата: индивидуальная доплата заменяет автоматическую разницу и не начисляется повторно.','This is one payment: the individual payment replaces the automatic difference and is not charged twice.'):ruLabel('Это разница полных стоимостей двух сценариев, а не дополнительный бонус сверх них.','This is the difference between the full costs of the scenarios, not an additional bonus.'))+'</p>';
     }
     if(individualExtra())lines+=row(ruLabel('Индивидуальная доплата','Individual payment'),(pay==='offer'?'−':'+')+n(bonus,0)+' $BUST');
-    [cfg.target.impression,selected?.impression].forEach(function(value,index){
-     if(value?.mode==='voluntary'&&Number(value.bonus)>0){
-      var direction=index===0?ruLabel('Возможное вознаграждение мне','Potential reward to me'):
-       ruLabel('Возможное вознаграждение партнёру','Potential reward to partner');
-      lines+=row(direction,'+'+n(value.bonus,0)+' $BUST');
-     }
-    });
-    lines+='<p>'+e(ruLabel('Бонус за отклик возможен при выполнении условий, он не уменьшает обязательный резерв.','A response bonus is conditional and does not reduce the required reserve.'))+'</p>';
+    [cfg.target.impression,selected?.impression].forEach(function(value,index){if(value?.mode!=='off'&&Number(value?.bonus)>0)lines+=row(index===0?ruLabel('Бонус мне за отклик','My response bonus'):ruLabel('Бонус партнёру за отклик','Partner response bonus'),(index===0?'+':'−')+n(value.bonus,0)+' $BUST');});
     if(bill.invalid)lines+='<p class="lm-error">'+e(t('ldErr_scenario_bonus_direction'))+'</p>';
-    lines+='<p>'+e(ruLabel('При принятии предложения платформа проверяет и резервирует средства для обязательств обеих сторон.','When the proposal is accepted, the platform checks and reserves funds for both parties’ obligations.'))+'</p></div>';
+    lines+='<p>'+e(ruLabel('Это предварительный расчёт по выбранным условиям. Доступность средств и окончательный резерв проверяются при принятии.','This is an estimate based on the selected terms. Available funds and the final reserve are checked at acceptance.'))+'</p></div>';
     openDialog(ruLabel('Экономика взаимки','Exchange economy'),lines);
    }
    function openImpression(){
     function detail(route,label){
      var info=route?.impression||{};
-     var mode=!route?ruLabel('Кампания не подобрана','No campaign selected'):!route.impression?ruLabel('Данные недоступны','Data unavailable'):
-      info.mode==='mutual'?ruLabel('Взаимный отклик','Mutual response'):info.mode==='voluntary'?
-      ruLabel('Добровольный отклик','Voluntary response'):ruLabel('Отклик отключён','Response is off');
-     return '<p><strong>'+e(label)+'</strong> · '+e(mode)+(Number(info.bonus)>0?' · '+e(ruLabel('Бонус до +','Bonus up to +')+n(info.bonus,0)+' $BUST'):'')+'</p>';
+     var mode=!route?ruLabel('Кампания не подобрана','No campaign selected'):!route.impression?ruLabel('Данные недоступны','Data unavailable'):info.mode==='mutual'?ruLabel('Обязательный взаимный отклик','Mutual response required'):info.mode==='voluntary'?ruLabel('По желанию','Optional'):ruLabel('Отключён','Off');
+     return '<div class="mwx-money-row"><span>'+e(label)+'</span><b>'+e(mode)+'</b></div>'+(info.mode!=='off'&&Number(info.bonus)>0?'<p>'+e(ruLabel('Бонус за текстовый отклик: до +','Text response bonus: up to +')+n(info.bonus,0)+' $BUST')+'</p>':'');
     }
-    openDialog(ruLabel('Оценка и отклик','Ratings and response'),detail(cfg.target,ruLabel('Я выполняю','I do'))+
-     detail(selected,ruLabel('В ответ','In return'))+
-     ((!selected||!compatible(selected))&&cfg.target.impression?.mode==='mutual'?'<p class="mwx-money-note">'+e(ruLabel('Для взаимного отклика нужна совместимая кампания с взаимным откликом у обеих сторон.','Mutual responses require compatible campaigns with mutual responses on both sides.'))+'</p>':'')+'<p>'+e(ruLabel('Это внутренняя оценка опыта в DevTestHub. Отклик должен отражать реальный опыт участника.','This is an internal DevTestHub experience rating. The response should reflect the participant’s actual experience.'))+'</p>');
+    openDialog(ruLabel('Оценка и отклик','Ratings and response'),'<div class="mwx-money">'+detail(cfg.target,ruLabel('Я о проекте партнёра','Me about the partner'))+detail(selected,ruLabel('Партнёр о моём проекте','Partner about my project'))+((!selected||!compatible(selected))&&cfg.target.impression?.mode==='mutual'?'<p class="mwx-money-note">'+e(ruLabel('Для взаимного отклика нужна совместимая кампания с взаимным откликом у обеих сторон.','Mutual responses require compatible campaigns with mutual responses on both sides.'))+'</p>':'')+'<p>'+e(ruLabel('Это внутренняя оценка опыта в DevTestHub. Отклик должен отражать реальный опыт участника.','This is an internal DevTestHub experience rating. The response should reflect the participant’s actual experience.'))+'</p></div>');
    }
    function openOverview(){
     var profile=options.appProfile||{};
@@ -543,8 +548,8 @@
     var shortText=passport.short_description||passport.summary||'';
     var owner=String(profile.owner||'').replace(/^@/,'');
     var handle=/^[A-Za-z0-9_]{1,32}$/.test(owner)?owner:'';
-    var ownerRow=handle||profile.ownerName?'<div class="mwx-ov-owner"><span>'+e(handle?'@'+handle:profile.ownerName)+'</span>'+
-     (handle?'<a href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">'+e(t('mwProfile'))+' ›</a>':'')+'</div>':'';
+    var ownerRow=handle||profile.ownerName?'<div class="mwx-ov-owner"><div>'+(handle?'<details><summary>'+e(profile.ownerName||'@'+handle)+'</summary><a href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">@'+e(handle)+'</a></details>':'<span>'+e(profile.ownerName)+'</span>')+'</div>'+
+     (profile.ownerId?'<button type="button" class="mwx-owner-profile" data-mwx-owner-profile aria-label="'+e(ruLabel('Профиль участника','Member profile'))+'" title="'+e(ruLabel('Профиль участника','Member profile'))+'">'+(window.MarketWorkspace?MarketWorkspace.icon('profile'):'◉')+'</button>':'')+'</div>':'';
     var meta=[profile.category,profile.tier?'Tier '+profile.tier:''].filter(Boolean).join(' · ');
     var stats=function(internal){
      var values=internal?(profile.impressions||{}):passport;
@@ -570,6 +575,7 @@
     var dialog=U.sheet(ruLabel('Обзор приложения','App overview'),html);
     dialog.classList.add('mwx-app-sheet');
     dialog.addEventListener('click',function(event){
+     if(event.target.closest('[data-mwx-owner-profile]')&&typeof window.openTesterDossier==='function'){window.openTesterDossier(handle,profile.ownerId,0);return;}
      var tab=event.target.closest('[data-mwx-stats]');
      if(tab){
       dialog.querySelectorAll('[data-mwx-stats]').forEach(function(button){button.setAttribute('aria-pressed',String(tab===button));});

@@ -9,6 +9,7 @@
         tune: '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h2m4 0h12M9 3v6m6 0v6m-8 0v6"/>',
         shield: '<path d="M12 22s7-3.2 7-9V5l-7-3-7 3v8c0 5.8 7 9 7 9Z"/>',
         clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+        profile: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/>',
         approval: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 10-4.5m2 3 2 2 4-5"/>',
         schedule: '<rect x="3" y="5" width="15" height="15" rx="2"/><path d="M7 3v4m7-4v4M3 9h15"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/>',
         calendar: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/>',
@@ -219,7 +220,7 @@
         const scheduled = live && o.scheduled_cooldown;
         const action = contract ? 'mwTakeContract' : instant ? 'mwJoin' : 'mwPropose';
         const canAct = usable(o) && (contract || context.projects.length) && context.available;
-        const statuses = !contract && canAct ? [instant ? 'auto' : 'approval', ...(scheduled ? ['schedule'] : [])] : [];
+        const statuses = !contract && canAct ? [...(instant ? ['auto'] : []), ...(scheduled ? ['schedule'] : [])] : [];
         const statusIcons = {auto:'bolt', approval:'approval', schedule:'schedule', queue:'clock'};
         const statusKeys = {auto:'mwAuto', approval:'mwByApproval', schedule:'mwSchedule', queue:'mwQueueStatus'};
         const statusNames = statuses.map((key) => t(statusKeys[key])).join(' · ');

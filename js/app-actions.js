@@ -2457,6 +2457,10 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, pr
         showToast(window.t('err_mutual_target_already_linked', {}, lang));
         return;
     }
+    const marketRequest = preferredProjectId?.market === true;
+    const loadingSheet = marketRequest && window.LiveMarketUI
+        ? LiveMarketUI.sheet(window.t('mwTerms', {}, lang), '<p role="status" class="lm-caption">' + LiveMarketUI.e(window.t('lmLoading', {}, lang)) + '</p>') : null;
+    const closeLoading = () => { if (loadingSheet && loadingSheet.isConnected) LiveMarketUI.close(loadingSheet); };
     const getProjectChoices = () => typeof window.getMutualOfferProjectChoicesForOwner === 'function'
         ? window.getMutualOfferProjectChoicesForOwner(targetOwnerId)
         : (typeof window.getAvailableMutualProjectsForOwner === 'function'
@@ -2468,11 +2472,13 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, pr
     // cached empty list. Join its request before deciding there are no choices.
     const projectsAreFresh = typeof _lastFetchTimes !== 'undefined'
         && Date.now() - (_lastFetchTimes.projects || 0) < PROJECTS_FETCH_THROTTLE_MS;
+    const blockedProjectsPromise = fetchBlockedOfferProjects(targetOwnerId, false);
     if (myProjectsLoadError || (!getProjectChoices().length && !projectsAreFresh)) {
         if (sourceButton) sourceButton.disabled = true;
         try {
             await loadProjects(true, true);
         } catch (error) {
+            closeLoading();
             console.error('Could not refresh mutual offer projects:', error);
             showToast(window.t('offerProjectsRefreshFailed', {}, lang));
             return;
@@ -2480,15 +2486,17 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, pr
             if (sourceButton) sourceButton.disabled = false;
         }
         if (myProjectsLoadError) {
+            closeLoading();
             showToast(window.t('offerProjectsRefreshFailed', {}, lang));
             return;
         }
         if (typeof getExistingMutualTargetLink === 'function' && getExistingMutualTargetLink(targetAppId, targetOwnerId)) {
+            closeLoading();
             showToast(window.t('err_mutual_target_already_linked', {}, lang));
             return;
         }
     }
-    const blockedProjects = await fetchBlockedOfferProjects(targetOwnerId, true);
+    const blockedProjects = await blockedProjectsPromise;
     if (typeof renderMutualFeed === 'function') renderMutualFeed(true);
     var target = (typeof window.getMarketCandidateByAppId === 'function') ? window.getMarketCandidateByAppId(targetAppId) : null;
     var targetOwnerHasEmail = !!(target && target.owner_has_email);
@@ -2496,6 +2504,8 @@ async function _continueMutualOffer(targetAppId, targetOwnerId, sourceButton, pr
     const market = preferredProjectId?.market === true;
     const preferredId = Number(market ? preferredProjectId.projectId : preferredProjectId);
     const orderedProjects = preferredId > 0 ? projects.slice().sort((a,b) => Number(Number(b.id||b.app_id)===preferredId)-Number(Number(a.id||a.app_id)===preferredId)) : projects;
+    if (loadingSheet && !loadingSheet.isConnected) return;
+    closeLoading();
     showProjectSelectModal(orderedProjects, targetAppId, targetOwnerId, {
         sourceButton: sourceButton,
         targetAppId: targetAppId,

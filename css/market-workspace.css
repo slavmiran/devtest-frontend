@@ -598,3 +598,8 @@ button.mwx-pro-tag { display: inline-flex; gap: 6px; align-items: center; border
 .mwx-money p { padding: 10px 12px; background: var(--bg-surface-2); border-radius: 10px; }
 .mwx-scenario ol { display: grid; gap: 12px; padding-inline-start: 22px; }
 .mwx-scenario li p { white-space: pre-line; margin: 4px 0; }
+
+.mwx-ov-owner summary { cursor: pointer; color: var(--text-primary); }
+.mwx-ov-owner details a { display: inline-block; margin-top: 5px; }
+.mwx-owner-profile { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-2); color: var(--text-secondary); }
+.mwx-owner-profile svg { width: 18px; height: 18px; }

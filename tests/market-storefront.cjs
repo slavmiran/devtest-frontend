@@ -152,9 +152,9 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    return [make({...base,instant_install:true}),make(base),make({...base,instant_install:true,scheduled_cooldown:true}),make({...base,scheduled_cooldown:true}),make({...base,offer_type:'contract'},true)];
   });
   assert.match(statusVariants[0],/data-mw-status="auto"/);
-  assert.match(statusVariants[1],/data-mw-status="approval"/);
+  assert.doesNotMatch(statusVariants[1],/data-mw-status=/);
   assert.match(statusVariants[2],/data-mw-status="auto,schedule"/);
-  assert.match(statusVariants[3],/data-mw-status="approval,schedule"/);
+  assert.match(statusVariants[3],/data-mw-status="schedule"/);
   assert.doesNotMatch(statusVariants[4],/data-mw-status/);
   const keys=await market.locator('.mw-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.mwCard));
   assert.equal(new Set(keys).size,keys.length);
@@ -221,7 +221,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   }
   assert.match(await panel.locator('[data-mw-impression] small').innerText(),/По желанию|Optional/);
   await panel.locator('[data-mw-money]').click();
-  assert.match(await page.locator('.mwx-money').innerText(),/Возможное вознаграждение мне|Potential reward to me/);
+  assert.match(await page.locator('.mwx-money').innerText(),/Бонус мне за отклик|My response bonus/);
   await shot('pro-economy');
   await page.keyboard.press('Escape');
   assert.equal(await panel.locator('[data-mwx-mode=pro]').getAttribute('aria-pressed'),'true');
