@@ -230,6 +230,7 @@
      routes:pro||cfg.pro_available?routes:routes.filter(function(route){return route===cfg.target||route.mirrorPair||!options.market_routes?.length||cfg.proposer_phase!=='live';}),
      own:pro||cfg.pro_available?available:available.filter(compatible),
      proSources:cfg.pro_available?onlyPro:[],
+     unavailableSources:cfg.pro_available?[]:onlyPro,
      proTargetRoutes:pro?[]:routes.filter(function(route){return route!==cfg.target&&!route.mirrorPair&&options.market_routes?.length&&cfg.proposer_phase==='live';}).map(function(route){return Number(route.campaign_id);}),
      proPeerRoutes:pro?[]:available.filter(function(route){return !compatible(route);}).map(function(route){return Number(route.campaign_id);})
     };
@@ -329,12 +330,7 @@
     var refreshBtn=head.querySelector('[data-mw-refresh]');
     if(refreshBtn){refreshBtn.classList.toggle('is-busy',!!loading);refreshBtn.disabled=!!loading;}
     var resetBtn=head.querySelector('[data-mw-reset-route]');
-    if(market&&editing&&options.flexible!==false&&!loading){
-     if(!resetBtn){
-      var before=head.querySelector('[data-mw-refresh]')||close;
-      if(before)before.insertAdjacentHTML('beforebegin','<button type="button" class="lm-icon mwx-reset" data-mw-reset-route aria-label="'+e(ruLabel('Сбросить','Reset'))+'">↺</button>');
-     }
-    }else if(resetBtn)resetBtn.remove();
+    if(resetBtn)resetBtn.remove();
    }
    function paint(){
     var focusInBody=body.contains(document.activeElement);
@@ -355,7 +351,7 @@
     if(alternatives)editorCfg={...editorCfg,target_routes:alternatives.routes};
     var editor=LiveDealForm.html({cfg:editorCfg,options:options,pro:pro,bonus:bonus,pay:pay,
      ours:alternatives?.own||ours,selected:selected,target:target,peer:peer,termState:market?termState:null,market:market,
-     scenePay:market?scenePayLabel():'',sceneFromBonus:market&&!individualExtra()&&pro&&bonus>0&&!!scenarioActivity(cfg.target,target)!==!!scenarioActivity(selected,peer),proSources:alternatives?.proSources,proTargetRoutes:alternatives?.proTargetRoutes,
+     scenePay:market?scenePayLabel():'',unavailableSources:alternatives?.unavailableSources,sceneFromBonus:market&&!individualExtra()&&pro&&bonus>0&&!!scenarioActivity(cfg.target,target)!==!!scenarioActivity(selected,peer),proSources:alternatives?.proSources,proTargetRoutes:alternatives?.proTargetRoutes,
      proPeerRoutes:alternatives?.proPeerRoutes,needsPro:pro&&!ours.some(compatible),
      proTerm:!pro&&cfg.pro_available&&(editorCfg.target.min_days!==cfg.target.min_days||editorCfg.target.max_days!==cfg.target.max_days)});
     var multiple=(cfg.target_routes||[]).length>1;
@@ -459,7 +455,22 @@
    function scenarioHtml(route, trackValue){
     if(!route)return '<p>'+e(ruLabel('Сценарий не задан','No scenario'))+'</p>';
     var activity=route.activity||{};
-    if(window.LiveRouteUI&&activity.enabled)return '<div class="mwx-scenario">'+LiveRouteUI.scenario(activity,route.campaign_id)+'</div>';
+    if(activity.enabled){
+     var steps=(activity.steps||[]).map(function(step,index){
+      var q=step.question||{};
+      return '<li><strong>'+e(step.text||'')+'</strong>'+(step.description?'<p>'+e(step.description)+'</p>':'')+
+       (step.require_proof?'<small>'+e(ruLabel('Требуется скриншот шага','Step screenshot required'))+'</small>':'')+
+       (q.prompt?'<p>'+e(ruLabel('Вопрос: ','Question: ')+q.prompt)+'</p>':'')+
+       (Array.isArray(q.options)?'<ul>'+q.options.map(function(option){return '<li>'+e(option)+'</li>';}).join('')+'</ul>':'')+'</li>';
+     }).join('');
+     return '<div class="mwx-scenario"><h3>'+e(activity.title||ruLabel('Сценарий','Scenario'))+'</h3>'+
+      (activity.instructions?'<p>'+e(activity.instructions)+'</p>':'')+
+      (steps?'<ol class="lr-scenario-steps">'+steps+'</ol>':'')+
+      (activity.open_day?'<p>'+e(ruLabel('Открывается с дня ','Opens on day ')+activity.open_day)+'</p>':'')+
+      (Number(activity.iterations_count)>1?'<p>'+e(ruLabel('Повторений: ','Iterations: ')+activity.iterations_count)+'</p>':'')+
+      (activity.proof_mode==='video'?'<p>'+e(ruLabel('Видеоотчёт','Video report'))+'</p>':'')+
+      ((activity.screenshots||[]).length&&window.LiveRouteUI?LiveRouteUI.scenario(activity,route.campaign_id):'')+'</div>';
+    }
     return '<p>'+e(ruLabel('Без сценария','No scenario'))+'</p>';
    }
    function openScenario(side){
@@ -468,7 +479,12 @@
    }
    function openKeys(side){
     var route=side==='proposer'?selected:cfg.target;
-    var rows=(route?.keywords||[]).map(function(k){return '<div class="mwx-key"><b>'+e(k.keyword)+'</b><small>'+e(k.installs||0)+'</small></div>';}).join('');
+    var rows=(route?.keywords||[]).map(function(k){
+     var details=[k.position?ruLabel('Позиция: ','Position: ')+k.position:'',
+      Array.isArray(k.geo_countries)&&k.geo_countries.length?ruLabel('География: ','Regions: ')+k.geo_countries.join(', '):'',
+      k.installs!=null?ruLabel('Установок: ','Installs: ')+k.installs:''].filter(Boolean);
+     return '<div class="mwx-key"><b>'+e(k.keyword)+'</b>'+(details.length?'<small>'+e(details.join(' · '))+'</small>':'')+'</div>';
+    }).join('');
     U.sheet(ruLabel('Ключевые слова','Keywords'),rows||'<p>'+e(ruLabel('Список откроется после старта','The list opens after the start'))+'</p>',{presentation:'dialog'});
    }
    function individualExtra(){
@@ -483,9 +499,9 @@
    }
    function openMoney(){
     var bill=clearing();
-    function row(label,value){return '<div><span>'+e(label)+'</span><b>'+e(value)+'</b></div>';}
+    function row(label,value){return '<div class="mwx-money-row"><span>'+e(label)+'</span><b>'+e(value)+'</b></div>';}
     var lines='<div class="mwx-money">'+
-     row(ruLabel('Контрольные отчёты','Checkpoint reports'),LiveDealForm.calendar(cfg.target,target.days).length+' / '+LiveDealForm.calendar(selected,peer.days).length)+
+     row(ruLabel('Контрольные отчёты','Checkpoint reports'),ruLabel('Я: ','Me: ')+LiveDealForm.calendar(cfg.target,target.days).length+' · '+ruLabel('Партнёр: ','Partner: ')+(selected?LiveDealForm.calendar(selected,peer.days).length:ruLabel('нет кампании','no campaign')))+
      row(ruLabel('Сумма резерва','Reserve total'),ruLabel('Определяется при принятии','Calculated at acceptance'));
     if(bill.amount){
      var fromBonus=pro&&bonus>0&&!individualExtra();
@@ -502,18 +518,20 @@
     });
     lines+='<p>'+e(ruLabel('Бонус за отклик возможен при выполнении условий, он не уменьшает обязательный резерв.','A response bonus is conditional and does not reduce the required reserve.'))+'</p>';
     if(bill.invalid)lines+='<p class="lm-error">'+e(t('ldErr_scenario_bonus_direction'))+'</p>';
-    lines+='<p>'+e(t('ldMoneyAtAccept'))+'</p></div>';
+    lines+='<p>'+e(ruLabel('При принятии предложения платформа проверяет и резервирует средства для обязательств обеих сторон.','When the proposal is accepted, the platform checks and reserves funds for both parties’ obligations.'))+'</p></div>';
     openDialog(ruLabel('Экономика взаимки','Exchange economy'),lines);
    }
    function openImpression(){
     function detail(route,label){
      var info=route?.impression||{};
-     var mode=info.mode==='mutual'?ruLabel('Взаимный отклик','Mutual response'):info.mode==='voluntary'?
+     var mode=!route?ruLabel('Кампания не подобрана','No campaign selected'):!route.impression?ruLabel('Данные недоступны','Data unavailable'):
+      info.mode==='mutual'?ruLabel('Взаимный отклик','Mutual response'):info.mode==='voluntary'?
       ruLabel('Добровольный отклик','Voluntary response'):ruLabel('Отклик отключён','Response is off');
      return '<p><strong>'+e(label)+'</strong> · '+e(mode)+(Number(info.bonus)>0?' · '+e(ruLabel('Бонус до +','Bonus up to +')+n(info.bonus,0)+' $BUST'):'')+'</p>';
     }
     openDialog(ruLabel('Оценка и отклик','Ratings and response'),detail(cfg.target,ruLabel('Я выполняю','I do'))+
-     detail(selected,ruLabel('В ответ','In return'))+'<p>'+e(ruLabel('Это внутренняя оценка опыта в DevTestHub. Отклик должен отражать реальный опыт участника.','This is an internal DevTestHub experience rating. The response should reflect the participant’s actual experience.'))+'</p>');
+     detail(selected,ruLabel('В ответ','In return'))+
+     ((!selected||!compatible(selected))&&cfg.target.impression?.mode==='mutual'?'<p class="mwx-money-note">'+e(ruLabel('Для взаимного отклика нужна совместимая кампания с взаимным откликом у обеих сторон.','Mutual responses require compatible campaigns with mutual responses on both sides.'))+'</p>':'')+'<p>'+e(ruLabel('Это внутренняя оценка опыта в DevTestHub. Отклик должен отражать реальный опыт участника.','This is an internal DevTestHub experience rating. The response should reflect the participant’s actual experience.'))+'</p>');
    }
    function openOverview(){
     var profile=options.appProfile||{};
@@ -604,7 +622,7 @@
      else applySource();
      return;
     }
-    if(b.hasAttribute('data-mw-overview')){openOverview();return;}if(b.hasAttribute('data-mw-view')){openScenario(b.dataset.mwView);return;}if(b.hasAttribute('data-mw-keys')){openKeys(b.dataset.mwKeys);return;}if(b.hasAttribute('data-mw-money')){openMoney();return;}if(b.hasAttribute('data-mw-impression')){openImpression();return;}if(b.hasAttribute('data-mw-admit')){
+    if(b.dataset.mwScenarioBonus){openDialog(ruLabel('Награда за сценарий','Scenario bonus'),'<p>'+e(ruLabel('Владелец назначил дополнительную награду за выполнение этого сценария. Условия выплаты и компенсации показаны в экономике взаимки.','The owner added a bonus for completing this scenario. Payment and compensation terms appear in the exchange economy.'))+'</p>');return;}if(b.hasAttribute('data-mw-overview')){openOverview();return;}if(b.hasAttribute('data-mw-view')){openScenario(b.dataset.mwView);return;}if(b.hasAttribute('data-mw-keys')){openKeys(b.dataset.mwKeys);return;}if(b.hasAttribute('data-mw-money')){openMoney();return;}if(b.hasAttribute('data-mw-impression')){openImpression();return;}if(b.hasAttribute('data-mw-admit')){
      var instant=options.mode==='instant'&&!explicit();
      var scheduled=options.market_routes?.some(function(route){return Number(route.campaign_id)===Number(cfg.target.campaign_id)&&route.scheduled_cooldown;});
      openDialog(t(instant?'mwAuto':'mwByApproval'),'<p>'+e(t(instant?'mwAutoHint':'mwApprovalHint'))+'</p>'+

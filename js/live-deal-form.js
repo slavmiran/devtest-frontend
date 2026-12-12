@@ -113,11 +113,12 @@
    const methods=['link','keywords','web'].filter((method)=>allowed.includes(method));
    const keywords=value.source==='keywords'||value.source==='web';
    const search=keywords?'<button type="button" class="mwx-chip" data-mw-keys="'+side+'">'+icon(value.source==='keywords'?'search':'globe')+
-    '<em>'+e(value.source==='keywords'?local('Ключевые слова','Keywords')+' · '+(route.keywords||[]).length:src(value.source,route.web_mode))+'</em></button>':'';
+    '<em>'+e(value.source==='keywords'?local('Ключевые слова','Keywords')+' · '+(route.keywords||[]).length:(route.web_mode==='web_brand'?local('Поиск по бренду','Brand search'):local('По своему запросу','Custom search')))+'</em></button>':'';
    if(methods.length<=1)return '<div class="mwx-inline-fixed"><b>'+e(shortSrc(value.source))+'</b>'+search+'</div>';
    return '<div class="mwx-sources" data-method-count="'+methods.length+'" role="group" aria-label="'+e(local('Способ установки','Install method'))+'">'+methods.map((method)=>{
     const needsPro=!s.pro&&s.proSources?.includes(method);
-    return '<button type="button" data-ld-source="'+side+'" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'">'+
+    const unavailable=!s.pro&&s.unavailableSources?.includes(method);
+    return '<button type="button" data-ld-source="'+side+'" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'"'+(unavailable?' disabled title="'+e(local('Недоступно для выбранных проектов','Unavailable for these projects'))+'"':'')+'>'+
      icon(method==='keywords'?'search':method==='web'?'globe':'link')+'<span>'+e(shortSrc(method))+'</span>'+(needsPro?proTag:'')+'</button>';
    }).join('')+'</div>'+(search?'<div class="mwx-search-detail">'+search+'</div>':'');
   }
@@ -131,8 +132,10 @@
    const picker=routes.length>1?'<select '+chooser+' aria-label="'+e(label)+'">'+routes.map((item)=>
     '<option value="'+e(item.campaign_id||0)+'"'+(item.campaign_id===route?.campaign_id?' selected':'')+'>'+e(name(item)+(item.proOnly?' · PRO':''))+'</option>'
    ).join('')+'</select>':'<b>'+e(name(route))+'</b>';
+   const ownerBonus=Number(route?.activity?.owner_bonus_bust)||0;
+   const reward=ownerBonus>0?'<button type="button" class="mwx-scenario-bonus" data-mw-scenario-bonus="'+side+'" aria-label="'+e(local('Награда владельца за сценарий','Owner scenario bonus'))+'">+'+e(ownerBonus)+' $BUST</button>':'';
    const view=route?.activity?.enabled?'<button type="button" class="mwx-icon" data-mw-view="'+side+'" aria-label="'+e(local('Смотреть сценарий','View scenario'))+'">'+icon('list')+'</button>':'<span></span>';
-   return '<label class="mwx-line"><span>'+e(label)+'</span>'+picker+view+'</label>';
+   return '<div class="mwx-scene-row"><label class="mwx-line"><span>'+e(label)+'</span>'+picker+view+'</label>'+reward+'</div>';
   }
   const targetScenes=targetRoutes.map((route)=>({...route,proOnly:s.proTargetRoutes?.includes(Number(route.campaign_id))}));
   const ownScenes=ownRoutes.map((route)=>({...route,proOnly:s.proPeerRoutes?.includes(Number(route.campaign_id))}));

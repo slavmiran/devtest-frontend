@@ -184,6 +184,8 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await page.locator('[data-mwx-stats="hub"]').getAttribute('aria-pressed'),'true');
   await page.keyboard.press('Escape');
   await page.locator('[data-mw-edit]').click();
+  assert.equal(await page.locator('.mw-deal-sheet [data-mw-refresh]').count(),1);
+  assert.equal(await page.locator('.mw-deal-sheet [data-mw-reset-route]').count(),0);
   assert.equal(await page.locator('.mw-deal-summary').count(),0);
   assert.equal(await page.locator('[data-ld-range=target]').count(),1);
   await page.locator('[data-ld-range=target]').fill('21');
@@ -225,6 +227,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await panel.locator('[data-mwx-mode=pro]').getAttribute('aria-pressed'),'true');
   assert.equal(await panel.locator('[data-ld-bonus]').inputValue(),'30');
   await panel.locator('[data-mw-view=target]').click();
+  assert.match(await page.locator('.mwx-scenario').first().innerText(),/Did it fire/);
   await shot('pro-scenario');
   await page.keyboard.press('Escape');
   await panel.locator('[data-mwx-mode=symmetric]').click();

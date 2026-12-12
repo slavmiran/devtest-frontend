@@ -587,3 +587,14 @@ button.mwx-pro-tag { display: inline-flex; gap: 6px; align-items: center; border
 .mw-cached-results { opacity: .65; }
 @keyframes mw-loading-shimmer { to { background-position: -220% 0; } }
 @media (prefers-reduced-motion: reduce) { .mw-loading-card :is(i,b) { animation: none; } }
+
+.mwx-sources button:disabled { opacity: .38; filter: grayscale(1); cursor: not-allowed; box-shadow: none !important; }
+.mwx-scene-row { min-width: 0; }
+.mwx-scenario-bonus { display: block; margin: 2px 40px 0 auto; padding: 3px 7px; border: 0; border-radius: 7px; background: var(--mw-low); color: var(--mw-success); font-size: 11px; }
+.mwx-money { gap: 8px; }
+.mwx-money .mwx-money-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 11px; background: var(--bg-surface-2); }
+.mwx-money-row span { color: var(--text-secondary); font-size: 13px; }
+.mwx-money-row b { text-align: end; font-size: 13px; overflow-wrap: normal; flex-shrink: 0; max-width: 55%; }
+.mwx-money p { padding: 10px 12px; background: var(--bg-surface-2); border-radius: 10px; }
+.mwx-scenario ol { display: grid; gap: 12px; padding-inline-start: 22px; }
+.mwx-scenario li p { white-space: pre-line; margin: 4px 0; }
