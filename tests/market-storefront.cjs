@@ -149,6 +149,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await page.locator('.mw-deal-summary .mw-side-task').count(),2);
   assert.equal(await page.locator('.ldx-track').count(),0);
   await fits();await shot('confirmation');
+  await page.locator('[data-mw-overview]').click();
+  await page.locator('[data-mwx-stats="hub"]').click();
+  assert.equal(await page.locator('[data-mwx-stats="hub"]').getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Escape');
   await page.locator('[data-mw-edit]').click();
   assert.equal(await page.locator('.mw-deal-summary').count(),0);
   assert.equal(await page.locator('[data-ld-range=target]').count(),1);

@@ -456,3 +456,34 @@
 }
 .mwx-flex strong { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
 .mwx-flex small { display: block; margin-bottom: 6px; color: var(--mw-on-var); font-size: 12px; }
+
+/* Align corresponding PRO settings even when one side has more controls. */
+.ldx-columns > .ldx-track {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 5;
+    row-gap: 6px;
+    align-items: stretch;
+}
+.ldx-columns [data-ld-compare-row] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding-inline: 4px;
+}
+.ldx-columns [data-ld-compare-row].is-different {
+    border-color: var(--accent-primary-border);
+    background: var(--accent-primary-surface);
+}
+.ldx-columns .mw-day-inputs { display: flex; flex-wrap: wrap; }
+.ldx-columns input[type="range"] { min-width: 0; max-width: 100%; }
+.mwx-ov-identity { padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-surface-2); }
+.mwx-ov-head > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.mwx-ov-owner { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border-subtle); gap: 8px; }
+.mwx-ov-owner a { white-space: nowrap; color: var(--mw-primary); }
+.mwx-store-tabs { display: flex; gap: 4px; padding: 4px; background: var(--bg-surface-2); border-radius: 10px; }
+.mwx-store-tabs button { flex: 1; border: 1px solid transparent; border-radius: 8px; padding: 7px; color: inherit; background: transparent; }
+.mwx-store-tabs button[aria-pressed="true"] { border-color: var(--accent-primary-border); background: var(--bg-surface-1); }
+.mwx-criteria { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; padding-top: 6px; font-size: 12px; }
+.mwx-desc p, .mwx-blurb { white-space: pre-line; overflow-wrap: anywhere; }

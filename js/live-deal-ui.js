@@ -125,6 +125,8 @@
   }
   var market=!!options.market, editing=!market||!!options.editing, termState={}, initialCampaign=cfg.target.campaign_id;
   function decorate() {
+   cfg.target.market_phase=cfg.target_phase;
+   (cfg.proposer_campaigns||[]).forEach(function(c){c.market_phase=cfg.proposer_phase;});
    if(!market)return;
    var allowed=new Map((options.market_routes||[]).map(function(o){return [Number(o.campaign_id),o];}));
    if(allowed.size)cfg.target_routes=(cfg.target_routes||[]).filter(function(r){return allowed.has(Number(r.campaign_id));}).map(function(r){
@@ -134,8 +136,7 @@
     return Object.assign({},r,{activity:Number(r.campaign_id)===Number(cfg.target.campaign_id)?(cfg.target.activity||offer.activity):offer.activity,available:offer.available!==false&&forProject,
      sources:pair?.sources||offer.allowed_sources||[offer.source||'link'],min_days:pair?.low??offer.min_days,max_days:pair?.high??offer.max_days});
    });
-   cfg.target.market_phase=cfg.target_phase;
-   (cfg.proposer_campaigns||[]).forEach(function(c){c.market_phase=cfg.proposer_phase;});
+
   }
   decorate();
   var requested={};
@@ -199,6 +200,22 @@
      '<p>'+e(t(options.mode==='instant'&&!explicit()?'mwAutoHint':'mwApprovalHint'))+'</p>'+
      (cfg.queue_expected?'<p>'+e(t('ldxQueueNotice'))+'</p>':'')+'</div>';
    }
+   function markDifferences(){
+    if(!pro||!selected)return;
+    var scenario=function(route){var a=route.activity||{};return a.enabled?[a.title,a.steps,a.proof_mode,a.open_day,a.iterations_count]:null;};
+    var differs=[
+     (cfg.target.country||'')!==(selected.country||''),
+     target.days!==peer.days||String(LiveDealForm.calendar(cfg.target,target.days))!==String(LiveDealForm.calendar(selected,peer.days)),
+     target.source!==peer.source||(target.source==='web'&&cfg.target.web_mode!==selected.web_mode),
+     JSON.stringify(scenario(cfg.target))!==JSON.stringify(scenario(selected)),
+     (cfg.target.impression?.mode||'off')!==(selected.impression?.mode||'off')||
+       Number(cfg.target.impression?.bonus||0)!==Number(selected.impression?.bonus||0)||
+       (target.review_mode||cfg.target.review_mode||'off')!==(peer.review_mode||selected.review_mode||'off')
+    ];
+    body.querySelectorAll('[data-ld-compare-row]').forEach(function(el){
+     el.classList.toggle('is-different',!!differs[Number(el.dataset.ldCompareRow)]);
+    });
+   }
    function paint(){
     var focusInBody=body.contains(document.activeElement);
     mirror();
@@ -225,6 +242,7 @@
     if(market&&!editing)body.innerHTML=party+'<div data-mw-deal-summary>'+summary()+'</div>'+errorHtml;
     else if(market)body.innerHTML=party+editor+'<div class="mwx-pills">'+impression+money+'</div>'+admit+errorHtml;
     else body.innerHTML=editor+'<div data-ld-scenario-payment></div>'+errorHtml+submit;
+    markDifferences();
     var head=layer.querySelector('.lm-sheet-header');
     var resetBtn=head&&head.querySelector('[data-mw-reset-route]');
     if(market&&editing&&options.flexible!==false){if(!resetBtn)head.querySelector('h2').insertAdjacentHTML('afterend','<button type="button" class="lm-icon mwx-reset" data-mw-reset-route aria-label="'+e(ruLabel('Сбросить','Reset'))+'">↺</button>');}
@@ -240,6 +258,7 @@
    }
    function summarySource(source){return t({link:'mkSrcLink',web:'mkSrcWeb',keywords:'mkSrcKeys'}[source]||'mkSrcLink');}
    function updatePreview(){
+    markDifferences();
     updateClearing();
     var total=footer?.querySelector('[data-mw-deal-total]'), summaryNode=body.querySelector('[data-mw-deal-summary]');
     if(total)total.textContent=(window.MarketWorkspace?MarketWorkspace.dayLabel(target.days):t('mwDays',{n:target.days}))+' · '+summarySource(target.source);
@@ -252,7 +271,7 @@
 
    async function reload(app,campaign,reset,requestedSource){
     if(busy)return;
-    var previous=target;
+    var previous=target, previousPeer=peer, previousCampaign=cid, wasPro=pro;
     busy=true;paint();
     try{
      var alternative=app&&(options.market_routes||[]).find(function(route){
@@ -272,9 +291,15 @@
       if(cfg.target.sources.includes(previous.source))target.source=previous.source;
      }
      if(requestedSource&&cfg.target.sources.includes(requestedSource))target.source=requestedSource;
-     selected=ours.find(function(c){return c.available!==false;})||ours[0];cid=selected&&selected.campaign_id;
+     selected=ours.find(function(c){return !app&&c.campaign_id===previousCampaign&&c.available!==false;})||ours.find(function(c){return c.available!==false;})||ours[0];cid=selected&&selected.campaign_id;
      peer=Object.assign({},selected&&selected.preferred);
-     pro=!ours.some(compatible)&&cfg.pro_available;bonus=0;pay='none';version++;attempt=null;
+     pro=!!cfg.pro_available&&(wasPro||!ours.some(compatible));
+     if(wasPro&&pro&&!app&&!reset&&selected&&cid===previousCampaign){
+      if(previousPeer.days>=selected.min_days&&previousPeer.days<=selected.max_days)peer.days=previousPeer.days;
+      if(selected.sources.includes(previousPeer.source))peer.source=previousPeer.source;
+     }
+     if(!wasPro||!pro||app||reset){bonus=0;pay='none';}
+     version++;attempt=null;
     }catch(error){
      var stale=error&&(error.status===404||error.status===409||/not_accepting|conflict|campaign/.test(String(error.message||'')));
      if(stale){window.dispatchEvent(new CustomEvent('live-offers:stale',{detail:{appId:options.target_app_id}}));if(layer.isConnected)U.close(layer);return;}
@@ -315,10 +340,42 @@
     var play=profile.package_name?'<a class="mwx-play" href="https://play.google.com/store/apps/details?id='+encodeURIComponent(profile.package_name)+'" target="_blank" rel="noopener noreferrer">'+e(ruLabel('Открыть в Google Play','Open in Google Play'))+'</a>':'';
     var flex=(cfg.target_routes||[]).length>1?'<section class="mwx-flex"><strong>'+e(ruLabel('Гибкие условия взаимки','Flexible exchange terms'))+'</strong><small>'+e((cfg.target_routes||[]).length+' '+(window.lang==='ru'?'кампании':'campaigns'))+'</small><p>'+e(ruLabel('Условия приложения формируются из нескольких кампаний. Доступные варианты зависят от вашего проекта и выбранных параметров. Система автоматически подбирает подходящую комбинацию.','Terms come from several campaigns. Available options depend on your project and the chosen parameters. The system picks a matching combination.'))+'</p></section>':'';
     var shortText=passport.short_description||passport.summary||'';
-    var html='<section class="mwx-overview"><header class="mwx-ov-head">'+icon+'<div><strong class="notranslate">'+e(profile.name||cfg.target_name||'')+'</strong><small>'+e(profile.category||'')+(profile.tier?' · Tier '+e(profile.tier):'')+'</small></div></header>'+(profile.owner?'<div class="mwx-ov-owner"><span>@'+e(String(profile.owner).replace(/^@/,''))+'</span></div>':'')+'<div class="mwx-store"><span><b>'+(passport.rating!=null?e(n(passport.rating,1))+' ★':'—')+'</b><small>Google Play</small></span><span><b>'+(passport.ratings!=null?e(n(passport.ratings,0)):'—')+'</b><small>'+e(ruLabel('оценок','ratings'))+'</small></span></div>'+(shortText?'<p class="mwx-blurb">'+e(shortText)+'</p>':'')+'<div class="mk-gallery mwx-gallery">'+shots+'</div>'+(passport.description?'<details class="mwx-desc"><summary>'+e(ruLabel('Описание приложения','App description'))+'</summary><p>'+e(passport.description)+'</p></details>':'')+flex+play+'</section>';
+    var owner=String(profile.owner||'').replace(/^@/,'');
+    var handle=/^[A-Za-z0-9_]{1,32}$/.test(owner)?owner:'';
+    var ownerRow=handle||profile.ownerName?'<div class="mwx-ov-owner"><span>'+e(handle?'@'+handle:profile.ownerName)+'</span>'+
+     (handle?'<a href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">'+e(t('mwProfile'))+' ›</a>':'')+'</div>':'';
+    var meta=[profile.category,profile.tier?'Tier '+profile.tier:''].filter(Boolean).join(' · ');
+    var stats=function(internal){
+     var values=internal?(profile.impressions||{}):passport;
+     var rated=internal?values.rated:values.ratings;
+     var installs=internal?profile.installs:passport.installs;
+     var criteria=internal&&Array.isArray(values.criteria)?values.criteria:[];
+     var labels=[ruLabel('Удобство','Usability'),ruLabel('Стабильность','Stability'),ruLabel('Польза','Usefulness')];
+     return '<div class="mwx-store"><span><b>'+(values.rating!=null?e(n(values.rating,1))+' ★':'—')+
+      '</b><small>'+e(rated!=null?n(rated,0)+' '+ruLabel('оценок','ratings'):ruLabel('Оценки','Ratings'))+'</small></span>'+
+      '<span><b>'+e(installs==null||installs===''?'—':typeof installs==='number'?n(installs,0):installs)+'</b><small>'+e(ruLabel('Установки','Installs'))+'</small></span></div>'+
+      (criteria.some(function(value){return value!=null;})?'<div class="mwx-criteria">'+criteria.slice(0,3).map(function(value,index){
+       return value==null?'':'<span>'+e(labels[index])+' <b>'+e(n(value,1))+'</b></span>';
+      }).join('')+'</div>':'');
+    };
+    var tabs='<div class="mwx-store-tabs" role="group" aria-label="'+e(ruLabel('Источник статистики','Statistics source'))+'">'+
+     '<button type="button" data-mwx-stats="play" aria-pressed="true">Google Play</button><button type="button" data-mwx-stats="hub" aria-pressed="false">DevTestHub</button></div>';
+    var html='<section class="mwx-overview"><div class="mwx-ov-identity"><header class="mwx-ov-head">'+icon+
+     '<div><strong class="notranslate">'+e(profile.name||cfg.target_name||'')+'</strong>'+(meta?'<small>'+e(meta)+'</small>':'')+'</div></header>'+ownerRow+'</div>'+
+     tabs+'<div data-mwx-stats-panel>'+stats(false)+'</div>'+
+     (shortText?'<p class="mwx-blurb">'+e(shortText)+'</p>':'')+(shots?'<div class="mk-gallery mwx-gallery">'+shots+'</div>':'')+
+     (passport.description?'<details class="mwx-desc"><summary>'+e(ruLabel('Описание приложения','App description'))+'</summary><p>'+e(passport.description)+'</p></details>':'')+
+     flex+play+'</section>';
     var dialog=U.sheet(ruLabel('Обзор приложения','App overview'),html);
     dialog.classList.add('mwx-app-sheet');
-    dialog.addEventListener('click',function(event){var shot=event.target.closest('[data-mk-shot]');if(shot&&typeof window.openFeedbackImageSlider==='function'){window.feedbackMediaRegistry=window.feedbackMediaRegistry||{};window.feedbackMediaRegistry.market=Array.from(dialog.querySelectorAll('[data-mk-src]')).map(function(node){return node.dataset.mkSrc;});openFeedbackImageSlider('market',Number(shot.dataset.mkShot)||0);}});
+    dialog.addEventListener('click',function(event){
+     var tab=event.target.closest('[data-mwx-stats]');
+     if(tab){
+      dialog.querySelectorAll('[data-mwx-stats]').forEach(function(button){button.setAttribute('aria-pressed',String(tab===button));});
+      dialog.querySelector('[data-mwx-stats-panel]').innerHTML=stats(tab.dataset.mwxStats==='hub');
+      return;
+     }
+     var shot=event.target.closest('[data-mk-shot]');if(shot&&typeof window.openFeedbackImageSlider==='function'){window.feedbackMediaRegistry=window.feedbackMediaRegistry||{};window.feedbackMediaRegistry.market=Array.from(dialog.querySelectorAll('[data-mk-src]')).map(function(node){return node.dataset.mkSrc;});openFeedbackImageSlider('market',Number(shot.dataset.mkShot)||0);}});
    }
    function compatible(c){return c&&c.available!==false&&(c.impression?.mode==='mutual')===(cfg.target.impression?.mode==='mutual')&&(cfg.target_phase!=='live'||cfg.proposer_phase!=='live'||Math.max(c.min_days,cfg.target.min_days)<=Math.min(c.max_days,cfg.target.max_days)&&c.sources.some(function(s){return cfg.target.sources.includes(s);})&&(c.review_mode==='required')===(cfg.target.review_mode==='required')&&!!(c.activity&&c.activity.enabled)===!!(cfg.target.activity&&cfg.target.activity.enabled));}
    layer.addEventListener('input',function(ev){if(busy)return;var el=ev.target,v=Number(el.value);var side=el.dataset.ldDay||el.dataset.ldRange;if(side){var opt=side==='target'?cfg.target:selected,good=/^\d+$/.test(el.value)&&Number.isInteger(v)&&v>=Number(el.min||opt.min_days)&&v<=Number(el.max||opt.max_days);el.setAttribute('aria-invalid',String(!good));el.setCustomValidity(good?'':t('ldInvalidTrack'));if(good){(side==='target'?target:peer).days=v;version++;mirror();var other=el.dataset.ldDay?'ld-range':'ld-day',sibling=body.querySelector('[data-'+other+'='+side+']');if(sibling)sibling.value=(side==='target'?target:peer).days;updatePreview();}layer.querySelector('[data-ld-send]').disabled=!good||!valid();}else if(el.hasAttribute('data-ld-bonus')){bonus=v;version++;body.querySelector('[data-ld-error]').textContent='';updateClearing();layer.querySelector('[data-ld-send]').disabled=!/^\d+$/.test(el.value)||!valid();}});

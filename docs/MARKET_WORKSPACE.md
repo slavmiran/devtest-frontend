@@ -33,3 +33,8 @@ can represent the offer when a Closed Testing project is explicitly selected. Th
 main list reveals eight offers at a time and fetches further Live pages on request.
 Guest projects open in a separate sheet. The Phase-2 Test hostname displays
 labeled examples when its guest list is empty.
+
+PRO aligns the two sides by setting and highlights different terms. Changing a
+scenario preserves PRO when the new route supports it. The app overview links
+to the owner’s public Telegram profile when a username is available and shows
+Google Play and DevTestHub statistics in separate views.
