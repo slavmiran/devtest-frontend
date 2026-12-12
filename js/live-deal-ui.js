@@ -548,7 +548,7 @@
     var shortText=passport.short_description||passport.summary||'';
     var owner=String(profile.owner||'').replace(/^@/,'');
     var handle=/^[A-Za-z0-9_]{1,32}$/.test(owner)?owner:'';
-    var ownerRow=handle||profile.ownerName?'<div class="mwx-ov-owner"><div>'+(handle?'<details><summary>'+e(profile.ownerName||'@'+handle)+'</summary><a href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">@'+e(handle)+'</a></details>':'<span>'+e(profile.ownerName)+'</span>')+'</div>'+
+    var ownerRow=handle||profile.ownerName?'<div class="mwx-ov-owner"><div class="mwx-owner-names notranslate">'+(handle&&profile.ownerName?'<button type="button" class="mwx-owner-name" data-mwx-owner-name aria-expanded="true">'+e(profile.ownerName)+'</button><a class="mwx-owner-handle" href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">@'+e(handle)+'</a>':handle?'<a class="mwx-owner-handle" href="https://t.me/'+e(handle)+'" target="_blank" rel="noopener noreferrer">@'+e(handle)+'</a>':'<span class="mwx-owner-name">'+e(profile.ownerName)+'</span>')+'</div>'+
      (profile.ownerId?'<button type="button" class="mwx-owner-profile" data-mwx-owner-profile aria-label="'+e(ruLabel('Профиль участника','Member profile'))+'" title="'+e(ruLabel('Профиль участника','Member profile'))+'">'+(window.MarketWorkspace?MarketWorkspace.icon('profile'):'◉')+'</button>':'')+'</div>':'';
     var meta=[profile.category,profile.tier?'Tier '+profile.tier:''].filter(Boolean).join(' · ');
     var stats=function(internal){
@@ -572,10 +572,35 @@
      (shortText?'<p class="mwx-blurb">'+e(shortText)+'</p>':'')+(shots?'<div class="mk-gallery mwx-gallery">'+shots+'</div>':'')+
      (passport.description?'<details class="mwx-desc"><summary>'+e(ruLabel('Описание приложения','App description'))+'</summary><p>'+e(passport.description)+'</p></details>':'')+
      flex+play+'</section>';
-    var dialog=U.sheet(ruLabel('Обзор приложения','App overview'),html);
+    var ownerResize;
+    var dialog=U.sheet(ruLabel('Обзор приложения','App overview'),html,{onclose:function(){if(ownerResize)ownerResize.disconnect();}});
     dialog.classList.add('mwx-app-sheet');
+    var names=dialog.querySelector('.mwx-owner-names'), nameButton=names?.querySelector('[data-mwx-owner-name]'), ownerHandle=names?.querySelector('.mwx-owner-handle');
+    function fitOwner(){
+     if(!names||!nameButton||!ownerHandle||!dialog.isConnected)return;
+     var probe=names.cloneNode(true);probe.classList.remove('is-compact','is-revealed');probe.classList.add('mwx-owner-measure');
+     names.parentNode.appendChild(probe);
+     var compact=probe.getBoundingClientRect().width>names.clientWidth+1;probe.remove();
+     names.classList.toggle('is-compact',compact);
+     if(!compact)names.classList.remove('is-revealed');
+     var visible=!compact||names.classList.contains('is-revealed');
+     nameButton.setAttribute('aria-expanded',String(visible));ownerHandle.tabIndex=visible?0:-1;
+    }
+    if(names&&nameButton&&ownerHandle){
+     fitOwner();if(document.fonts?.ready)document.fonts.ready.then(fitOwner);
+     if(window.ResizeObserver){ownerResize=new ResizeObserver(fitOwner);ownerResize.observe(names);}
+    }
     dialog.addEventListener('click',function(event){
-     if(event.target.closest('[data-mwx-owner-profile]')&&typeof window.openTesterDossier==='function'){window.openTesterDossier(handle,profile.ownerId,0);return;}
+     if(event.target.closest('[data-mwx-owner-name]')&&names?.classList.contains('is-compact')){
+      names.classList.toggle('is-revealed');var revealed=names.classList.contains('is-revealed');
+      nameButton.setAttribute('aria-expanded',String(revealed));ownerHandle.tabIndex=revealed?0:-1;return;
+     }
+     if(event.target.closest('[data-mwx-owner-profile]')&&typeof window.openTesterDossier==='function'){
+      var dossier=document.getElementById('dossier-modal');
+      if(dossier){var before=dossier.style.zIndex;dossier.style.zIndex=String(Math.max(10000,...Array.from(document.querySelectorAll('.modal-overlay.active')).map(function(el){return parseInt(getComputedStyle(el).zIndex,10)||0;}))+10);
+       var watcher=new MutationObserver(function(){if(!dossier.classList.contains('active')){dossier.style.zIndex=before;watcher.disconnect();}});watcher.observe(dossier,{attributes:true,attributeFilter:['class']});}
+      window.openTesterDossier(handle,profile.ownerId,Number(options.target_app_id)||0);return;
+     }
      var tab=event.target.closest('[data-mwx-stats]');
      if(tab){
       dialog.querySelectorAll('[data-mwx-stats]').forEach(function(button){button.setAttribute('aria-pressed',String(tab===button));});

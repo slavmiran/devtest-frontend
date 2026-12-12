@@ -603,3 +603,14 @@ button.mwx-pro-tag { display: inline-flex; gap: 6px; align-items: center; border
 .mwx-ov-owner details a { display: inline-block; margin-top: 5px; }
 .mwx-owner-profile { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--bg-surface-2); color: var(--text-secondary); }
 .mwx-owner-profile svg { width: 18px; height: 18px; }
+
+.mwx-ov-owner { align-items: center; }
+.mwx-owner-names { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.mwx-owner-name { appearance: none; padding: 0; border: 0; background: transparent; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font: inherit; font-weight: 700; text-align: left; }
+.mwx-owner-handle { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid rgba(148,163,184,.12); border-radius: 999px; background: rgba(148,163,184,.08); color: rgba(174,186,204,.75) !important; text-decoration: none; font-size: 11px; line-height: 1.4; }
+.mwx-owner-names.is-compact .mwx-owner-name { cursor: pointer; }
+.mwx-owner-names.is-compact:not(.is-revealed) .mwx-owner-handle { display: none; }
+.mwx-owner-names.is-compact.is-revealed { flex-wrap: wrap; }
+.mwx-owner-measure { position: absolute !important; width: max-content !important; max-width: none !important; visibility: hidden; pointer-events: none; }
+.mwx-owner-measure .mwx-owner-name { flex: 0 0 auto; overflow: visible; max-width: none; }
+.mwx-overview:not(.mwx-icon) { grid-template-columns: minmax(0, 1fr); } .mwx-ov-identity { min-width: 0; }
