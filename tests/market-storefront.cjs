@@ -183,7 +183,13 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.waitForFunction(()=>document.querySelectorAll('.mw-card').length===1);
   assert(queries.some(q=>q.search==='Orbit Notes 100'));
   await market.locator('[data-mk-search-toggle]').click();
-  await page.waitForSelector('.mw-card[data-mw-card="app:101"]');
+  await page.waitForFunction(()=>!document.querySelector('.mk-sync'));
+  for(let pageIndex=0;pageIndex<4&&!await market.locator('.mw-card[data-mw-card="app:101"]').count();pageIndex++){
+   const more=market.locator('[data-mw-more]:enabled');
+   if(!await more.count())break;
+   await more.click();
+  }
+  await market.locator('.mw-card[data-mw-card="app:101"]').waitFor();
   await market.locator('[data-mk-author]').click();
   for(const k of ['v:source','v:term','v:kd','v:scenario','v:reviews','v:instant','activity','reliability','karma','contribution','v:content','v:tier','v:league'])
    assert(await page.locator('[data-mk-author-choice="'+k+'"]').count());
