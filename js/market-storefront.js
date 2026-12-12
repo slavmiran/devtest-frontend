@@ -5,7 +5,7 @@
     var view = {section:'all', search:'', content:'', country:'', reviews:'', instant:false, scenario:false, source:'', term:'', kd:'', league:'', tier:''};
     var author = {reliability:'', karma:'', contribution:'', activity:''};
     var projectId='', phase='all', recruitOpen=false, extrasOpen=false, activeOfferRows=new Map(), selectedOffers=new Map(), uiRequests=new Set();
-    var projectChoicesCache=new Map(), pageSize=8, visibleOffers=pageSize, guestLoading=false;
+    var projectChoicesCache=new Map(), pageSize=15, visibleOffers=pageSize, guestLoading=false;
     var inactiveFilter='',inactiveOpen=false,radarOpen=false,actor='',condensed=false,catalogInView=false,searchOpen=false,recTab='all',pulseTimer=0,contributionKeys=['bugs_count','ideas_count','play_reviews_count','five_screens_count','text_reports_count','video_reports_count'];
     var CHEV='<svg class="mk-chevron" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8L9.5 4.5"/></svg>';
     function t(key,vars) { return window.t(key,vars||{},window.lang||'ru'); }
