@@ -14,7 +14,7 @@ const fixed={...routeBase,campaign_id:209,min_days:14,max_days:14,allowed_source
 const bridge={...fixed,campaign_id:199,kind:'closed_bridge',closed_test_compatible:true,control_day_count:5};
 function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async function(opts){let last;for(let i=0;i<5;i++){try{return await orig.call(this,opts);}catch(error){last=error;await new Promise(resolve=>setTimeout(resolve,300*(i+1)));}}throw last;};}
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{
- for(const lang of ['ru','en'])for(const width of [320,360,390,430]){
+ for(const lang of (process.env.MARKET_TEST_LANG||'ru,en').split(','))for(const width of (process.env.MARKET_TEST_WIDTH||'320,360,390,430').split(',').map(Number)){
   const page=await browser.newPage({viewport:{width,height:844}}),errors=[],queries=[],feedReads=[],dealReads=[];
   if(lang==='ru'&&width===360){retryShot(Object.getPrototypeOf(page));retryShot(Object.getPrototypeOf(page.locator('body')));}
   page.on('pageerror',e=>errors.push(e.message));
@@ -35,11 +35,11 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    ],has_more:false}});
    if(url.pathname==='/api/live-deal-projects'){dealReads.push('projects');return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});}
    if(url.pathname==='/api/live-deal-options'){
-    const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:campaign===199?bridge:routeBase;
+    const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:campaign===199?bridge:campaign===209?fixed:routeBase;
     dealReads.push(campaign);
     const target={...item,sources:item.allowed_sources,preferred:item.preferred_track,review_mode:'off',impression:{mode:'voluntary',bonus:20},control_days:[1,8,14]};
     return route.fulfill({json:{status:'success',result:{target_name:'Orbit Notes 100',actor_target_owner:false,target_phase:'live',proposer_phase:'live',proposer_name:'My Notes',queue_expected:true,compatibility:'symmetric',pro_available:true,
-      target,proposer_campaigns:[{...target,campaign_id:999,sources:['link','web'],retention:{checkpoint_mode:'count',checkpoint_count:3}},{...target,campaign_id:1001,sources:['link'],activity:{enabled:false},preferred:{days:14,source:'link'}}],target_routes:[{campaign_id:200,route_priority:true,name:'Preferred route'},{campaign_id:201,name:'Accessibility walkthrough'}]}}});
+      target,proposer_campaigns:[{...target,campaign_id:999,sources:['link','web'],activity:campaign===209?{enabled:false}:activity,retention:{checkpoint_mode:'count',checkpoint_count:3}},{...target,campaign_id:1001,sources:['link'],activity:{enabled:false},preferred:{days:14,source:'link'}}],target_routes:[{campaign_id:200,route_priority:true,name:'Preferred route'},{campaign_id:201,name:'Accessibility walkthrough'}]}}});
    }
    if(url.pathname==='/api/live-contract-campaigns/305/quote'){
     const days=Number(url.searchParams.get('days'));
@@ -221,6 +221,16 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   }
   await page.locator('.mw-deal-sheet [data-lm-close]').click();
   await page.evaluate(()=>scrollTo(0,0));
+  if(width===390){
+   await page.evaluate(()=>{void LiveDealUI.open({market:true,editing:true,flexible:false,target_app_id:101,
+    proposer_app_id:42,campaign_id:209,market_routes:[{campaign_id:209,allowed_sources:['link'],available:true}]});});
+   const fixedPanel=page.locator('.mw-deal-sheet');
+   await fixedPanel.locator('.mwx-retain').waitFor();
+   assert.equal(await fixedPanel.locator('[data-ld-range]').count(),0);
+   assert.equal(await fixedPanel.locator('.mwx-sources').count(),0);
+   await shot('fixed-terms');
+   await fixedPanel.locator('[data-lm-close]').click();
+  }
   await market.locator('.mw-secondary > summary').click();
   await market.locator('[data-mw-load-guests]').click();
   await page.locator('.lm-sheet .mk-guest-card').getByText('Guest Notes').waitFor();
