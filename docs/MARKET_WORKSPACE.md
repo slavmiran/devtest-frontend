@@ -34,7 +34,10 @@ main list reveals eight offers at a time and fetches further Live pages on reque
 Guest projects open in a separate sheet. The Phase-2 Test hostname displays
 labeled examples when its guest list is empty.
 
-PRO aligns the two sides by setting and highlights different terms. Changing a
-scenario preserves PRO when the new route supports it. The app overview links
+The Market editor uses the same stacked installation, scenario and retention
+sections in symmetric and individual mode. PRO adds independent rows for each
+side and a separate payment section. The selected mode persists through eligible
+campaign changes, and returning to symmetric terms removes the individual payment
+from the active proposal. See the [approved PRO reference](MARKET_PRO_EDITOR.md). The app overview links
 to the owner’s public Telegram profile when a username is available and shows
 Google Play and DevTestHub statistics in separate views.

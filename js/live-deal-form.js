@@ -96,29 +96,78 @@
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||'')+'</svg>';
  }
  function marketBoard(s){
-  var c=s.cfg,opt=c.target,value=s.target,low=Number(opt.min_days),high=Number(opt.max_days),fixed=low===high;
-  var methods=Array.from(new Set((opt.sources||[]).concat((c.target_routes||[]).filter(function(r){return r.available!==false;}).flatMap(function(r){return r.sources||[];}))));
-  if(!methods.length)methods=opt.sources||['link'];
-  var sourceBlock=methods.length<2
-   ?'<section class="mwx-card mwx-fixed"><span>'+(ru()?'Установка':'Install')+'</span><b>'+e(shortSrc(value.source))+'</b></section>'
-   :'<section class="mwx-card"><header><span>'+(ru()?'Установка':'Install')+'</span>'+(value.source==='keywords'||value.source==='web'?'<button type="button" class="mwx-chip" data-mw-keys>'+icon(value.source==='keywords'?'search':'globe')+'<em>'+e(value.source==='keywords'?(ru()?'Ключевые слова':'Keywords')+' · '+((opt.keywords||[]).length):(ru()?'Веб':'Web'))+'</em></button>':'')+'</header><div class="mwx-sources" role="radiogroup">'+methods.map(function(method){return '<button type="button" data-ld-source="target" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'">'+icon(method==='keywords'?'search':method==='web'?'globe':'link')+'<span>'+e(shortSrc(method))+'</span></button>';}).join('')+'</div></section>';
-  var partnerRoutes=(c.target_routes||[]).filter(function(r){return r.available!==false;});
-  var ownRoutes=(s.ours||[]).filter(function(r){return r.available!==false;});
-  var partnerOn=hasScenario(opt,value), ownOn=hasScenario(s.selected,s.peer);
-  var noScenes=!partnerOn&&!ownOn&&!partnerRoutes.some(function(r){return r.activity?.enabled;})&&!ownRoutes.some(function(r){return r.activity?.enabled;});
-  var scenePay=s.scenePay||'';
-  var sceneBlock=noScenes
-   ?'<section class="mwx-card mwx-fixed"><span>'+(ru()?'Сценарии':'Scenarios')+'</span><b>'+(ru()?'Без сценариев':'No scenarios')+'</b></section>'
-   :'<section class="mwx-card"><header><span>'+(ru()?'Сценарии':'Scenarios')+'</span>'+(scenePay?'<em class="mwx-pay'+(String(scenePay).charAt(0)==='+'?' is-in':String(scenePay).charAt(0)==='−'||String(scenePay).charAt(0)==='-'?' is-out':'')+'">'+e(scenePay)+'</em>':'')+'</header>'+
-    '<label class="mwx-line"><span>'+(ru()?'Я выполняю':'I do')+'</span>'+(partnerRoutes.length>1?'<select data-ld-route-select aria-label="'+(ru()?'Сценарий':'Scenario')+'">'+partnerRoutes.map(function(r){var on=Number(r.campaign_id)===Number(opt.campaign_id),title=(r.activity&&r.activity.enabled?r.activity.title||r.name:t('lrNoScenario'));var steps=r.activity&&r.activity.steps?r.activity.steps.length:0;return '<option value="'+Number(r.campaign_id)+'"'+(on?' selected':'')+'>'+e(title+(steps?' · '+steps:''))+'</option>';}).join('')+'</select>':'<b>'+e(opt.activity?.enabled?(opt.activity.title||opt.name||t('mwScenario')):t('lrNoScenario'))+'</b>')+'<button type="button" class="mwx-icon" data-mw-view="target" aria-label="'+(ru()?'Смотреть сценарий':'View scenario')+'">'+icon('list')+'</button></label>'+
-    '<label class="mwx-line"><span>'+(ru()?'В ответ':'In return')+'</span>'+(ownRoutes.length>1?'<select data-ld-campaign-select aria-label="'+(ru()?'Ответный сценарий':'Return scenario')+'">'+ownRoutes.map(function(r){var title=r.activity&&r.activity.enabled?r.activity.title||r.name:t('lrNoScenario');return '<option value="'+Number(r.campaign_id)+'"'+(s.selected===r?' selected':'')+'>'+e(title)+'</option>';}).join('')+'</select>':'<b>'+e(s.selected?.activity?.enabled?(s.selected&&s.selected.activity&&s.selected.activity.title||s.selected&&s.selected.name||t('mwScenario')):t('lrNoScenario'))+'</b>')+'<button type="button" class="mwx-icon" data-mw-view="proposer" aria-label="'+(ru()?'Смотреть ответный сценарий':'View return scenario')+'">'+icon('list')+'</button></label></section>';
-  var reports=calendar(opt,value.days).map(function(d){return '<b>D'+d+'</b>';}).join('');
-  var retain=fixed
-   ?'<div class="mwx-grid"><section class="mwx-card mwx-fixed"><span>'+(ru()?'Удержание':'Retention')+'</span><b>'+e(value.days)+' '+(ru()?'дней':'days')+'</b></section><section class="mwx-card mwx-fixed mwx-reports"><span>'+(ru()?'Отчёты':'Reports')+'</span><div data-mw-report-track="target">'+reports+'</div></section></div>'
-   :'<section class="mwx-card mwx-retain"><div class="mwx-retain-top"><div><span>'+(ru()?'Удержание':'Retention')+'</span><button type="button" class="mwx-days" data-mw-day-edit>'+e(value.days)+' '+(ru()?'дней':'days')+'</button></div><div class="mwx-reports"><span>'+(ru()?'Отчёты':'Reports')+'</span><div data-mw-report-track="target">'+reports+'</div></div></div><input type="range" min="'+low+'" max="'+high+'" value="'+value.days+'" data-ld-range="target" aria-label="'+(ru()?'Удержание':'Retention')+'"><div class="mwx-bounds"><span>'+low+' '+(ru()?'дней':'days')+'</span><span>'+high+' '+(ru()?'дней':'days')+'</span></div></section>';
-  return sourceBlock+sceneBlock+retain+'<div data-ld-scenario-payment hidden></div>';
+  const c=s.cfg, target=c.target, peer=s.selected;
+  const local=(a,b)=>ru()?a:b;
+  const doLabel=local('Я выполняю','I do'), returnLabel=local('В ответ','In return');
+  const proTag='<em class="mwx-pro-tag">PRO</em>';
+  const header=(title,extras='')=>'<header><span>'+e(title)+'</span>'+extras+'</header>';
+  const part=(side,name,contents)=>'<div class="mwx-part" data-mwx-side="'+side+'">'+
+   (name?'<p class="mwx-part-label">'+e(name)+'</p>':'')+contents+'</div>';
+  const targetRoutes=(c.target_routes||[]).filter((route)=>route.available!==false);
+  const ownRoutes=s.ours.filter((route)=>route.available!==false);
+  const union=(routes)=>Array.from(new Set(routes.flatMap((route)=>route.sources||[])));
+  function sourcesRow(side,route,value,routes){
+   if(!route)return '';
+   const allowed=union([route,...routes]);
+   const methods=['link','keywords','web'].filter((method)=>allowed.includes(method));
+   const keywords=value.source==='keywords'||value.source==='web';
+   const search=keywords?'<button type="button" class="mwx-chip" data-mw-keys="'+side+'">'+icon(value.source==='keywords'?'search':'globe')+
+    '<em>'+e(value.source==='keywords'?local('Ключевые слова','Keywords')+' · '+(route.keywords||[]).length:src(value.source,route.web_mode))+'</em></button>':'';
+   if(methods.length<=1)return '<div class="mwx-inline-fixed"><b>'+e(shortSrc(value.source))+'</b>'+search+'</div>';
+   return '<div class="mwx-sources" data-method-count="'+methods.length+'" role="group" aria-label="'+e(local('Способ установки','Install method'))+'">'+methods.map((method)=>{
+    const needsPro=!s.pro&&s.proSources?.includes(method);
+    return '<button type="button" data-ld-source="'+side+'" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'">'+
+     icon(method==='keywords'?'search':method==='web'?'globe':'link')+'<span>'+e(shortSrc(method))+'</span>'+(needsPro?proTag:'')+'</button>';
+   }).join('')+'</div>'+(search?'<div class="mwx-search-detail">'+search+'</div>':'');
+  }
+  const install='<section class="mwx-card mwx-install">'+header(local('Установка','Install'),s.pro?proTag:'')+
+   part('target',s.pro?doLabel:'',sourcesRow('target',target,s.target,targetRoutes))+
+   (s.pro?part('proposer',returnLabel,sourcesRow('proposer',peer,s.peer,ownRoutes)):'')+'</section>';
+  function scene(side,route,routes,label){
+   const chooser=side==='target'?'data-ld-route-select':'data-ld-campaign-select';
+   const name=(item)=>item?.activity?.enabled?(item.activity.title||item.name||t('mwScenario'))+
+    (item.activity.steps?.length?' · '+item.activity.steps.length:''):t('lrNoScenario');
+   const picker=routes.length>1?'<select '+chooser+' aria-label="'+e(label)+'">'+routes.map((item)=>
+    '<option value="'+e(item.campaign_id||0)+'"'+(item.campaign_id===route?.campaign_id?' selected':'')+'>'+e(name(item)+(item.proOnly?' · PRO':''))+'</option>'
+   ).join('')+'</select>':'<b>'+e(name(route))+'</b>';
+   const view=route?.activity?.enabled?'<button type="button" class="mwx-icon" data-mw-view="'+side+'" aria-label="'+e(local('Смотреть сценарий','View scenario'))+'">'+icon('list')+'</button>':'<span></span>';
+   return '<label class="mwx-line"><span>'+e(label)+'</span>'+picker+view+'</label>';
+  }
+  const targetScenes=targetRoutes.map((route)=>({...route,proOnly:s.proTargetRoutes?.includes(Number(route.campaign_id))}));
+  const ownScenes=ownRoutes.map((route)=>({...route,proOnly:s.proPeerRoutes?.includes(Number(route.campaign_id))}));
+  const scenesAvailable=[target,peer,...targetScenes,...ownScenes].some((route)=>route?.activity?.enabled);
+  const scenes='<section class="mwx-card mwx-scenes">'+header(local('Сценарии','Scenarios'),s.pro?proTag:'')+
+   (scenesAvailable?scene('target',target,targetScenes,doLabel)+scene('proposer',peer,ownScenes,returnLabel):
+    '<b>'+e(local('Без сценариев','No scenarios'))+'</b>')+
+   (s.scenePay&&s.scenePay!==local('Без доплаты','No extra pay')?'<div class="mwx-scene-cost"><span>'+e(local('Компенсация за сценарий','Scenario compensation'))+
+    '</span><b class="mwx-pay '+(s.scenePay.startsWith('+')?'is-in':'is-out')+'">'+e(s.scenePay)+'</b></div>':'')+'</section>';
+  const daysLabel=(days)=>window.MarketWorkspace?MarketWorkspace.dayLabel(days):t('mwDays',{n:days});
+  const reports=(side,route,days)=>'<div data-mw-report-track="'+side+'">'+calendar(route,days).map((d)=>'<b>D'+d+'</b>').join('')+'</div>';
+  function retentionRow(side,route,value,label,extraReports=''){
+   if(!route)return '';
+   const low=Number(route.min_days), high=Number(route.max_days);
+   return part(side,label,'<div class="mwx-retain-top"><strong class="mwx-days" data-mw-day-edit="'+side+'">'+e(daysLabel(value.days))+'</strong>'+
+    '<div class="mwx-reports">'+reports(side,route,value.days)+extraReports+'</div></div>'+
+    (low<high?'<input type="range" min="'+low+'" max="'+high+'" value="'+value.days+'" data-ld-range="'+side+'" aria-label="'+e(local('Удержание','Retention')+' · '+(label||local('Общий срок','Shared term')))+'">'+
+     '<div class="mwx-bounds"><span>'+e(daysLabel(low))+'</span><span>'+e(daysLabel(high))+'</span></div>':''));
+  }
+  const separateReports=peer&&String(calendar(target,s.target.days))!==String(calendar(peer,s.peer.days));
+  const retain='<section class="mwx-card mwx-retain">'+header(local('Удержание и отчёты','Retention and reports'),s.pro?proTag:
+    s.proTerm?'<button type="button" class="mwx-pro-tag" data-mwx-pro-term>PRO</button>':'')+
+   retentionRow('target',target,s.target,s.pro?doLabel:'',!s.pro&&separateReports?'<small>'+e(returnLabel)+'</small>'+reports('proposer',peer,s.peer.days):'')+
+   (s.pro?retentionRow('proposer',peer,s.peer,returnLabel):'')+'</section>';
+  const payment=s.pro?'<section class="mwx-card mwx-payment">'+header(local('Индивидуальная доплата','Individual payment'),
+   '<button type="button" class="mwx-pro-tag" data-mwx-pay-info aria-label="'+e(local('О доплате','About payment'))+'">PRO '+icon('info')+'</button>')+
+   '<div class="mwx-segs mwx-pay-segs" role="group" aria-label="'+e(t('ldBalancing'))+'">'+[['none',local('Нет','None')],['offer',local('Я плачу','I pay')],['request',local('Мне платят','I receive')]].map(([mode,label])=>
+    '<button type="button" data-mwx-pay="'+mode+'" aria-pressed="'+(mode===s.pay)+'">'+e(label)+'</button>').join('')+'</div>'+
+   (s.pay!=='none'?'<label class="mwx-pay-value"><span>'+e(local('Сумма','Amount'))+'</span><input type="number" min="1" max="500" value="'+s.bonus+'" data-ld-bonus aria-label="$BUST"><b>$BUST</b></label>':'')+'</section>':'';
+  const switcher=c.pro_available?'<div class="mwx-segs mwx-mode" role="group" aria-label="'+e(local('Режим взаимки','Exchange mode'))+'">'+
+   '<button type="button" data-mwx-mode="symmetric" aria-pressed="'+!s.pro+'">'+e(local('Симметрично','Symmetric'))+'</button>'+
+   '<button type="button" data-mwx-mode="pro" aria-pressed="'+s.pro+'">'+icon('bolt')+e(local('Индивидуально','Individual'))+'</button></div>':'';
+  return switcher+(s.needsPro?'<p class="mwx-mode-note">'+e(local('Для этой пары кампаний нужны индивидуальные условия.','This campaign pair requires individual terms.'))+'</p>':'')+
+   install+scenes+retain+payment;
  }
- function html(s){if(s.market&&!s.pro)return marketBoard(s);var c=s.cfg,p=(window.myProjects||[]).find(function(p){return Number(p.id||p.app_id)===Number(c.actor_target_owner?s.options.target_app_id:s.options.proposer_app_id);}),preferred=(c.target_routes||[]).find(function(r){return r.route_priority;})||(c.target&&c.target.route_priority?{campaign_id:c.target.campaign_id,name:c.target.name,route_priority:true}:null),left=c.actor_target_owner?'proposer':'target';
+ function html(s){if(s.market)return marketBoard(s);var c=s.cfg,p=(window.myProjects||[]).find(function(p){return Number(p.id||p.app_id)===Number(c.actor_target_owner?s.options.target_app_id:s.options.proposer_app_id);}),preferred=(c.target_routes||[]).find(function(r){return r.route_priority;})||(c.target&&c.target.route_priority?{campaign_id:c.target.campaign_id,name:c.target.name,route_priority:true}:null),left=c.actor_target_owner?'proposer':'target';
   return (s.market?'':priorityCard(c,preferred)+'<button type="button" class="ldx-own" data-ld-own'+(s.options.offer?' disabled':'')+'><span><small>'+e(t('ldxOwnProject'))+'</small><strong>'+e(p&&p.name||c.proposer_name||t('lmProject'))+'</strong><small>'+e(t(c.compatibility==='locked'?'ldxStatus_locked':c.queue_expected?'ldxQueued':s.pro?'ldxProCompatible':'ldxCompatible'))+'</small></span><span aria-hidden="true">⌄</span></button>')+(!s.market&&c.queue_expected?'<aside class="lcp-note">'+e(t('ldxQueueNotice'))+'</aside>':'')+(!s.market&&(c.target_routes||[]).length>1?'<div class="gtw-label">'+e(t('ldxTargetRoute'))+routePicker(c.target_routes,c.target.campaign_id)+'</div>':'')+(s.market&&!c.pro_available?'':'<button type="button" class="pc-project-param ld-pro" role="switch" aria-checked="'+s.pro+'" data-ld-pro'+(!c.pro_available?' disabled':'')+'>'+e(t(c.pro_available?'ldxPro':'ldProLocked'))+'</button>')+(s.pro?'<div class="ldx-columns">'+(left==='target'?track('target',c.target,s.target,'ldYourTask',true,s.ours,s.selected,s.termState,s.market?c.target_routes:null)+track('proposer',s.selected,s.peer,'ldPartnerTask',true,s.ours,s.selected,s.termState):track('proposer',s.selected,s.peer,'ldYourTask',true,s.ours,s.selected,s.termState)+track('target',c.target,s.target,'ldPartnerTask',true,s.ours,s.selected,s.termState,s.market?c.target_routes:null))+'</div><section class="ldx-balance"><h4>'+e(t('ldBalancing'))+'</h4><select class="gtw-input" data-ld-pay>'+['none','offer','request'].map(function(k){return '<option value="'+k+'"'+(s.pay===k?' selected':'')+'>'+e(t('ldxPay_'+k))+'</option>';}).join('')+'</select>'+(s.pay!=='none'?'<input class="gtw-input" type="number" min="1" max="500" value="'+s.bonus+'" data-ld-bonus aria-label="$BUST">':'')+'</section>':track('target',c.target,s.target,'ldxShared',false,s.ours,s.selected,s.termState,s.market?c.target_routes:null)+'<section class="ldx-step"><h4>'+e(t('ldxReturnScenario'))+'</h4>'+campaigns(s.ours,s.selected,s.termState)+(hasScenario(s.selected,s.peer)?LiveRouteUI.scenario(s.selected.activity,s.selected.campaign_id):'')+'<small>'+e(t(c.target_phase!=='live'||c.proposer_phase!=='live'?'ldPhase1Exception':'ldMirrorHint'))+'</small></section>');
  }
  function routePicker(routes,current){
