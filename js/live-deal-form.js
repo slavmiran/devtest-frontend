@@ -91,7 +91,8 @@
    bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',
    user:'<circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/>',
-   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/>'
+   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 8h.01"/>',
+   refresh:'<path d="M21 12a9 9 0 1 1-3.2-6.8"/><path d="M21 3v6h-6"/>'
   };
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||'')+'</svg>';
  }
@@ -186,9 +187,11 @@
  }
  async function choose(options,onChoose){var who=U.auth(),known=window.LiveDealUI&&LiveDealUI.peekProjects&&LiveDealUI.peekProjects(options),sheet=U.sheet(t('ldxOwnProject'),known?'':('<p>'+e(t('lmLoading'))+'</p>'));try{var rows=known||await LiveDealUI.readProjects(options);if(!sheet.isConnected||who!==U.auth())return;var priority=Number(options.priority_app_id)||0,reasons=[];rows=rows.slice().sort(function(a,b){return (Number(b.app_id)===priority)-(Number(a.app_id)===priority);});sheet.querySelector('.lm-sheet-body').innerHTML='<div class="mk-pick-list">'+rows.map(function(p){var locked=p.compatibility==='locked',reason=p.reason?(t('ldErr_'+p.reason)===('ldErr_'+p.reason)?t('lmUnavailable'):t('ldErr_'+p.reason)):'',why=reason?reasons.push(reason)-1:-1,current=!locked&&Number(p.app_id)===priority;if(locked)return '<div class="ldx-own is-locked"><span><strong class="notranslate">'+e(p.name)+'</strong><small>'+e(t('ldxStatus_locked'))+'</small></span>'+(why>=0?'<button type="button" class="meta-chip" data-ld-why="'+why+'">'+e(t('mkWhy'))+'</button>':'')+'</div>';return '<button type="button" class="ldx-own'+(current?' is-current':'')+'" data-ld-pick="'+p.app_id+'"><span><strong class="notranslate">'+e(p.name)+'</strong><small>'+e(t('ldxStatus_'+(p.compatibility||'compatible')))+(current?' · '+e(t('mkPriorityReady')):'')+'</small></span></button>';}).join('')+'</div>';sheet.addEventListener('click',function(ev){var why=ev.target.closest('[data-ld-why]');if(why){U.sheet(t('mkWhy'),'<p>'+e(reasons[Number(why.dataset.ldWhy)]||'')+'</p>');return;}var b=ev.target.closest('[data-ld-pick]');if(!b||b.disabled)return;U.close(sheet);onChoose(Number(b.dataset.ldPick));});}catch(error){var stale=error&&(error.status===404||error.status===409||/not_accepting|conflict|campaign/.test(String(error.message||'')));if(stale){window.dispatchEvent(new CustomEvent('live-offers:stale',{detail:{appId:options.target_app_id}}));if(sheet.isConnected)U.close(sheet);return;}if(sheet.isConnected)sheet.querySelector('.lm-sheet-body').textContent=t(error&&(error.status===401||error.status===403)?'lxNoPermission':'lmUnavailable');}}
  function chooseMarketProject(options,onChoose){
+  var current=Number(options.proposer_app_id);
   var layer=U.sheet(t('ldxOwnProject'),'<div class="mk-pick-list">'+options.market_projects.map(function(project){
-   return '<button type="button" class="ldx-own" data-ld-pick="'+Number(project.id)+'"><span><strong class="notranslate">'+
-    e(project.name)+'</strong><small>'+e(project.phase==='live'?t('mwPublished'):t('mkClosedTest'))+'</small></span></button>';
+   var on=Number(project.id)===current;
+   return '<button type="button" class="ldx-own'+(on?' is-current':'')+'" data-ld-pick="'+Number(project.id)+'"><span><strong class="notranslate">'+
+    e(project.name)+'</strong><small>'+e(project.phase==='live'?t('mwPublished'):t('mkClosedTest'))+(on?' · '+e(t('mkPriorityReady')):'')+'</small></span></button>';
   }).join('')+'</div>');
   layer.addEventListener('click',function(event){
    var button=event.target.closest('[data-ld-pick]');
