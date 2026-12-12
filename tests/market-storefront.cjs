@@ -89,6 +89,16 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   },lang);
   await page.waitForSelector('.mw-card[data-mw-card="app:100"]');
   await page.waitForFunction(()=>!document.querySelector('.mk-sync'));
+  await page.route('**/api/live-market/snapshot?*',async route=>{
+   await new Promise(resolve=>setTimeout(resolve,500));
+   return route.fallback();
+  });
+  await page.evaluate(()=>{window.LiveMarket.refresh();});
+  await page.locator('.mw-cached-results[aria-busy=true]').waitFor();
+  assert(await page.locator('.mw-cached-results[inert] .mw-card').count());
+  await page.waitForFunction(()=>!document.querySelector('.mw-cached-results'));
+  await page.unroute('**/api/live-market/snapshot?*');
+
   await page.waitForTimeout(150);
   const fits=async()=>assert.equal(JSON.stringify(await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.lm-sheet,.lm-sheet-body')].filter(el=>el.scrollWidth>el.clientWidth).map(el=>[el.className,el.clientWidth,el.scrollWidth,[...el.querySelectorAll('*')].filter(child=>child.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(child=>child.className?.baseVal||child.className)]))), '[]','No horizontal overflow');
   const shot=async key=>{if(width===390)await page.screenshot({path:path.join(out,key+'-'+lang+'.png')});};

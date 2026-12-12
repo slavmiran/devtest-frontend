@@ -230,12 +230,15 @@
           if(projectId&&mode==='mutual'&&row._kind!=='live'&&scope[0]?.phase==='live'&&!scope[0]?.takesClosed)return 1;
           return o.instant_install||o.ready?3:2;}
         var ordered=W.interleave(list,candidateScore,level);
-        if(data?.loading && !data.offset)ordered=[];
+        if(data?.loading && !data.offset && !data.refreshingCached)ordered=[];
         var special=['guests','returns','isolated','prelaunch'].includes(view.section)?view.section:'';
         var title=t(mode==='contracts'?'mwContractsHeading':'mwMutualHeading');
         var noOwn=!scope.length&&mode==='mutual'&&!(data&&data.loading)?'<div class="mw-note">'+e(t('lmNoProject'))+' <button type="button" class="lm-action" data-mw-new-project>'+e(t('mwCreateProject'))+'</button> <button type="button" class="lm-action" data-mw-mode="contracts">'+e(t('mkContracts'))+'</button></div>':'';
         var intro=phase==='live'&&!publishedIntroSeen()?'<div class="mw-note">'+e(t('mwLiveIntro'))+' <button type="button" class="lm-action" data-mw-intro>'+e(t('mwGotIt'))+'</button></div>':'';
         var body=ordered.slice(0,visibleOffers).map(function(row){return W.appCard(row,selectedOffers.get(row._key),{mode:mode,owner:reputationOwner(row),activity:activity(row,true),projects:scope,available:available(row)});}).join('');
+        var skeleton='<div class="mw-loading-cards" aria-hidden="true">'+[1,2,3].map(function(){
+            return '<div class="mw-loading-card"><div class="mw-loading-head"><i></i><div><b></b><b></b></div></div><div class="mw-loading-tags"><b></b><b></b><b></b></div><div class="mw-loading-actions"><b></b><b></b></div></div>';
+        }).join('')+'</div>';
         var activeTests=document.getElementById('showcase-active-tests');
         var guestPanel='<button type="button" class="lm-action" data-mw-load-guests aria-haspopup="dialog">'+e(t('mkGuestsChip'))+'</button>';
         var extras='<details class="mw-secondary"'+(special||extrasOpen?' open':'')+'><summary>'+e(t('mwExtras'))+'</summary><div class="mw-extra-items"><div data-mw-active-tests></div>'+
@@ -245,7 +248,7 @@
         activeTests?.remove();
         host.innerHTML=controls()+noOwn+intro+(mode==='contracts'?'<p class="mw-contract-intro">'+e(t('mwContractsIntro'))+'</p>':'')+
           '<section class="mw-offer-list"><header><h2>'+e(title)+'</h2><span aria-live="polite">'+(data?.loading?'':ordered.length)+'</span></header>'+
-          ((data?.loading?'<p role="status" class="mk-sync">'+e(t('mkSyncing'))+'</p>':'')+(body||(!(data&&data.loading)?'<p class="mk-empty">'+e(t('mkNoResults'))+'</p>':'')))+'</section>'+
+          ((data?.loading?'<p role="status" class="mk-sync">'+e(t('mkSyncing'))+'</p>':'')+(body?(data?.refreshingCached?'<div class="mw-cached-results" inert aria-busy="true">'+body+'</div>':body):(data?.loading?skeleton:'<p class="mk-empty">'+e(t('mkNoResults'))+'</p>')))+'</section>'+
           (data&&data.error?'<p role="alert" class="lm-error">'+e(t(data.routeMissing?'mwPhaseApiMissing':'lmError'))+'</p>':'')+
           (more?'<button type="button" class="lm-action" data-mw-more'+(data.loading?' disabled':'')+'>'+e(t('mwMoreOffers'))+'</button>':'')+extras;
         if(activeTests)host.querySelector('[data-mw-active-tests]').appendChild(activeTests);
