@@ -1,0 +1,75 @@
+/* LIVE card composition. The work areas keep their existing markup and events. */
+#tab-projects .lws-card > .pc-state-unified { min-width: 0; }
+#tab-projects .lws-card .card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-projects .lws-card .card-info { min-width: 0; }
+.lws-fold svg { transition: transform .15s ease; }
+.lws-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+#tab-projects .lws-card > .pc-collapse-handle,
+.lws-card .lc-compact,
+.lws-card:not([data-lws-area="campaigns"]):not([data-lws-area="parameters"]) [data-live-campaigns],
+.lws-card:not([data-lws-area="parameters"]) [data-lws-parameters],
+.lws-card[data-lws-area="parameters"] [data-lws-campaign-content],
+.lws-card:not([data-lws-area="team"]) [data-lws-team],
+.lws-card:not([data-lws-area="results"]) .pc-results-block-slot { display: none; }
+#tab-projects .lws-card:where([data-lws-area="team"], [data-lws-area="results"]) > .pc-dashboard-body { display: block; }
+#tab-projects .lws-card:not([data-lws-area="team"]):not([data-lws-area="results"]) > .pc-dashboard-body { display: none; }
+#tab-projects .lws-card [data-live-campaigns] > .lc-full { display: block; margin: 0; animation: none; }
+.lws-card[data-lws-area="parameters"] [data-live-campaigns] { padding-block: 5px; }
+.lws-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border-block: 1px solid var(--border-subtle); }
+.lws-nav button, .lws-parameters-entry button {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px;
+  min-width: 0; min-height: 44px; padding: 5px 3px; border: 0; background: transparent;
+  color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.lws-nav button + button { border-inline-start: 1px solid var(--border-subtle); }
+.lws-nav button[aria-expanded="true"], .lws-parameters-entry button[aria-expanded="true"] { color: var(--accent-primary); background: var(--accent-primary-surface); }
+.lws-nav svg, .lws-parameters-entry svg { flex: none; }
+.lws-nav small { font-variant-numeric: tabular-nums; font-size: 10px; }
+.lws-nav small:empty, .lws-parameters-entry small:empty { display: none; }
+.lws-parameters-entry button { width: 100%; justify-content: flex-start; min-height: 40px; }
+.lws-card .live-metrics-slot { min-width: 0; }
+.lws-card.card-collapsed :is(.live-metrics-aso,.lws-storefront,.lws-movement .lws-facts,.lws-movement progress,.lg-start,.lh-banner) { display: none; }
+.lws-movement { border-block-start: 1px solid var(--border-subtle); color: var(--text-secondary); padding: 11px 0; font-size: 12px; }
+.lws-movement header, .lws-facts { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lws-movement strong, .lws-facts b { color: var(--text-primary); }
+.lws-movement button, .lws-storefront button, .lws-key-details button { padding: 5px 0; text-align: start; border: 0; background: none; color: var(--accent-primary); font: inherit; cursor: pointer; }
+.lws-facts { margin-top: 5px; }
+.lws-facts b { font-size: 17px; }
+.lws-facts small, .lws-admission small { display: block; }
+.lws-admission { display: grid; gap: 4px; margin-top: 5px; }
+.lws-admission progress { width: 100%; height: 5px; accent-color: var(--accent-primary); }
+.lws-install-chart { flex: 0 0 91px; width: 91px; height: 28px; fill: currentColor; color: var(--accent-primary); }
+.lws-card .live-metrics .live-metrics-grid { gap: 0; }
+.lws-card .live-metrics :is(.lm-result,.live-metrics-health,.live-metric-card,.lm-result-tile) { background: transparent; border-radius: 0; box-shadow: none; }
+.lws-card .live-metrics :is(.lm-result,.live-metrics-health,.live-metric-card) { border: 0; }
+.lws-card .live-metrics :is(.lm-result,.live-metrics-health,.live-metrics-grid) { border-block-end: 1px solid var(--border-subtle); margin: 0; }
+.lws-card .live-metric-card + .live-metric-card { border-inline-start: 1px solid var(--border-subtle); }
+.lws-card .live-metrics-head { justify-content: flex-end; margin: 0; }
+.lws-card .lg-start { background: transparent; box-shadow: none; border-color: var(--border-subtle); }
+.lws-card .lg-progress i { background: var(--accent-primary); }
+.lws-card .live-health-val { overflow-wrap: anywhere; }
+.lws-card .pc-quick-tile { box-shadow: none; border-radius: 12px; }
+.lws-storefront, .lws-key-details { padding: 8px 0; border-block-start: 1px solid var(--border-subtle); font-size: 12px; }
+.lws-storefront summary, .lws-key-details summary { cursor: pointer; color: var(--text-primary); overflow-wrap: anywhere; }
+.lws-key-details ul { padding-inline-start: 18px; margin-block: 6px; overflow-wrap: anywhere; }
+.lws-card .lws-review-details { margin-block: 5px; font-size: 11px; color: var(--text-secondary); }
+
+#tab-projects .lws-card .project-header-actions--live { flex-direction: row; align-self: center; align-items: center; gap: 4px; }
+.lws-card .lws-parameters-entry { padding-inline: 8px; }
+.lws-card .lws-nav { border-radius: 8px; }
+.lws-card .pc-project-params--inline .pc-project-params__title { display: none; }
+.lws-card .pc-project-params--inline .pc-project-params__summary { margin: 0; }
+.lws-card:not(.card-collapsed) .pc-team-collapsed-slot .pc-team-collapsed-bar { display: flex; }
+.lws-card[data-lws-area="team"] .pc-team-collapsed-slot { display: none; }
+.lws-card.card-collapsed .lws-movement.is-free .lws-facts { display: flex; }
+.lws-card.card-collapsed .lws-install-chart { display: none; }
+.lws-card .lg-start .lg-steps { gap: 4px; }
+
+.lws-card:not(.card-collapsed) .lws-import-compact { display: none; }
+
+.lws-fold { position: relative; }
+.lws-attention-dot { position: absolute; inset: 5px 5px auto auto; width: 5px; height: 5px; border-radius: 50%; background: var(--warning); }
+.lws-stage { color: var(--text-secondary); font-size: 10px; margin-inline-end: 6px; }
+.lws-card .card-subtitle--live { flex-wrap: wrap; }
+.lws-card .pc-quick-settings { background: var(--bg-surface-1); }
+.lws-card .pc-quick-tile { background: var(--bg-surface-2); }

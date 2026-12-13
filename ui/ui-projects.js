@@ -1512,6 +1512,10 @@ function renderProjects(force) {
     const container = document.getElementById('projects-list');
     if (!container) return;
     const viewportAnchor = captureProjectViewportAnchor(container);
+    const liveControl = container.contains(document.activeElement)
+        ? document.activeElement.closest('[data-lws-fold],[data-lws-open]') : null;
+    const liveFocusCard = liveControl?.closest('.lws-card')?.id;
+    const liveFocusArea = liveControl?.dataset.lwsOpen;
     const openSettingsDrawerIds = Array.from(container.querySelectorAll('.project-settings-drawer.active'))
         .map((drawer) => Number(String(drawer.id || '').replace('settings-drawer-', '')))
         .filter(Boolean);
@@ -2473,6 +2477,7 @@ function renderProjects(force) {
             run: Math.max(1, Number(project.run_iteration || 1)),
         }, lang) || ('ID: ' + Number(project.id || project.app_id || 0) + ' · Run #' + Math.max(1, Number(project.run_iteration || 1)));
 
+        const liveWorkspace = phase === 'live' && window.LiveProjectWorkspace;
         card.innerHTML = `
             <section class="pc-state-unified">
             <div class="card-header" onclick="toggleProjectSettingsDrawer(${project.id}, event)" style="cursor: pointer; user-select: none;">
@@ -2483,10 +2488,11 @@ function renderProjects(force) {
                     </div>
                 </div>
                 <div class="card-info">
-                    <div class="card-title notranslate">${safeProjectName}</div>
-                    <div class="card-subtitle notranslate${phase === 'live' ? ' card-subtitle--live' : ''}">${phase === 'live' ? window.LiveProjectControl.statusHTML(project) : stageBadgeHtml}</div>
+                    <div class="card-title notranslate" title="${safeProjectName}">${safeProjectName}</div>
+                    <div class="card-subtitle notranslate${phase === 'live' ? ' card-subtitle--live' : ''}">${phase === 'live' ? (liveWorkspace ? '<span class="lws-stage">Live</span>' : '') + window.LiveProjectControl.statusHTML(project) : stageBadgeHtml}</div>
                 </div>
                 <div class="project-header-actions${phase === 'live' ? ' project-header-actions--live' : ''}">
+                    ${liveWorkspace ? liveWorkspace.foldButton(project.id, isCollapsed, cardRequiresAttention) : ''}
                     <button type="button" class="project-icon-btn" aria-label="${window.escapeHTML(window.t('pcQuickSettingsTitle', {}, lang) || 'Быстрые настройки проекта')}" onclick="event.stopPropagation(); toggleProjectSettingsDrawer(${project.id}, event)">
                         <img class="project-icon-btn__glyph project-icon-btn__glyph--asset" src="./images/Icons/settings-svgrepo-com.svg" alt="" aria-hidden="true">
                     </button>
@@ -2549,7 +2555,8 @@ function renderProjects(force) {
             ${accessOverlayHtml}
 
             ${visibilityMeta.hint ? `<div class="visibility-hint ${visibilityMeta.mode === 'isolated' ? 'is-critical' : ''}">${window.escapeHTML(visibilityMeta.hint)}</div>` : ''}
-            ${phase === 'live' && window.LiveProjectMetrics ? `<div class="live-metrics-slot" data-app-id="${Number(project.id)}">${window.LiveProjectMetrics.render(project)}</div>` : stateBlockHtml}
+            ${phase === 'live' && window.LiveProjectMetrics ? `<div id="lws-metrics-${Number(project.id)}" class="live-metrics-slot" data-app-id="${Number(project.id)}">${window.LiveProjectMetrics.render(project)}</div>` : stateBlockHtml}
+            ${liveWorkspace ? liveWorkspace.navigation(project) : ''}
             ${phase === 'live' && window.LiveCampaigns ? window.LiveCampaigns.build(project) : ''}
             <div class="pc-team-collapsed-slot">${typeof window.buildProjectTeamCollapsedBar === 'function' ? window.buildProjectTeamCollapsedBar(project) : ''}</div>
             <div class="pc-results-collapsed-slot">${typeof window.buildProjectResultsCollapsed === 'function' ? window.buildProjectResultsCollapsed(project) : ''}</div>
@@ -2558,8 +2565,8 @@ function renderProjects(force) {
             <!-- DASHBOARD BODY (hidden when card is collapsed) -->
             <div class="pc-dashboard-body">
                 ${phase === 'live' ? '' : proofPingHtml}
-                ${todaySectionHtml}
-                <div class="pc-results-block-slot">${typeof window.buildProjectResultsBlock === 'function' ? window.buildProjectResultsBlock(project) : ''}</div>
+                ${liveWorkspace ? `<div id="lws-team-${Number(project.id)}" data-lws-team>${todaySectionHtml}</div>` : todaySectionHtml}
+                <div class="pc-results-block-slot"${liveWorkspace ? ` id="lws-results-${Number(project.id)}"` : ''}>${typeof window.buildProjectResultsBlock === 'function' ? window.buildProjectResultsBlock(project) : ''}</div>
 
                 <div id="pc-roster-source-${project.id}" class="pc-roster-source" hidden>
                     <div class="testers-section">
@@ -2601,6 +2608,7 @@ function renderProjects(force) {
         requestAnimationFrame(function () {
             fitClosedTestAttractButton(card.querySelector('.pc-cta--testers'));
         });
+        if (liveWorkspace) liveWorkspace.mount(card, project);
         if (phase === 'live' && window.LiveProjectMetrics) window.LiveProjectMetrics.mount(card, project);
         if (phase === 'live' && window.LiveCampaigns) window.LiveCampaigns.mount(card, project);
         if (window.ProjectToday) window.ProjectToday.mount(card, project);
@@ -2642,6 +2650,12 @@ function renderProjects(force) {
         window.markProjectsViewClean();
     }
     restoreProjectViewportAnchor(viewportAnchor);
+    if (liveFocusCard) {
+        const nextCard = document.getElementById(liveFocusCard);
+        const nextControl = Array.from(nextCard?.querySelectorAll('[data-lws-fold],[data-lws-open]') || [])
+            .find(button => button.dataset.lwsOpen === liveFocusArea);
+        nextControl?.focus({preventScroll:true});
+    }
     if (window.ProofPing) window.ProofPing.syncMasterSwitch();
     if(window.LiveProjectAdd)LiveProjectAdd.mount();
 }
@@ -7893,10 +7907,12 @@ function toggleProjectCard(projectId, event) {
         if (chevron) chevron.classList.remove('is-collapsed');
     } else {
         card.classList.add('card-collapsed');
-        window.LiveCampaigns?.collapse(card);
+        if (card.classList.contains('lws-card')) window.LiveProjectWorkspace.open(projectId, '');
+        else window.LiveCampaigns?.collapse(card);
         localStorage.setItem('project_card_collapsed_' + projectId, 'true');
         if (chevron) chevron.classList.add('is-collapsed');
     }
+    if (card.classList.contains('lws-card')) window.LiveProjectWorkspace.sync(card);
     if (window.tg && window.tg.HapticFeedback) window.tg.HapticFeedback.impactOccurred('light');
 }
 

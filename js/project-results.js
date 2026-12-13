@@ -200,6 +200,7 @@
                 if (collapsedBlock) {
                     collapsedBlock.innerHTML = buildProjectResultsCollapsed(prj);
                 }
+                if (card.classList.contains('lws-card')) window.LiveProjectWorkspace.sync(card, prj);
             }
         }
     }

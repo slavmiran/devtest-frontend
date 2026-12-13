@@ -4496,7 +4496,8 @@
     function pcSelectSpecialTabAndExpand(appId, tabKey) {
         var safeAppId = Number(appId || 0);
         var card = document.getElementById('project-card-' + safeAppId);
-        if (card && card.classList.contains('card-collapsed')) {
+        var workspace = window.LiveProjectWorkspace?.open(safeAppId, 'team');
+        if (!workspace && card && card.classList.contains('card-collapsed')) {
             card.classList.remove('card-collapsed');
             try {
                 localStorage.setItem('project_card_collapsed_' + safeAppId, 'false');
@@ -4524,7 +4525,8 @@
     function pcOnTodayLabelClick(appId) {
         var safeAppId = Number(appId || 0);
         var card = document.getElementById('project-card-' + safeAppId);
-        if (card && card.classList.contains('card-collapsed')) {
+        var workspace = window.LiveProjectWorkspace?.open(safeAppId, 'team');
+        if (!workspace && card && card.classList.contains('card-collapsed')) {
             card.classList.remove('card-collapsed');
             try {
                 localStorage.setItem('project_card_collapsed_' + safeAppId, 'false');

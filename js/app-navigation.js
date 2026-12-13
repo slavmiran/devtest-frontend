@@ -191,6 +191,11 @@
             return true;
         }
 
+        if (window.LiveProjectWorkspace?.closeActive()) {
+            scheduleTelegramBackSync();
+            return true;
+        }
+
         if (getActiveAppTab() !== START_TAB && switchToStartTab()) {
             scheduleTelegramBackSync();
             return true;

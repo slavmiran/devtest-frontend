@@ -175,7 +175,7 @@
         var adapter = target(project);
         var live = adapter?.liveControls?.();
         var appId = Number(project.id || project.app_id);
-        var open = expanded.has(projectKey(project));
+        var open = adapter?.inline || expanded.has(projectKey(project));
         var count = activeCount(project);
         var version = androidVersion(project);
         var code = language(project);
@@ -201,14 +201,14 @@
             ? '<span class="pc-project-boost-bust-state">$BUST</span> <span class="pc-project-boost-pool"><span class="pc-project-params__boost-cue-slot pc-project-params__boost-cue-slot--pool">' + (open ? cue : '') + '</span>' + esc(poolAmountText) + '</span> ' + esc(text('pcParamsBoostPoolLead')) + ' • ' + esc(rewardAmountText) + ' ' + esc(text('pcParamsBoostRewardRest'))
             : esc(text('pcParamsBoostNoteInactive'));
         return '<div class="pc-project-params__head">' +
-            '<button type="button" class="pc-project-params__toggle" onclick="ProjectParameters.toggle(' + argument + ',event)" aria-expanded="' + open + '" aria-controls="project-parameters-body-' + id + '" title="' + esc(toggleLabel) + '"' + (depleted ? ' aria-description="' + esc(text('pcParamsBoostDepletedHint')) + '"' : '') + '>' +
+            (adapter?.inline ? '<div class="pc-project-params__toggle">' : '<button type="button" class="pc-project-params__toggle" onclick="ProjectParameters.toggle(' + argument + ',event)" aria-expanded="' + open + '" aria-controls="project-parameters-body-' + id + '" title="' + esc(toggleLabel) + '"' + (depleted ? ' aria-description="' + esc(text('pcParamsBoostDepletedHint')) + '"' : '') + '>') +
                 '<span class="pc-project-params__heading"><span class="pc-project-params__title">' + esc(text(adapter && adapter.titleKey || 'pcParamsTitle')) + '</span>' +
                 (live ? '<span class="pc-project-params__summary">'+esc(live.summary || '')+
                  (window.LivePaceSignals ? LivePaceSignals.compact(live.signals,live.paused) : '')+'</span>':'')+'</span>' +
                 (live && !count ? '' : '<span class="pc-project-params__count" title="' + esc(text('pcParamsCountHint')) + '"><i aria-hidden="true"></i>' + esc(countLabel) + '</span>') +
                 '<span class="pc-project-params__boost-cue-slot pc-project-params__boost-cue-slot--head">' + (!open ? cue : '') + '</span>' +
-                '<span class="pc-project-params__chevron" aria-hidden="true">' + CHEVRON + '</span>' +
-            '</button>' +
+                (adapter?.inline ? '' : '<span class="pc-project-params__chevron" aria-hidden="true">' + CHEVRON + '</span>') +
+            (adapter?.inline ? '</div>' : '</button>') +
             (adapter && adapter.hideActions ? '' : (window.SmartPing && typeof window.SmartPing.buttonHtml === 'function'
                 ? window.SmartPing.buttonHtml(id)
                 : '<button type="button" class="pc-smart-ping-btn" data-smart-ping="' + id + '" onclick="event.stopPropagation(); if(window.SmartPing) SmartPing.open(' + id + ')" aria-label="' + esc(text('smartPingAria')) + '"><span class="pc-smart-ping-btn__bolt" aria-hidden="true">⚡</span><span class="pc-smart-ping-btn__full">' + esc(text('smartPingLabelFull')) + '</span><span class="pc-smart-ping-btn__short">' + esc(text('smartPingLabelShort')) + '</span></button>') +
@@ -279,7 +279,7 @@
     }
     function build(project) {
         return '<section class="pc-project-params' +
-            (expanded.has(projectKey(project)) ? ' is-expanded' : '') +
+            (target(project)?.inline ? ' is-expanded pc-project-params--inline' : expanded.has(projectKey(project)) ? ' is-expanded' : '') +
             (isEmailList(project) ? ' is-email-list' : '') +
             (isPaid(project) ? ' is-paid' : '') +
             (boostMeta(project).depleted ? ' has-boost-depleted' : '') +
@@ -290,7 +290,7 @@
         stop(event);
         var project = projectById(id);
         var panel = document.getElementById('project-parameters-' + id);
-        if (!project || !panel) return;
+        if (!project || !panel || target(project)?.inline) return;
         var open = !panel.classList.contains('is-expanded');
         if (open) expanded.add(projectKey(project)); else expanded.delete(projectKey(project));
         if (!open) relocateBoostCue(panel, false);
@@ -307,7 +307,7 @@
         var panel = document.getElementById('project-parameters-' + parameterId(project));
         if (!panel) return;
         var focusKey = panel.contains(document.activeElement) ? document.activeElement.getAttribute('data-project-param') : null;
-        panel.classList.toggle('is-expanded', expanded.has(projectKey(project)));
+        panel.classList.toggle('is-expanded', !!target(project)?.inline || expanded.has(projectKey(project)));
         panel.classList.toggle('is-email-list', isEmailList(project));
         panel.classList.toggle('is-paid', isPaid(project));
         panel.classList.toggle('has-boost-depleted', boostMeta(project).depleted);

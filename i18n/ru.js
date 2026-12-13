@@ -6416,3 +6416,37 @@ Object.assign(window.I18NRU, {
   ldBridgeSeatsHint: "Стоимость отчётов зависит от наличия бесплатных мест обмена на момент принятия.",
   ldProScenarioNeedBody: "Для этого маршрута требуются индивидуальные встречные условия."
 });
+
+Object.assign(window.I18NRU, {
+  "lws_campaigns": "Кампании",
+  "lws_team": "Команда",
+  "lws_results": "Результаты",
+  "lws_parameters": "Параметры проекта",
+  "lwsNavigation": "Рабочие области проекта",
+  "lwsExpand": "Развернуть карточку",
+  "lwsCollapse": "Свернуть карточку",
+  "lwsMovement": "Движение проекта",
+  "lwsPaceEdit": "Настроить темп",
+  "lwsToday": "уст. сегодня (UTC)",
+  "lwsWeek": "За 7 полных дней: {n} уст.",
+  "lwsGraph": "Подтверждённые установки за 7 полных дней UTC: {values}",
+  "lwsDailyQuota": "Допуск за сутки (UTC): {used} / {total}",
+  "lwsAutoQuota": "Допуск Auto (UTC): {used} / {total}",
+  "lwsLegacyQuota": "Допуск за цикл: {used} / {total}",
+  "lwsFree": "Свободный темп",
+  "lwsPausedHeader": "Пауза допуска до {time}",
+  "lwsStalePace": "Последние доступные данные допуска",
+  "lwsPacePending": "Уточняем условия допуска…",
+  "lwsDailyFull": "Суточный допуск исчерпан",
+  "lwsRecovery": "Пауза между партиями",
+  "lwsSpacing": "Интервал между допусками",
+  "lwsQuotaFull": "Допуск исчерпан",
+  "lwsNext": "Следующее окно: {time}",
+  "lwsContractsException": "Для контрактов действует исключение из политики темпа",
+  "lwsIntakeOpen": "Набор открыт",
+  "lwsKeywords": "Поисковые ключи",
+  "lwsKeywordsDetails": "Все ключи",
+  "lwsKeywordsSource": "Установки, подтверждённые в DevTestHub по этим фразам",
+  "lwsManageKeywords": "Управлять в кампаниях",
+  "lwsReviewCriteria": "Критерии оценки"
+});

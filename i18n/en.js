@@ -6400,3 +6400,37 @@ Object.assign(window.I18NEN, {
   ldBridgeSeatsHint: "Checkpoint cost depends on free bridge-seat availability at acceptance.",
   ldProScenarioNeedBody: "This route requires independent return terms."
 });
+
+Object.assign(window.I18NEN, {
+  "lws_campaigns": "Campaigns",
+  "lws_team": "Team",
+  "lws_results": "Results",
+  "lws_parameters": "Project parameters",
+  "lwsNavigation": "Project work areas",
+  "lwsExpand": "Expand project card",
+  "lwsCollapse": "Collapse project card",
+  "lwsMovement": "Project movement",
+  "lwsPaceEdit": "Edit pace",
+  "lwsToday": "installs today (UTC)",
+  "lwsWeek": "Last 7 complete days: {n} installs",
+  "lwsGraph": "Verified installs over 7 complete UTC days: {values}",
+  "lwsDailyQuota": "Daily admission (UTC): {used} / {total}",
+  "lwsAutoQuota": "Auto admission (UTC): {used} / {total}",
+  "lwsLegacyQuota": "Cycle admission: {used} / {total}",
+  "lwsFree": "Free pace",
+  "lwsPausedHeader": "Admission paused until {time}",
+  "lwsStalePace": "Last available admission data",
+  "lwsPacePending": "Checking admission…",
+  "lwsDailyFull": "Daily quota reached",
+  "lwsRecovery": "Pause between batches",
+  "lwsSpacing": "Interval between admissions",
+  "lwsQuotaFull": "Admission quota reached",
+  "lwsNext": "Next window: {time}",
+  "lwsContractsException": "Contracts are exempt from the pace policy",
+  "lwsIntakeOpen": "Intake open",
+  "lwsKeywords": "Search keywords",
+  "lwsKeywordsDetails": "All keywords",
+  "lwsKeywordsSource": "Installs verified in DevTestHub for these phrases",
+  "lwsManageKeywords": "Manage in campaigns",
+  "lwsReviewCriteria": "Rating criteria"
+});

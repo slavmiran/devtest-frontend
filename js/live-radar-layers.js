@@ -64,6 +64,17 @@
             (canOpen ? '<button type="button" class="lrdr-link" data-passport>'+e(t('lrdrPortal'))+' ↗</button>' : '')+
             '<small>'+e(t('lrdrCoverage'))+'</small></div>';
     }
+    function cardStorefront(id, data) {
+        var gp = view(id, data), row = gp.row;
+        var values = row && row.state !== 'missing' ? [
+            row.score != null ? n(row.score, 1) + ' ★' : '',
+            row.installs != null ? n(row.installs) + '+' : ''
+        ].filter(Boolean) : [];
+        return '<details class="lws-storefront" data-lws-disclosure="play"><summary>Google Play · ' +
+            e(values.length ? values.join(' · ') : t('lrdrUnavailable')) + '</summary>' + publicPanel(id, data, false) +
+            '<button type="button" data-lrdr-open="passport" data-lrdr-id="' + Number(id) + '">' + e(t('lrdrPortal')) + ' ›</button> · ' +
+            '<button type="button" data-lrdr-open="pulse" data-lrdr-id="' + Number(id) + '">' + e(t('lmPulseLink')) + ' ›</button></details>';
+    }
     function distribution(rows, type) {
         return '<section class="lrdr-distribution-list"><h4>'+e(t(type === 'countries' ? 'lrdrRegion' : 'lrdrDevices'))+'</h4>'+
             (rows.length ? '<ul>'+rows.map(function (row) {
@@ -95,6 +106,6 @@
         selected.set(Number(id), code);
         window.dispatchEvent(new CustomEvent('live-storefront:country',{detail:{appId:Number(id)}}));
     }
-    window.LiveRadarLayers = {compact:compact, mini:mini, feedback:feedback, publicPanel:publicPanel, setCountry:setCountry,
+    window.LiveRadarLayers = {compact:compact, cardStorefront:cardStorefront, mini:mini, feedback:feedback, publicPanel:publicPanel, setCountry:setCountry,
         country:country, text:t, escape:e};
 })();

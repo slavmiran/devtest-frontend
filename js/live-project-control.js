@@ -33,21 +33,23 @@
  function paceSignals(p){return p&&p.live_metrics&&p.live_metrics.pace_signals||p&&p.live_project_control&&p.live_project_control.thermal_phase&&p.live_project_control.thermal_phase.pace_signals||null;}
  function status(p,pace,rows){
   var source=pace||p&&p.live_pace,completed=paceSignals(p);
-  if(source&&Date.parse(source.pause_until)>Date.now())return {key:'lpcStatusPaused',tone:'paused',vars:{time:new Date(source.pause_until).toLocaleTimeString(window.lang==='ru'?'ru-RU':'en-US',{hour:'2-digit',minute:'2-digit'})}};
-  if(completed&&completed.below_floor)return {key:'lpcPaceShort',tone:'warning',vars:{count:completed.deficit_installs||0}};
+  if(source&&Date.parse(source.pause_until)>Date.now())return {key:window.LiveProjectWorkspace?'lwsPausedHeader':'lpcStatusPaused',tone:'paused',vars:{time:new Date(source.pause_until).toLocaleTimeString(window.lang==='ru'?'ru-RU':'en-US',{hour:'2-digit',minute:'2-digit'})}};
   if(!rows){
    if(p&&p.is_accepting_new_testers===false)return {key:'lpcStatusClosed',tone:'neutral'};
+   if(completed&&completed.below_floor)return {key:'lpcPaceShort',tone:'warning',vars:{count:completed.deficit_installs||0}};
    if(source&&source.paced)return {key:'lpcStatusOpen',tone:'active',vars:{used:source.admitted||0,total:source.quota}};
    if(source)return {key:'lpcStatusFree',tone:'active'};
    return {skeleton:true,tone:'neutral'};
   }
-  var active=rows.some(function(c){return c.status==='active'||c.contracts&&c.contracts.enabled;});
+  var active=rows.some(function(c){return c.status==='active'||c.contracts_enabled||c.contracts?.enabled;});
   if(!active)return {key:'lpcStatusIdle',tone:'neutral'};
   if(source&&source.accepting===false||!source&&p.is_accepting_new_testers===false)return {key:'lpcStatusClosed',tone:'neutral'};
+  if(completed&&completed.below_floor)return {key:'lpcPaceShort',tone:'warning',vars:{count:completed.deficit_installs||0}};
   if(source&&source.paced)return {key:'lpcStatusOpen',tone:'active',vars:{used:source.admitted||0,total:source.quota}};
+  if(!source)return {skeleton:true,tone:'neutral'};
   return {key:'lpcStatusFree',tone:'active'};
  }
- function statusHTML(p){var s=status(p,p.live_pace,p.live_campaign_rows);if(s.skeleton)return '<span class="live-project-status is-skeleton" data-live-project-status="'+Number(p.id||p.app_id)+'" aria-busy="true"></span>';return '<span class="live-project-status is-'+s.tone+'" data-live-project-status="'+Number(p.id||p.app_id)+'">'+e(t(s.key,s.vars))+'</span>';}
+ function statusHTML(p){var s=status(p,p.live_pace,p.live_campaign_rows);if(s.skeleton)return '<span class="live-project-status is-skeleton" data-live-project-status="'+Number(p.id||p.app_id)+'" aria-busy="true" aria-label="'+e(t('lpcStatusLoading'))+'"></span>';return '<span class="live-project-status is-'+s.tone+'" data-live-project-status="'+Number(p.id||p.app_id)+'">'+e(t(window.LiveProjectWorkspace&&s.key==='lpcStatusOpen'?'lwsIntakeOpen':s.key,s.vars))+'</span>';}
  function updateStatus(p,pace,rows){p.live_pace=pace;p.live_campaign_rows=rows;document.querySelectorAll('[data-live-project-status="'+Number(p.id||p.app_id)+'"]').forEach(function(n){n.outerHTML=statusHTML(p);});}
  function close(){if(!session)return;if(session.busy)return;var s=session;session=null;s.layer.remove();document.body.style.overflow=s.overflow;if(s.focus&&s.focus.isConnected)s.focus.focus({preventScroll:true});if(window.syncTelegramBackButton)window.syncTelegramBackButton();}
  function open(adapter,trigger,mode){

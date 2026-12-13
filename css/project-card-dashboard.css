@@ -1083,7 +1083,7 @@ button.pc-stage-badge {
     }
 }
 
-#tab-projects .card.card-collapsed .pc-dashboard-body {
+#tab-projects .card.card-collapsed:not(.lws-card) .pc-dashboard-body {
     max-height: 0 !important;
     opacity: 0 !important;
     padding-top: 0 !important;
@@ -1100,7 +1100,7 @@ button.pc-stage-badge {
 
 /* Live keeps campaign controls above this body; participants and results share
    the Closed Test compact bars instead of retaining a hidden grid's minimum. */
-#tab-projects .card[data-project-phase="live"].card-collapsed > .pc-dashboard-body {
+#tab-projects .card[data-project-phase="live"].card-collapsed:not(.lws-card) > .pc-dashboard-body {
     display: none;
 }
 

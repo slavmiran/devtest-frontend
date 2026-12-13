@@ -73,8 +73,8 @@
   if(action==='people'){if(window.switchTab)switchTab('projects');if(!window.pcSelectSpecialTabAndExpand)return false;pcSelectSpecialTabAndExpand(id,'attention');var people=document.getElementById('pc-today-'+id);if(people)people.scrollIntoView({block:'start',behavior:'smooth'});return true;}
   if(action==='history-status'){if(window.showToast)showToast(text(Number(p.run_iteration||1)===1||p.live_metrics?.history_import?.imported?'lcardHistoryDone':'lcardHistoryMissing'));return true;}
   if(action==='history'){if(window.LiveHistoryImport)LiveHistoryImport.open(id);return true;}
-  if(action==='bridge-focus'){var bridge=(p.live_campaign_rows||[]).find(function(c){return c.kind==='closed_bridge';});return coach(bridge?'[data-campaign-id="'+bridge.id+'"]':'[data-live-campaigns="'+id+'"]');}
-  if(action==='live-create')return coach('[data-live-campaigns="'+id+'"] [data-lc-action="create"]');
+  if(action==='bridge-focus'){window.LiveProjectWorkspace?.open(id,'campaigns');var bridge=(p.live_campaign_rows||[]).find(function(c){return c.kind==='closed_bridge';});return coach(bridge?'[data-campaign-id="'+bridge.id+'"]':'[data-live-campaigns="'+id+'"]');}
+  if(action==='live-create'){window.LiveProjectWorkspace?.open(id,'campaigns');return coach('[data-live-campaigns="'+id+'"] [data-lc-action="create"]');}
   if(action==='passport-load'){if(window.loadPlayStorePassport)await loadPlayStorePassport(id);return true;}
   if(action==='passport'){if(window.openPlayStorePassport)openPlayStorePassport(id);return true;}
   return false;
