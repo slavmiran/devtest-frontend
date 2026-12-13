@@ -17,28 +17,82 @@
   options=options||{};var market=!!options.market,editing=!!options.editing,routes=options.routes||[],initialRoute=routes.find(function(o){return Number(o.campaign_id)===Number(campaign);}),
    chosenDay=Number(options.days||low),chosenSource=sources.includes(options.source)?options.source:sources[0];
   var identity=U.auth(),request=LiveCampaigns.requestKey(),selected={days:chosenDay,source:chosenSource},revision=0,valid=false,quoteKey='',submitting=false,quotedRevision=0,quotedHash='';
-  var layer=U.sheet(t('ctTake'),'<p class="lm-caption">'+e(t('ctNoProject'))+'</p>'+
-   (market&&options.about?'<details class="mw-deal-passport" data-ct-passport><summary>'+e(t('mwPassport'))+'</summary>'+options.about+'</details>':'')+
-   '<div data-ct-controls></div><div class="ct-quote" data-ct-quote aria-live="polite"></div><p class="lm-caption">'+e(t('ctDailyTerms'))+'</p>'+
-   '<p class="lm-error" data-ct-error role="alert"></p>'+(market?'<div class="mw-deal-foot"><small data-ct-glance></small><div class="mw-actions">'+button('mwEditTerms','data-ct-edit')+button('ctAccept','data-ct-accept disabled',true)+'</div></div>':button('ctAccept','data-ct-accept disabled',true)));
+  var activeTab=options.openTab||'terms',cameFromEdit=false,quoteTimer=0,quoteAbort=null;
+  var MS=window.MarketStorefront,W=window.MarketWorkspace;
+  var appInfo=Object.assign({app_id:options.row?.app_id||options.appProfile?.app_id||0,name:options.row?.name||options.appProfile?.name||t('ctTake'),icon:options.row?.icon_url||options.appProfile?.icon,tier:options.row?.scoring?.tier||options.appProfile?.tier,category:options.appProfile?.category,passport:options.row?.passport||options.appProfile?.passport||{},package_name:options.row?.package_name||options.appProfile?.package_name,live:true},options.appProfile||{});
+  var marketBody='<div data-ct-terms-panel><p class="lm-caption">'+e(t('ctNoProject'))+'</p><div data-ct-controls></div><div class="ct-quote" data-ct-quote aria-live="polite"></div><p class="lm-caption">'+e(t('ctDailyTerms'))+'</p><p class="lm-error" data-ct-error role="alert"></p></div><div data-ct-overview-panel hidden></div><div data-ct-owner-panel hidden></div>';
+  var legacyBody='<p class="lm-caption">'+e(t('ctNoProject'))+'</p><div data-ct-controls></div><div class="ct-quote" data-ct-quote aria-live="polite"></div><p class="lm-caption">'+e(t('ctDailyTerms'))+'</p><p class="lm-error" data-ct-error role="alert"></p>'+button('ctAccept','data-ct-accept disabled',true);
+  var layer=U.sheet(t('ctTake'),market?marketBody:legacyBody,market?{
+   className:'mw-deal-sheet',
+   customHeader:(MS&&MS.renderUnifiedHeader?MS.renderUnifiedHeader(appInfo):'<h2>'+e(t('ctTake'))+'</h2>')+'<button type="button" data-lm-close aria-label="'+e(t('lmClose'))+'">'+(W?W.icon('close',17):'×')+'</button>',
+   onBack:function(){
+    if(activeTab!=='terms'){activeTab='terms';syncMode();return true;}
+    if(!editing&&cameFromEdit){editing=true;cameFromEdit=false;syncMode();return true;}
+    return false;
+   },
+   onclose:function(){clearTimeout(quoteTimer);if(quoteAbort)try{quoteAbort.abort();}catch(_){}}
+  }:{});
+  var tabsSlot=null,footEl=null;
+  if(market){
+   tabsSlot=document.createElement('div');tabsSlot.className='mw-sheet-tabs-slot';
+   layer.querySelector('.lm-sheet-header').insertAdjacentElement('afterend',tabsSlot);
+   footEl=document.createElement('footer');footEl.className='mw-deal-foot';
+   footEl.innerHTML='<small data-ct-glance></small><div class="mw-foot-actions"><button type="button" class="mw-back-edit" data-ct-edit>'+e(t('mwBackToEdit'))+'</button><button type="button" class="mwx-go is-contract" data-ct-accept disabled>'+e(t('ctAccept'))+'</button><button type="button" class="mwx-go" data-mw-back-terms hidden>'+e(t('mwTerms'))+'</button></div>';
+   layer.querySelector('.lm-sheet-body').after(footEl);
+   if(MS&&MS.bindSharedTabClicks){
+    MS.bindSharedTabClicks(layer,function(){return appInfo.app_id;},function(){return activeTab;},function(v){activeTab=v;},syncMode);
+   }
+  }
   var controls=layer.querySelector('[data-ct-controls]');
   function label(src){return t(src==='web'&&webMode?(webMode==='web_brand'?'growthWebBrand':'growthWebCustom'):{link:'lcwLink',web:'lcwWeb',keywords:'lcwKeywords'}[src]);}
+  function daysLabel(d){return W?W.dayLabel(d):t('mwDays',{n:d});}
+  function contractTimeline(daysVal, cpList){
+   var cp=Array.isArray(cpList)&&cpList.length?cpList:(initialRoute?.control_days?.length?initialRoute.control_days.filter(function(d){return d<=daysVal;}):[1,daysVal]);
+   if(!cp.includes(daysVal))cp=cp.concat([daysVal]);
+   cp=Array.from(new Set(cp)).sort(function(a,b){return a-b;});
+   return '<div class="mw-timeline" data-ct-timeline>'+cp.map(function(d){return '<span class="mw-tl-node">D'+d+'</span>';}).join('')+'</div>';
+  }
   function draw(){
    var focusInControls=controls.contains(document.activeElement);
-   var options=sources.map(function(src){return '<option value="'+e(src)+'"'+(src===chosenSource?' selected':'')+'>'+e(label(src))+'</option>';}).join('');
-   controls.innerHTML=(market?'<section class="ldx-step"><h4>'+e(t('ctChooseDays'))+'</h4>'+LiveDealForm.dayControls(chosenDay,Number(low),Number(high),'contract',false,Number(initialRoute?.preferred_track?.days))+'</section>'+
-    '<section class="ldx-step"><h4>'+e(t('ldxSource'))+'</h4><div class="lcw-chips">'+sources.map(function(src){return '<button type="button" class="meta-chip" data-ct-source-choice="'+e(src)+'" aria-pressed="'+(chosenSource===src)+'">'+e(label(src))+'</button>';}).join('')+'</div><select hidden data-ct-source>'+options+'</select></section>'+
-    (routes.length>1?LiveDealForm.routePicker(routes,campaign):'')+button('mwResetRoute','data-ct-reset'):
-    '<div class="ct-fields"><label>'+e(t('ctChooseDays'))+'<input class="gtw-input" data-ct-days type="number" inputmode="numeric" min="'+low+'" max="'+high+'" value="'+chosenDay+'"></label><label>'+e(t('lcwStep1'))+'<select class="gtw-input" data-ct-source>'+options+'</select></label></div>');
+   var optsHtml=sources.map(function(src){return '<option value="'+e(src)+'"'+(src===chosenSource?' selected':'')+'>'+e(label(src))+'</option>';}).join('');
+   if(market){
+    var lo=Number(low), hi=Number(high), presets=lo<hi?[7,14,21,28].filter(function(d){return d>=lo&&d<=hi;}):[];
+    var stepper=lo<hi?'<div class="mw-day-stepper"><button type="button" class="mw-step-btn" data-ld-delta="contract" data-value="-1"'+(chosenDay<=lo?' disabled':'')+'>−</button><button type="button" class="mw-step-btn" data-ld-delta="contract" data-value="1"'+(chosenDay>=hi?' disabled':'')+'>+</button></div>':'';
+    var presetHtml=presets.length?'<div class="mw-day-presets">'+presets.map(function(d){return '<button type="button" data-ld-preset-day="contract" data-value="'+d+'" aria-pressed="'+(d===chosenDay)+'">D'+d+'</button>';}).join('')+'</div>':'';
+    var sliderHtml=lo<hi?'<input type="range" min="'+lo+'" max="'+hi+'" value="'+chosenDay+'" data-ld-range="contract" aria-label="'+e(t('ctChooseDays'))+'"><div class="mwx-bounds"><span>'+e(daysLabel(lo))+'</span><span>'+e(daysLabel(hi))+'</span></div>':'';
+    controls.innerHTML='<section class="mwx-card mwx-retain"><header><span>'+e(t('ctChooseDays'))+'</span></header>'+
+     '<div class="mwx-days-head"><strong class="mwx-days" data-ct-day-readout>'+e(daysLabel(chosenDay))+'</strong>'+stepper+'</div>'+
+     presetHtml+sliderHtml+'<input type="hidden" data-ld-day="contract" value="'+chosenDay+'">'+contractTimeline(chosenDay)+'</section>'+
+     '<section class="mwx-card mwx-install"><header><span>'+e(t('ldxSource'))+'</span></header><div class="mwx-sources" data-method-count="'+sources.length+'">'+sources.map(function(src){
+      var ico=src==='keywords'?'search':src==='web'?'globe':'link';
+      return '<button type="button" data-ct-source-choice="'+e(src)+'" role="radio" aria-checked="'+(chosenSource===src)+'">'+(W?W.icon(ico,16):'')+'<span>'+e(label(src))+'</span></button>';
+     }).join('')+'</div><select hidden data-ct-source>'+optsHtml+'</select></section>'+
+     (routes.length>1?LiveDealForm.routePicker(routes,campaign):'')+button('mwResetRoute','data-ct-reset');
+   }else{
+    controls.innerHTML='<div class="ct-fields"><label>'+e(t('ctChooseDays'))+'<input class="gtw-input" data-ct-days type="number" inputmode="numeric" min="'+low+'" max="'+high+'" value="'+chosenDay+'"></label><label>'+e(t('lcwStep1'))+'<select class="gtw-input" data-ct-source>'+optsHtml+'</select></label></div>';
+   }
    syncMode();
-   if(focusInControls&&!layer.contains(document.activeElement))layer.querySelector('[data-lm-close]').focus({preventScroll:true});
+   if(focusInControls&&!layer.contains(document.activeElement))layer.querySelector('[data-lm-close]')?.focus({preventScroll:true});
   }
   function syncMode(){
    if(!market)return;
+   if(tabsSlot&&MS&&MS.renderUnifiedTabs)tabsSlot.innerHTML=MS.renderUnifiedTabs(activeTab);
+   var tPanel=layer.querySelector('[data-ct-terms-panel]'),oPanel=layer.querySelector('[data-ct-overview-panel]'),wPanel=layer.querySelector('[data-ct-owner-panel]');
+   tPanel.hidden=activeTab!=='terms';
+   oPanel.hidden=activeTab!=='overview';
+   wPanel.hidden=activeTab!=='owner';
+   if(activeTab==='overview'&&MS&&MS.renderOverviewTab)oPanel.innerHTML=MS.renderOverviewTab(appInfo,function(){if(layer.isConnected&&activeTab==='overview')syncMode();});
+   if(activeTab==='owner'&&MS&&MS.renderOwnerTab)wPanel.innerHTML=MS.renderOwnerTab(options.owner||options.appProfile?.owner||{},options.row||{});
    controls.hidden=!editing;
-   var passport=layer.querySelector('[data-ct-passport]');if(passport)passport.hidden=!editing;
-   layer.querySelector('[data-ct-edit]').hidden=editing;
-   layer.querySelector('[data-ct-accept]').textContent=t(editing?'mwContinue':'ctAccept');
+   var editBtn=layer.querySelector('[data-ct-edit]'),accBtn=layer.querySelector('[data-ct-accept]'),backBtn=layer.querySelector('[data-mw-back-terms]'),actionsBox=footEl?.querySelector('.mw-foot-actions');
+   if(activeTab!=='terms'){
+    editBtn.hidden=true;accBtn.hidden=true;backBtn.hidden=false;actionsBox?.classList.remove('is-two');
+   }else{
+    backBtn.hidden=true;accBtn.hidden=false;
+    editBtn.hidden=editing;
+    actionsBox?.classList.toggle('is-two',!editing);
+    accBtn.textContent=t(editing?'mwContinue':'ctAccept');
+   }
   }
   function applyRoute(route,desiredDay,desiredSource){
    if(!route)return;
@@ -46,21 +100,80 @@
    sources=route.allowed_sources||[route.source];webMode=route.web_mode;
    chosenDay=Math.max(low,Math.min(high,desiredDay||route.preferred_track?.days||route.duration_days||low));
    chosenSource=[desiredSource,route.preferred_track?.source,route.source].find(function(s){return sources.includes(s);})||sources[0];
-   quoteKey='';draw();quote();
+   quoteKey='';draw();scheduleQuote(true);
   }
   draw();
-  async function quote(){if(submitting)return;var days=Number(controls.querySelector('[data-ct-days],[data-ld-day]')?.value??chosenDay),source=controls.querySelector('[data-ct-source]').value,key=campaign+':'+days+':'+source;if(key===quoteKey)return;quoteKey=key;valid=false;var current=++revision,submit=layer.querySelector('[data-ct-accept]');submit.disabled=true;if(!Number.isInteger(days)||days<low||days>high||!sources.includes(source)){layer.querySelector('[data-ct-quote]').textContent=t('lcwInvalidCount');return;}
-   try{var response=await U.api('/live-contract-campaigns/'+campaign+'/quote?days='+days+'&source='+source);if(identity!==U.auth()||current!==revision||!layer.isConnected)return;var q=response.result.selected;selected={days:days,source:source};quotedRevision=response.result.revision;quotedHash=response.result.terms_hash;layer.querySelector('[data-ct-quote]').innerHTML='<strong>'+n(q.track_reward,0)+' $BUST</strong><span>'+e(t('ctReward'))+'</span><small>'+e(t('ctQuoteDetails',{days:days,kd:q.control_days.join(' · '),hold:q.hold_total}))+'</small>'+(days>=7?'<small class="ct-start-guard">🛡 '+e(t('mkStartProtection'))+'</small>':'')+(q.scenario_economy?.total_bust?'<small>'+e(t('lseContractReward',{n:q.scenario_economy.total_bust}))+'</small>':'')+(q.components.review?'<small>'+e(t('ctReviewPremium',{n:q.components.review}))+'</small>':'')+(q.scenario_enabled&&window.LiveRouteUI?LiveRouteUI.scenario(q.scenario_preview,campaign):'')+(window.ProjectFeedback?ProjectFeedback.badge(q.project_impression):'');layer.querySelector('[data-ct-error]').textContent=response.result.growth_funded===false?t('growthQuotaLow'):response.result.funded===false?t('ctErr_campaign_budget_insufficient'):'';valid=response.result.funded!==false&&response.result.growth_funded!==false;submit.disabled=!valid;var glance=layer.querySelector('[data-ct-glance]');if(glance)glance.textContent=t('mwDays',{n:days})+' · '+n(q.track_reward,0)+' $BUST';}catch(err){if(current===revision)layer.querySelector('[data-ct-error]').textContent=error(err);}}
-  layer.addEventListener('change',function(ev){if(ev.target.matches('[data-ct-days],[data-ct-source],[data-ld-day]'))quote();});
-  layer.addEventListener('input',function(ev){var field=ev.target;if(field.dataset.ldRange){var exact=controls.querySelector('[data-ld-day]');if(exact)exact.value=field.value;}if(field.dataset.ldDay){var range=controls.querySelector('[data-ld-range]');if(range&&field.value)range.value=field.value;}if(field.matches('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range]'))quote();});
+  function updateLocalPreview(days,source){
+   var ro=controls.querySelector('[data-ct-day-readout]');if(ro)ro.textContent=daysLabel(days);
+   controls.querySelectorAll('[data-ld-preset-day="contract"]').forEach(function(btn){btn.setAttribute('aria-pressed',String(Number(btn.dataset.value)===days));});
+   controls.querySelectorAll('[data-ld-delta="contract"]').forEach(function(btn){var d=Number(btn.dataset.value);btn.disabled=(d<0&&days<=low)||(d>0&&days>=high);});
+   var route=routes.find(function(o){return Number(o.campaign_id)===Number(campaign);})||initialRoute;
+   if(route&&high>=low){
+    var rMin=Number(route.reward_min||route.reward_bust||0),rMax=Number(route.reward_max||rMin);
+    var ratio=high>low?(days-low)/(high-low):0;
+    var est=rMax>rMin?Math.round(rMin+(rMax-rMin)*ratio):rMin;
+    if(est>0){
+     var qEl=layer.querySelector('[data-ct-quote]');
+     if(qEl&&!qEl.dataset.quotedDays){qEl.innerHTML='<strong>~'+n(est,0)+' $BUST</strong><span>'+e(t('ctReward'))+'</span>';}
+     var glance=layer.querySelector('[data-ct-glance]');
+     if(glance)glance.textContent=daysLabel(days)+' · ~'+n(est,0)+' $BUST';
+    }
+   }
+  }
+  function scheduleQuote(immediate){
+   clearTimeout(quoteTimer);
+   var days=Number(controls.querySelector('[data-ct-days],[data-ld-day]')?.value??chosenDay);
+   var source=controls.querySelector('[data-ct-source]').value;
+   updateLocalPreview(days,source);
+   if(immediate){quote();return;}
+   var submit=layer.querySelector('[data-ct-accept]');if(submit)submit.disabled=true;
+   quoteTimer=setTimeout(quote,220);
+  }
+  async function quote(){
+   if(submitting)return;
+   var days=Number(controls.querySelector('[data-ct-days],[data-ld-day]')?.value??chosenDay),source=controls.querySelector('[data-ct-source]').value,key=campaign+':'+days+':'+source;
+   if(key===quoteKey)return;
+   quoteKey=key;valid=false;chosenDay=days;chosenSource=source;
+   var current=++revision,submit=layer.querySelector('[data-ct-accept]');submit.disabled=true;
+   if(!Number.isInteger(days)||days<low||days>high||!sources.includes(source)){layer.querySelector('[data-ct-quote]').textContent=t('lcwInvalidCount');return;}
+   if(quoteAbort)try{quoteAbort.abort();}catch(_){}
+   quoteAbort=typeof AbortController==='function'?new AbortController():null;
+   try{
+    var response=await U.api('/live-contract-campaigns/'+campaign+'/quote?days='+days+'&source='+source,'GET',null,quoteAbort?{signal:quoteAbort.signal}:undefined);
+    if(identity!==U.auth()||current!==revision||!layer.isConnected)return;
+    var q=response.result.selected;selected={days:days,source:source};quotedRevision=response.result.revision;quotedHash=response.result.terms_hash;
+    var qNode=layer.querySelector('[data-ct-quote]');qNode.dataset.quotedDays=String(days);
+    qNode.innerHTML='<strong>'+n(q.track_reward,0)+' $BUST</strong><span>'+e(t('ctReward'))+'</span><small>'+e(t('ctQuoteDetails',{days:days,kd:q.control_days.join(' · '),hold:q.hold_total}))+'</small>'+(days>=7?'<small class="ct-start-guard">🛡 '+e(t('mkStartProtection'))+'</small>':'')+(q.scenario_economy?.total_bust?'<small>'+e(t('lseContractReward',{n:q.scenario_economy.total_bust}))+'</small>':'')+(q.components.review?'<small>'+e(t('ctReviewPremium',{n:q.components.review}))+'</small>':'')+(q.scenario_enabled&&window.LiveRouteUI?LiveRouteUI.scenario(q.scenario_preview,campaign):'')+(window.ProjectFeedback?ProjectFeedback.badge(q.project_impression):'');
+    var tl=controls.querySelector('[data-ct-timeline]');if(tl&&Array.isArray(q.control_days))tl.outerHTML=contractTimeline(days,q.control_days);
+    layer.querySelector('[data-ct-error]').textContent=response.result.growth_funded===false?t('growthQuotaLow'):response.result.funded===false?t('ctErr_campaign_budget_insufficient'):'';
+    valid=response.result.funded!==false&&response.result.growth_funded!==false;submit.disabled=!valid;
+    var glance=layer.querySelector('[data-ct-glance]');if(glance)glance.textContent=daysLabel(days)+' · '+n(q.track_reward,0)+' $BUST';
+   }catch(err){if(err&&err.name==='AbortError')return;if(current===revision)layer.querySelector('[data-ct-error]').textContent=error(err);}
+  }
+  layer.addEventListener('change',function(ev){if(ev.target.matches('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range]'))scheduleQuote(true);});
+  layer.addEventListener('input',function(ev){
+   var field=ev.target;
+   if(field.dataset.ldRange){var exact=controls.querySelector('[data-ld-day]');if(exact)exact.value=field.value;}
+   if(field.dataset.ldDay){var rng=controls.querySelector('[data-ld-range]');if(rng&&field.value)rng.value=field.value;}
+   if(field.matches('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range]'))scheduleQuote(false);
+  });
   layer.addEventListener('click',function(ev){
    if(!market||submitting)return;var b=ev.target.closest('button');if(!b)return;
-   if(b.hasAttribute('data-ct-edit')){editing=true;syncMode();return;}
+   if(b.hasAttribute('data-mw-back-terms')){activeTab='terms';syncMode();return;}
+   if(b.hasAttribute('data-ct-edit')){editing=true;cameFromEdit=false;syncMode();return;}
    if(b.hasAttribute('data-ct-reset')){applyRoute(initialRoute,options.ownerDays||options.days,options.source);return;}
    if(b.dataset.ldRoute){var route=routes.find(function(o){return Number(o.campaign_id)===Number(b.dataset.ldRoute);});if(route&&route.available!==false)applyRoute(route,selected.days,selected.source);return;}
-   if(b.dataset.ldPresetDay){var days=Number(b.dataset.value);controls.querySelectorAll('[data-ld-day],[data-ld-range]').forEach(function(el){el.value=days;});quote();return;}
-   if(b.dataset.ctSourceChoice){controls.querySelector('[data-ct-source]').value=b.dataset.ctSourceChoice;controls.querySelectorAll('[data-ct-source-choice]').forEach(function(chip){chip.setAttribute('aria-pressed',String(chip===b));});quote();}
-  });layer.querySelector('[data-ct-accept]').onclick=async function(){if(!valid||submitting||identity!==U.auth())return;if(market&&editing){editing=false;syncMode();layer.querySelector('.lm-sheet-body').scrollTop=0;return;}submitting=true;this.disabled=true;layer.querySelectorAll('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range],[data-ld-route],[data-ld-preset-day],[data-ct-source-choice],[data-ct-reset]').forEach(function(el){el.disabled=true;});try{var response=await U.api('/live-contract-campaigns/'+campaign+'/join','POST',{days:selected.days,source:selected.source,request_key:request,revision:quotedRevision,terms_hash:quotedHash});if(identity!==U.auth())return;U.close(layer);if(onSuccess)onSuccess(response.result);await load();if(window.refreshMyTestsNow)await refreshMyTestsNow();if(window.switchTab)switchTab('tests');detail(response.result.id);}catch(err){if(layer.isConnected){layer.querySelector('[data-ct-error]').textContent=error(err);submitting=false;this.disabled=false;if(err.status&&err.status<500){request=LiveCampaigns.requestKey();layer.querySelectorAll('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range],[data-ld-route],[data-ld-preset-day],[data-ct-source-choice],[data-ct-reset]').forEach(function(el){el.disabled=false;});if(err.message==='contract_terms_changed'){quoteKey='';await quote();layer.querySelector('[data-ct-error]').textContent=t('ctErr_contract_terms_changed');}}}}};quote();
+   if(b.dataset.ldDelta==='contract'){
+    var curVal=Number(controls.querySelector('[data-ld-day]')?.value||chosenDay);
+    var nextVal=Math.max(low,Math.min(high,curVal+Number(b.dataset.value)));
+    controls.querySelectorAll('[data-ld-day],[data-ld-range]').forEach(function(el){el.value=nextVal;});
+    scheduleQuote(true);return;
+   }
+   if(b.dataset.ldPresetDay){var d=Number(b.dataset.value);controls.querySelectorAll('[data-ld-day],[data-ld-range]').forEach(function(el){el.value=d;});scheduleQuote(true);return;}
+   if(b.dataset.ctSourceChoice){controls.querySelector('[data-ct-source]').value=b.dataset.ctSourceChoice;controls.querySelectorAll('[data-ct-source-choice]').forEach(function(chip){chip.setAttribute('aria-checked',String(chip===b));chip.setAttribute('aria-pressed',String(chip===b));});scheduleQuote(true);}
+  });
+  layer.querySelector('[data-ct-accept]').onclick=async function(){if(!valid||submitting||identity!==U.auth())return;if(market&&editing){editing=false;cameFromEdit=true;syncMode();layer.querySelector('.lm-sheet-body').scrollTop=0;return;}submitting=true;this.disabled=true;layer.querySelectorAll('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range],[data-ld-delta],[data-ld-route],[data-ld-preset-day],[data-ct-source-choice],[data-ct-reset]').forEach(function(el){el.disabled=true;});try{var response=await U.api('/live-contract-campaigns/'+campaign+'/join','POST',{days:selected.days,source:selected.source,request_key:request,revision:quotedRevision,terms_hash:quotedHash});if(identity!==U.auth())return;U.close(layer);if(onSuccess)onSuccess(response.result);await load();if(window.refreshMyTestsNow)await refreshMyTestsNow();if(window.switchTab)switchTab('tests');detail(response.result.id);}catch(err){if(layer.isConnected){layer.querySelector('[data-ct-error]').textContent=error(err);submitting=false;this.disabled=false;if(err.status&&err.status<500){request=LiveCampaigns.requestKey();layer.querySelectorAll('[data-ct-days],[data-ct-source],[data-ld-day],[data-ld-range],[data-ld-delta],[data-ld-route],[data-ld-preset-day],[data-ct-source-choice],[data-ct-reset]').forEach(function(el){el.disabled=false;});if(err.message==='contract_terms_changed'){quoteKey='';await quote();layer.querySelector('[data-ct-error]').textContent=t('ctErr_contract_terms_changed');}}}}};
+  scheduleQuote(true);
  }
  function stateKey(c){return c.leg.state==='KEYWORD_ASSIST_PENDING'?'ctAssist':c.state==='awaiting_review'?'ctReviewWaiting':c.state==='completed'?'ctCompleted':c.state!=='open'?'ctClosed':{SCHEDULED_COOLDOWN:'lxWaiting',READY:'lxReady',STARTED:'lxStarted',INSTALLED:'ctDaily'}[c.leg.state]||'lxWaiting';}
  function buffer(c){if(c.buffer_unlocked||c.state!=='open'||Number(c.terms&&c.terms.duration_days||0)<7)return '';var day=Math.min(3,Math.max(1,c.current_day||1));return '<p class="ct-buffer">🛡 '+e(t('ctBuffer',{day:day,n:n(c.buffer_bust,0)}))+'</p>';}

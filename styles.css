@@ -2377,7 +2377,7 @@ input::placeholder,
     display: none;
     position: fixed;
     inset: 0;
-    z-index: 10001;
+    z-index: 10025;
     background: rgba(0,0,0,0.45);
     justify-content: center;
     align-items: center;

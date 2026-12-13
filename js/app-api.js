@@ -430,6 +430,7 @@ async function loadGuestApps(options) {
 
     const cached = getGuestProjectsCache();
     const filtersMatch = !!(cached && cached.filters && _guestProjectFiltersMatch(cached.filters, _guestProjectsFilters));
+    const isFresh = !!(cached && Number(cached.ts) > Date.now() - 60000);
 
     if (!options.force && filtersMatch && Array.isArray(cached.items)) {
         guestProjects = cached.items;
@@ -440,6 +441,9 @@ async function loadGuestApps(options) {
         _guestProjectsLoadError = false;
         if (window.renderGuestProjectsSection) {
             window.renderGuestProjectsSection(true);
+        }
+        if (isFresh) {
+            return;
         }
     }
 

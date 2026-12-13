@@ -83,37 +83,58 @@
         if (/^THERMAL_/.test(code || '')) key = code;
         return '<div class="lm-lever"><strong>' + e(t('lmLever')) + '</strong><span>' + e(t(key ? 'lmLever_' + key : 'lmLeverNone')) + '</span>'+(appId&&window.LiveGuidance?LiveGuidance.forMarket(appId,scoring):'')+'</div>';
     }
-    function closeTop() { var s = sheets.pop(); if (!s) return; s.node.remove(); document.body.style.overflow = s.overflow; if (s.focus && s.focus.isConnected && !s.focus.disabled) s.focus.focus({preventScroll: true}); else if(sheets.length){var parent=sheets[sheets.length-1].node.querySelector('[data-lm-close]');if(parent)parent.focus({preventScroll:true});} if (s.onclose) s.onclose(); if (window.syncTelegramBackButton) window.syncTelegramBackButton(); }
+    function closeTop(fromBack) {
+        var top = sheets[sheets.length - 1];
+        if (fromBack && top && typeof top.onBack === 'function' && top.onBack() === true) return;
+        var s = sheets.pop(); if (!s) return; s.node.remove(); document.body.style.overflow = s.overflow; if (s.focus && s.focus.isConnected && !s.focus.disabled) s.focus.focus({preventScroll: true}); else if(sheets.length){var parent=sheets[sheets.length-1].node.querySelector('[data-lm-close]');if(parent)parent.focus({preventScroll:true});} if (s.onclose) s.onclose(); if (window.syncTelegramBackButton) window.syncTelegramBackButton();
+    }
     function closeSheet(node) {
         var i=sheets.findIndex(function(s){return s.node===node;});if(i<0)return;
-        if(i===sheets.length-1){closeTop();return;}
+        if(i===sheets.length-1){closeTop(false);return;}
         var s=sheets.splice(i,1)[0];sheets[i].overflow=s.overflow;s.node.remove();
         if(s.onclose)s.onclose();if(window.syncTelegramBackButton)window.syncTelegramBackButton();
     }
     function sheet(title, body, options) {
         options = options || {}; var layer = document.createElement('div'), id = 'lm-sheet-' + (++serial);
-        layer.id = id; layer.className = 'modal-overlay active lm-sheet-overlay'; layer.style.zIndex = Math.max(10000, ...Array.from(document.querySelectorAll('.modal-overlay.active')).map(function(el){return parseInt(getComputedStyle(el).zIndex,10)||0;})) + 10;
+        layer.id = id; layer.className = 'modal-overlay active lm-sheet-overlay' + (options.className ? ' ' + options.className : '');
+        layer.style.zIndex = Math.max(10000, ...Array.from(document.querySelectorAll('.modal-overlay.active')).map(function(el){return parseInt(getComputedStyle(el).zIndex,10)||0;})) + 10;
         if (options.presentation === 'dialog') layer.classList.add('lm-centered-dialog');
-        layer.innerHTML = '<section class="project-instructions-sheet lm-sheet" role="dialog" aria-modal="true" aria-labelledby="' + id + '-title"><div class="project-instructions-sheet__handle"></div><header class="lm-sheet-header"><h2 id="' + id + '-title">' + e(title) + '</h2><button type="button" class="lm-icon" data-lm-close aria-label="' + e(t('lmClose')) + '">×</button></header><div class="lm-sheet-body">' + body + '</div></section>';
-        sheets.push({node: layer, overflow: document.body.style.overflow, focus: document.activeElement, onclose: options.onclose}); document.body.style.overflow = 'hidden'; document.body.appendChild(layer);
-        layer.addEventListener('click', function (ev) { if (ev.target === layer || ev.target.closest('[data-lm-close]')) closeTop(); });
+        var headerInner = options.customHeader ? options.customHeader : '<h2 id="' + id + '-title">' + e(title) + '</h2><button type="button" class="lm-icon" data-lm-close aria-label="' + e(t('lmClose')) + '">×</button>';
+        var labelled = options.customHeader ? 'aria-label="' + e(title || t('mwTerms')) + '"' : 'aria-labelledby="' + id + '-title"';
+        layer.innerHTML = '<section class="project-instructions-sheet lm-sheet" role="dialog" aria-modal="true" ' + labelled + '><div class="project-instructions-sheet__handle"></div><header class="lm-sheet-header">' + headerInner + '</header><div class="lm-sheet-body">' + body + '</div></section>';
+        sheets.push({node: layer, overflow: document.body.style.overflow, focus: document.activeElement, onclose: options.onclose, onBack: options.onBack}); document.body.style.overflow = 'hidden'; document.body.appendChild(layer);
+        layer.addEventListener('click', function (ev) { if (ev.target === layer || ev.target.closest('[data-lm-close]')) closeSheet(layer); });
         layer.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeTop(); return; }
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeTop(true); return; }
             if (ev.key !== 'Tab') return;
             var nodes = Array.from(layer.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,a[href]')).filter(function (el) { return el.getClientRects().length; });
             if (!nodes.length) return;
             if (ev.shiftKey && document.activeElement === nodes[0]) { ev.preventDefault(); nodes[nodes.length - 1].focus(); }
             else if (!ev.shiftKey && document.activeElement === nodes[nodes.length - 1]) { ev.preventDefault(); nodes[0].focus(); }
         });
-        layer.querySelector('[data-lm-close]').focus(); if (window.syncTelegramBackButton) window.syncTelegramBackButton(); return layer;
+        var closeBtn = layer.querySelector('[data-lm-close]');
+        if (closeBtn) closeBtn.focus();
+        if (window.syncTelegramBackButton) window.syncTelegramBackButton();
+        return layer;
     }
     function auth() { try { return window.getTelegramInitDataRaw() || ''; } catch (_) { return ''; } }
-    function api(path, method, body) {
+    function api(path, method, body, opts) {
         var base = String(window.API_BASE || '/api').replace(/\/$/, ''), actor = auth();
         if(!actor)return Promise.reject(Object.assign(new Error('unauthorized'),{status:401}));
-        return fetch(base + path + (method && method !== 'GET' ? '' : (path.includes('?')?'&':'?')+'init_data=' + encodeURIComponent(actor)), method && method !== 'GET' ? {method: method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({init_data: actor}, body)), cache: 'no-store'} : {cache: 'no-store'}).then(async function (response) {
+        var fetchInit = method && method !== 'GET' ? {method: method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({init_data: actor}, body)), cache: 'no-store'} : {cache: 'no-store'};
+        if (opts && opts.signal) fetchInit.signal = opts.signal;
+        return fetch(base + path + (method && method !== 'GET' ? '' : (path.includes('?')?'&':'?')+'init_data=' + encodeURIComponent(actor)), fetchInit).then(async function (response) {
             var value = await response.json(); if (!response.ok) { var error = new Error(value.code || value.error || 'unavailable'); error.status = response.status; throw error; } return value;
         });
     }
-    window.LiveMarketUI = {t:t,e:e,n:n,clamp:clamp,tone:tone,report:report,engagement:engagement,factors:factors,thermal:thermal,thermalStatus:thermalStatus,impulse:impulse,phase:phase,competition:competition,tierBadge:tierBadge,lever:lever,sheet:sheet,closeTop:closeTop,close:closeSheet,api:api,auth:auth};
+    document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && sheets.length) {
+            var topNode = sheets[sheets.length - 1].node;
+            if (!document.querySelector('.modal-overlay.active:not(.lm-sheet-overlay)') || parseInt(getComputedStyle(topNode).zIndex, 10) >= Math.max(0, ...Array.from(document.querySelectorAll('.modal-overlay.active')).map(function (el) { return parseInt(getComputedStyle(el).zIndex, 10) || 0; }))) {
+                ev.preventDefault();
+                closeTop(true);
+            }
+        }
+    });
+    window.LiveMarketUI = {t:t,e:e,n:n,clamp:clamp,tone:tone,report:report,engagement:engagement,factors:factors,thermal:thermal,thermalStatus:thermalStatus,impulse:impulse,phase:phase,competition:competition,tierBadge:tierBadge,lever:lever,sheet:sheet,closeTop:function(){return closeTop(true);},close:closeSheet,api:api,auth:auth};
 })();

@@ -993,6 +993,10 @@ function renderFeedCard(item, kind) {
 
 function renderMutualReturns(apps, force) {
     if (!force && !isTabVisible('market')) return;
+    if (document.getElementById('live-market-legacy')?.hidden && window.MarketStorefront?.refreshLegacy) {
+        window.MarketStorefront.refreshLegacy();
+        return;
+    }
     const items = Array.isArray(apps) ? apps : (Array.isArray(mutualReturns) ? mutualReturns : []);
     const container = document.getElementById('mutual-returns-container');
     const list = document.getElementById('mutual-returns-list');
@@ -1072,6 +1076,11 @@ function renderIsolatedPhase1Card(item) {
 
 function renderMutualFeed(force) {
     if (!force && !isTabVisible('market')) return;
+    if (document.getElementById('live-market-legacy')?.hidden && window.MarketStorefront?.refreshLegacy) {
+        if (typeof renderShowcaseActiveTests === 'function') renderShowcaseActiveTests(true);
+        window.MarketStorefront.refreshLegacy();
+        return;
+    }
     const seekingEl = document.getElementById('mutual-seeking-list');
     const prelaunchEl = document.getElementById('mutual-prelaunch-list');
     if (!seekingEl || !prelaunchEl) return;
@@ -2772,6 +2781,10 @@ function switchMarketSubTab(tab) {
 
 function renderBountyFeed(force) {
     if (!force && !isTabVisible('market')) return;
+    if (document.getElementById('live-market-legacy')?.hidden && window.MarketStorefront?.refreshLegacy) {
+        window.MarketStorefront.refreshLegacy();
+        return;
+    }
     const bountyEl = document.getElementById('bounty-list');
     if (!bountyEl) return;
     const isLoading = !!(window._marketInFlight && (window._marketInFlight.bounty));
@@ -8054,6 +8067,12 @@ function showCustomAlert(text, options) {
     const textNode = document.getElementById('custom-alert-text');
     const allowHtml = !!(options && options.html);
     if (!overlay || !textNode) return;
+    let maxZ = 10010;
+    document.querySelectorAll('.modal-overlay.active, .lm-sheet-overlay').forEach(function(el) {
+        const z = parseInt(getComputedStyle(el).zIndex, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+    });
+    overlay.style.zIndex = String(maxZ + 15);
     overlay.classList.toggle('custom-alert-overlay--market-access', !!(options && options.variant === 'market-access'));
     textNode.classList.toggle('custom-alert-text--html', allowHtml);
     if (allowHtml) {
@@ -8630,9 +8649,6 @@ function switchTab(tabId, navElement) {
 
     if (finalTab === 'market') {
         if (window.LiveMarket) window.LiveMarket.mount();
-        if (window.ShowcaseGeo && typeof window.ShowcaseGeo.mount === 'function') {
-            window.ShowcaseGeo.mount();
-        }
         if (window.hydrateMarketFromCache) {
             window.hydrateMarketFromCache();
         }
@@ -8665,11 +8681,8 @@ function switchTab(tabId, navElement) {
 
     if (finalTab === 'market') {
         loadMutualFeed();
-        loadBountyFeed();
-        if (typeof loadGuestApps === 'function' && _guestProjectsExpanded) {
-            loadGuestApps().catch(function(error) {
-                console.error('Market tab loadGuestApps error:', error);
-            });
+        if (window.MarketStorefront?.contractsFirst?.()) {
+            loadBountyFeed();
         }
     }
 
@@ -10550,12 +10563,12 @@ async function openDossierModal(username, testerId, appId) {
         return { testerProjects: testerProjects, relations: relations };
     })();
 
-    const settled = await Promise.all([offersTask, profileTask, projectsTask]);
+    const blacklistTask = typeof window.ensureUserBlacklistLoaded === 'function'
+        ? window.ensureUserBlacklistLoaded().catch(function() {})
+        : Promise.resolve();
+
+    const settled = await Promise.all([offersTask, profileTask, projectsTask, blacklistTask]);
     if (openSeq !== _dossierOpenSeq) return;
-    if (typeof window.ensureUserBlacklistLoaded === 'function') {
-        try { await window.ensureUserBlacklistLoaded(); } catch (e) {}
-        if (openSeq !== _dossierOpenSeq) return;
-    }
 
     const profile = settled[1] || {};
     const projectsPayload = settled[2] || { testerProjects: [], relations: [] };
@@ -10583,7 +10596,7 @@ async function openDossierModal(username, testerId, appId) {
     const linkedOwnedProjectId = Number(ownedProjectsResolved.reciprocalOwnedProjectId || 0);
     const dossierBlocks = _resolveDossierProjectBlocks(dossierContextTester, marketCandidate, relevantTesterProjects, linkedOwnedProjectId > 0 ? linkedOwnedProjectId : 0);
     _dossierProjectsCache[String(testerId)] = relevantTesterProjects;
-    _dossierProfilesCache[String(testerId)] = Object.assign({}, profile, dossierOwnerProfile);
+    _dossierProfilesCache[String(testerId)] = Object.assign({}, profile, dossierOwnerProfile, { _cachedAt: Date.now() });
 
     const reliabilityState = getDossierReliabilityState(profile);
 
