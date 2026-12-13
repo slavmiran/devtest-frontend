@@ -2286,7 +2286,15 @@ function _changedProjectIds(previousProjects, nextProjects) {
 
     var ids = new Set(Object.keys(previousById).concat(Object.keys(nextById)));
     return Array.from(ids).filter(function(id) {
-        return JSON.stringify(previousById[id] || null) !== JSON.stringify(nextById[id] || null);
+        var previous = previousById[id], next = nextById[id];
+        if (previous?.phase === 'live' && next?.phase === 'live' && window.LiveProjectWorkspace) {
+            // The mounted card owns campaign data. Compare only dashboard fields,
+            // and let the metrics component apply its own snapshot below.
+            var fields = Object.keys(next).filter(function(key) { return key !== 'live_metrics'; });
+            var projectFields = function(record) { return fields.map(function(key) { return record[key]; }); };
+            return JSON.stringify(projectFields(previous)) !== JSON.stringify(projectFields(next));
+        }
+        return JSON.stringify(previous || null) !== JSON.stringify(next || null);
     }).map(Number);
 }
 
@@ -2663,20 +2671,29 @@ async function _loadProjectsImpl(options) {
         var projectsChanged = changedProjectIds.length > 0;
         var statsChanged = JSON.stringify(visibilityStats) !== JSON.stringify(nextStats);
 
+        if (projectsChanged || !wasProjectsLoadedBeforeRequest) myProjects = nextProjects;
+        else if (window.LiveProjectWorkspace && window.LiveProjectMetrics) {
+            nextProjects.forEach(function(project) {
+                if (project.phase === 'live' && project.live_metrics) {
+                    window.LiveProjectMetrics.receiveSnapshot(_projectSnapshotId(project), project.live_metrics);
+                }
+            });
+        }
+
         if (projectsChanged || statsChanged || !wasProjectsLoadedBeforeRequest) {
-            myProjects = nextProjects;
             visibilityStats = nextStats;
             if(window.SmartTopBar)SmartTopBar.refresh();
             if (projectsChanged && typeof renderMutualFeed === 'function') renderMutualFeed(true);
             myProjectsLoadError = false;
-            markProjectsViewDirty();
+            var needsProjectRender = projectsChanged || !wasProjectsLoadedBeforeRequest || !window.SmartTopBar;
+            if (needsProjectRender) markProjectsViewDirty();
             if (projectsChanged) {
                 var changedProjectIdSet = new Set(changedProjectIds.map(Number));
                 _refreshProjectActivityData(nextProjects.filter(function(project) {
                     return changedProjectIdSet.has(_projectSnapshotId(project));
                 }), false);
             }
-            if (isTabCurrentlyActive('projects')) {
+            if (needsProjectRender && isTabCurrentlyActive('projects')) {
                 renderProjects(true);
             }
             if (typeof window.renderTests === 'function' && Array.isArray(myTests) && myTests.length) {

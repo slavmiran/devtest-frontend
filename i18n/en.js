@@ -6402,6 +6402,16 @@ Object.assign(window.I18NEN, {
 });
 
 Object.assign(window.I18NEN, {
+  "lwsIntakeEnabled": "Intake enabled",
+  "lwsIntakeUnknown": "Admission status",
+  "lwsPaceOnDemand": "Details in pace settings",
+  "lwsPaceNotice": "Pace signals",
+  "lwsPaceBelow": "Pace below the corridor",
+  "lwsPaceTrend": "Installation pace fell by {n}% over the week.",
+  "lwsPulse": "Project Pulse",
+  "lwsMarketPosition": "Market position",
+  "lwsSetup": "Project setup",
+  "lwsSetupSteps": "Passport, history, recruitment",
   "lws_campaigns": "Campaigns",
   "lws_team": "Team",
   "lws_results": "Results",

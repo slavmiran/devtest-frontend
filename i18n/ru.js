@@ -6418,6 +6418,16 @@ Object.assign(window.I18NRU, {
 });
 
 Object.assign(window.I18NRU, {
+  "lwsIntakeEnabled": "Приём включён",
+  "lwsIntakeUnknown": "Статус допуска",
+  "lwsPaceOnDemand": "Подробности в настройках темпа",
+  "lwsPaceNotice": "Сигналы темпа",
+  "lwsPaceBelow": "Скорость ниже коридора",
+  "lwsPaceTrend": "За неделю темп установок снизился на {n}%.",
+  "lwsPulse": "Пульс проекта",
+  "lwsMarketPosition": "Позиция в Маркете",
+  "lwsSetup": "Подготовка проекта",
+  "lwsSetupSteps": "Паспорт, история, набор",
   "lws_campaigns": "Кампании",
   "lws_team": "Команда",
   "lws_results": "Результаты",

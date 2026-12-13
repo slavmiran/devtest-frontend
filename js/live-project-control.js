@@ -49,8 +49,12 @@
   if(!source)return {skeleton:true,tone:'neutral'};
   return {key:'lpcStatusFree',tone:'active'};
  }
- function statusHTML(p){var s=status(p,p.live_pace,p.live_campaign_rows);if(s.skeleton)return '<span class="live-project-status is-skeleton" data-live-project-status="'+Number(p.id||p.app_id)+'" aria-busy="true" aria-label="'+e(t('lpcStatusLoading'))+'"></span>';return '<span class="live-project-status is-'+s.tone+'" data-live-project-status="'+Number(p.id||p.app_id)+'">'+e(t(window.LiveProjectWorkspace&&s.key==='lpcStatusOpen'?'lwsIntakeOpen':s.key,s.vars))+'</span>';}
- function updateStatus(p,pace,rows){p.live_pace=pace;p.live_campaign_rows=rows;document.querySelectorAll('[data-live-project-status="'+Number(p.id||p.app_id)+'"]').forEach(function(n){n.outerHTML=statusHTML(p);});}
+ function statusHTML(p){var s=status(p,p.live_pace,p.live_campaign_rows);if(s.skeleton&&window.LiveProjectWorkspace)return '<span class="live-project-status is-neutral" data-live-project-status="'+Number(p.id||p.app_id)+'">'+e(t(p.is_accepting_new_testers===true?'lwsIntakeEnabled':'lwsIntakeUnknown'))+'</span>';if(s.skeleton)return '<span class="live-project-status is-skeleton" data-live-project-status="'+Number(p.id||p.app_id)+'" aria-busy="true" aria-label="'+e(t('lpcStatusLoading'))+'"></span>';return '<span class="live-project-status is-'+s.tone+'" data-live-project-status="'+Number(p.id||p.app_id)+'">'+e(t(window.LiveProjectWorkspace&&s.key==='lpcStatusOpen'?'lwsIntakeOpen':s.key,s.vars))+'</span>';}
+ function updateStatus(p,pace,rows){
+  p.live_pace=pace;p.live_campaign_rows=rows;
+  var html=statusHTML(p);
+  document.querySelectorAll('[data-live-project-status="'+Number(p.id||p.app_id)+'"]').forEach(function(n){if(n.outerHTML!==html)n.outerHTML=html;});
+ }
  function close(){if(!session)return;if(session.busy)return;var s=session;session=null;s.layer.remove();document.body.style.overflow=s.overflow;if(s.focus&&s.focus.isConnected)s.focus.focus({preventScroll:true});if(window.syncTelegramBackButton)window.syncTelegramBackButton();}
  function open(adapter,trigger,mode){
   if(session||!adapter.get())return;var data=adapter.get(),d=LiveCampaignDraft.create(adapter.project?adapter.project():{id:adapter.appId}),c=setup(d,data,adapter.rows(),null),layer=document.createElement('div');

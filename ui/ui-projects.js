@@ -2492,7 +2492,6 @@ function renderProjects(force) {
                     <div class="card-subtitle notranslate${phase === 'live' ? ' card-subtitle--live' : ''}">${phase === 'live' ? (liveWorkspace ? '<span class="lws-stage">Live</span>' : '') + window.LiveProjectControl.statusHTML(project) : stageBadgeHtml}</div>
                 </div>
                 <div class="project-header-actions${phase === 'live' ? ' project-header-actions--live' : ''}">
-                    ${liveWorkspace ? liveWorkspace.foldButton(project.id, isCollapsed, cardRequiresAttention) : ''}
                     <button type="button" class="project-icon-btn" aria-label="${window.escapeHTML(window.t('pcQuickSettingsTitle', {}, lang) || 'Быстрые настройки проекта')}" onclick="event.stopPropagation(); toggleProjectSettingsDrawer(${project.id}, event)">
                         <img class="project-icon-btn__glyph project-icon-btn__glyph--asset" src="./images/Icons/settings-svgrepo-com.svg" alt="" aria-hidden="true">
                     </button>
@@ -2566,7 +2565,7 @@ function renderProjects(force) {
             <div class="pc-dashboard-body">
                 ${phase === 'live' ? '' : proofPingHtml}
                 ${liveWorkspace ? `<div id="lws-team-${Number(project.id)}" data-lws-team>${todaySectionHtml}</div>` : todaySectionHtml}
-                <div class="pc-results-block-slot"${liveWorkspace ? ` id="lws-results-${Number(project.id)}"` : ''}>${typeof window.buildProjectResultsBlock === 'function' ? window.buildProjectResultsBlock(project) : ''}</div>
+                <div class="pc-results-block-slot"${liveWorkspace ? ` id="lws-results-${Number(project.id)}" data-lws-results-deferred` : ''}>${!liveWorkspace && typeof window.buildProjectResultsBlock === 'function' ? window.buildProjectResultsBlock(project) : ''}</div>
 
                 <div id="pc-roster-source-${project.id}" class="pc-roster-source" hidden>
                     <div class="testers-section">
@@ -2585,7 +2584,7 @@ function renderProjects(force) {
                 ` : ''}
             </div>
 
-            <div class="card-footer pc-collapse-handle" onclick="toggleProjectCard(${project.id}, event)">
+            ${liveWorkspace ? liveWorkspace.foldButton(project.id, isCollapsed, cardRequiresAttention) : `<div class="card-footer pc-collapse-handle" onclick="toggleProjectCard(${project.id}, event)">
                 <div class="card-expand-handle-circle">
                     <span class="card-expand-chevron ${isCollapsed ? 'is-collapsed' : ''}">
                         <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2595,6 +2594,7 @@ function renderProjects(force) {
                     ${cardRequiresAttention ? `<div class="footer-notification-dot"></div>` : ''}
                 </div>
             </div>
+            `}
         `;
         if (window.ProofPing) {
             const pingSlot = card.querySelector('[data-pc-ping-slot="' + project.id + '"]');
@@ -6860,7 +6860,7 @@ function unlockSetupChecklist() {
 
 document.addEventListener('click', (event) => {
     const summary = event.target.closest('details > summary');
-    if (!summary) return;
+    if (!summary || summary.closest('.lws-card .live-metrics-slot')) return;
     event.preventDefault();
     event.stopPropagation();
     toggleDetailsWithAnimation(summary.parentElement);

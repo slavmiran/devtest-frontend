@@ -174,6 +174,7 @@
         var argument = esc(JSON.stringify(id));
         var adapter = target(project);
         var live = adapter?.liveControls?.();
+        var paceNotice = live && window.LivePaceSignals ? LivePaceSignals.inline(live.signals,live.paused) : null;
         var appId = Number(project.id || project.app_id);
         var open = adapter?.inline || expanded.has(projectKey(project));
         var count = activeCount(project);
@@ -204,7 +205,7 @@
             (adapter?.inline ? '<div class="pc-project-params__toggle">' : '<button type="button" class="pc-project-params__toggle" onclick="ProjectParameters.toggle(' + argument + ',event)" aria-expanded="' + open + '" aria-controls="project-parameters-body-' + id + '" title="' + esc(toggleLabel) + '"' + (depleted ? ' aria-description="' + esc(text('pcParamsBoostDepletedHint')) + '"' : '') + '>') +
                 '<span class="pc-project-params__heading"><span class="pc-project-params__title">' + esc(text(adapter && adapter.titleKey || 'pcParamsTitle')) + '</span>' +
                 (live ? '<span class="pc-project-params__summary">'+esc(live.summary || '')+
-                 (window.LivePaceSignals ? LivePaceSignals.compact(live.signals,live.paused) : '')+'</span>':'')+'</span>' +
+                 (!adapter?.inline && window.LivePaceSignals ? LivePaceSignals.compact(live.signals,live.paused) : '')+'</span>':'')+'</span>' +
                 (live && !count ? '' : '<span class="pc-project-params__count" title="' + esc(text('pcParamsCountHint')) + '"><i aria-hidden="true"></i>' + esc(countLabel) + '</span>') +
                 '<span class="pc-project-params__boost-cue-slot pc-project-params__boost-cue-slot--head">' + (!open ? cue : '') + '</span>' +
                 (adapter?.inline ? '' : '<span class="pc-project-params__chevron" aria-hidden="true">' + CHEVRON + '</span>') +
@@ -219,7 +220,10 @@
             '</span>') +
         '</div>' +
         '<div class="pc-project-params__body" id="project-parameters-body-' + id + '"' + (open ? '' : ' inert aria-hidden="true"') + '><div class="pc-project-params__clip"><div class="pc-project-params__content">' +
-            (live && window.LivePaceSignals ? LivePaceSignals.inline(live.signals,live.paused).panel.replace(' hidden','') : '') +
+            (paceNotice?.panel ? adapter?.inline ?
+                '<details class="lws-pace-notice"><summary>' + esc(text('lwsPaceNotice')) +
+                LivePaceSignals.compact(live.signals,live.paused) + '</summary>' + paceNotice.panel.replace(' hidden','') + '</details>' :
+                paceNotice.panel.replace(' hidden','') : '') +
             (live && adapter.extraNotices ? adapter.extraNotices() : '')+
             '<div class="pc-project-params__grid">' +
                 (live ? tile(project, 'pace', 'lcPaceTitle', live.pace, 'clock', false, 'event.stopPropagation(); LiveCampaigns.openPace(' + appId + ',this)', false) +
@@ -311,7 +315,10 @@
         panel.classList.toggle('is-email-list', isEmailList(project));
         panel.classList.toggle('is-paid', isPaid(project));
         panel.classList.toggle('has-boost-depleted', boostMeta(project).depleted);
+        var noticeWasOpen = !!panel.querySelector('.lws-pace-notice[open]');
         panel.innerHTML = content(project);
+        var notice = panel.querySelector('.lws-pace-notice');
+        if (notice && noticeWasOpen) notice.open = true;
         if (focusKey) {
             var target = panel.querySelector('[data-project-param="' + focusKey + '"]');
             if (target && !target.disabled) target.focus({ preventScroll: true });

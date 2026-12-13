@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../artifacts/live-history-20261027');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.LIVE_TEST_ARTIFACTS||path.resolve(root,'../artifacts/live-history-20261027'));fs.mkdirSync(out,{recursive:true});
 const base=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/live-analytics.json'),'utf8'));
 const dictionary={window:{I18NRU:{},I18NEN:{}}};vm.runInNewContext(fs.readFileSync(path.join(root,'i18n/live-history.js'),'utf8'),dictionary);
 assert.deepEqual(Object.keys(dictionary.window.I18NRU).sort(),Object.keys(dictionary.window.I18NEN).sort());
@@ -23,7 +23,7 @@ for(const [key,value] of Object.entries(dictionary.window.I18NRU))assert.deepEqu
     if(mode==='lost'){mode='ok';return route.fulfill({status:503,json:{error:'lost_response'}});}
     return route.fulfill({json:{status:'success',history:{...history(),replayed:posts>2}}});
    }
-   if(url.pathname.endsWith('/live-metrics/analytics')){const data=structuredClone(base);data.history_import=history();data.install_velocity.baseline={available:true,days:28,per_day:.5};data.install_velocity.per_day=0;data.install_velocity.per_day_28d=.5;data.install_velocity.sources_breakdown={link_percent:100,key_percent:0,browser_percent:0,unknown_percent:0};data.install_velocity.dominant_source_warning=true;data.action_summary={status:'attention',signals:[{code:'SOURCE_IMBALANCE',channel:'link',percent:100}]};return route.fulfill({json:{analytics:data}});}
+   if(url.pathname.endsWith('/live-metrics/analytics')){const data=structuredClone(base);if(mode==='demo')data.is_demo=true;data.history_import=history();data.install_velocity.baseline={available:true,days:28,per_day:.5};data.install_velocity.per_day=0;data.install_velocity.per_day_28d=.5;data.install_velocity.sources_breakdown={link_percent:100,key_percent:0,browser_percent:0,unknown_percent:0};data.install_velocity.dominant_source_warning=true;data.action_summary={status:'attention',signals:[{code:'SOURCE_IMBALANCE',channel:'link',percent:100}]};return route.fulfill({json:{analytics:data}});}
    if(url.pathname.endsWith('/live-metrics'))return route.fulfill({json:{metrics:metrics()}});
    return route.fulfill({contentType:'text/html',body:'<main><div class="live-metrics-slot" data-app-id="42"></div></main>'});
   });
@@ -57,10 +57,14 @@ for(const [key,value] of Object.entries(dictionary.window.I18NRU))assert.deepEqu
   await page.locator('.lh-close[data-lh-dismiss]').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('live-history-hidden:100:42')),'1','The cross uses the same dismissal');
   assert.equal(posts,0,'Neither dismissal imports any data');
-  await page.locator('.live-metrics-more').click();await page.locator('[data-lh-open]').waitFor();
-  assert.match(await page.locator('[data-signal=SOURCE_IMBALANCE]').innerText(),/100/);
-  await page.locator('#la-demo').click();assert.equal(await page.locator('[data-lh-open]').count(),0,'Demo cannot import');
-  await page.locator('#la-actual').click();await page.locator('[data-lh-open]').click();await page.locator('#lh-run').waitFor();
+  mode='demo';await page.locator('[data-lm-health="42"]').click();
+  const analytics=page.locator('#live-analytics-modal');
+  await analytics.locator('[data-retry]').waitFor();
+  assert.equal(await analytics.locator('[data-lh-open]').count(),0,'The analytics screen rejects demo data and hides import');
+  mode='ok';await analytics.locator('[data-retry]').click();
+  await analytics.locator('[data-lh-open]').waitFor();
+  assert.match(await analytics.locator('[data-signal=SOURCE_IMBALANCE]').innerText(),/100/);
+  await analytics.locator('[data-lh-open]').click();await page.locator('#lh-run').waitFor();
   const chooseRun=async run=>{await page.locator('#lh-run').click();await page.locator('[data-lh-run-number="'+run+'"]').click();};
   assert.equal(await page.locator('#live-history-modal select').count(),0,'No native popup can escape the sheet');
   await page.locator('#lh-run').focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.lh-run-picker').evaluate(el=>el.open),true);
@@ -111,7 +115,6 @@ for(const [key,value] of Object.entries(dictionary.window.I18NRU))assert.deepEqu
   await page.locator('[data-lh-action=submit]').click();await page.waitForSelector('#live-history-modal',{state:'detached'});assert.equal(commits,1,'Lost response retry cannot import twice');
   await page.locator('.lh-passport').waitFor();assert.equal(await page.locator('[data-lh-open]').count(),0);
   await page.locator('.lh-passport>summary').click();assert.match(await page.locator('.lh-passport').innerText(),/#3/);
-  await page.locator('#la-demo').click();assert.equal(await page.locator('.lh-passport').count(),0);await page.locator('#la-actual').click();
   assert.equal(await page.locator('.lh-passport').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(errors,[]);await page.close();
  }

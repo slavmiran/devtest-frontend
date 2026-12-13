@@ -4,7 +4,6 @@
 #tab-projects .lws-card .card-info { min-width: 0; }
 .lws-fold svg { transition: transform .15s ease; }
 .lws-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
-#tab-projects .lws-card > .pc-collapse-handle,
 .lws-card .lc-compact,
 .lws-card:not([data-lws-area="campaigns"]):not([data-lws-area="parameters"]) [data-live-campaigns],
 .lws-card:not([data-lws-area="parameters"]) [data-lws-parameters],
@@ -73,3 +72,114 @@
 .lws-card .card-subtitle--live { flex-wrap: wrap; }
 .lws-card .pc-quick-settings { background: var(--bg-surface-1); }
 .lws-card .pc-quick-tile { background: var(--bg-surface-2); }
+/* Match the owner card rhythm: one surface, a segmented action row, and the
+   same bottom handle used by Closed testing. Color is reserved for state. */
+#tab-projects .lws-card > .pc-state-unified {
+  --lws-gutter: 14px;
+  --lws-panel: var(--bg-surface-2);
+  --lws-label: var(--text-secondary);
+}
+#tab-projects .lws-card .card-subtitle--live { display: flex; align-items: baseline; gap: 6px; }
+.lws-stage { margin: 0; }
+.lws-stage::after { content: "·"; margin-inline-start: 6px; }
+.lws-card .live-metrics { position: relative; padding: 8px var(--lws-gutter) 0; }
+.lws-card .live-metrics-head { order: 0; margin: 0 0 4px; }
+.lws-card .lm-guide-link { color: var(--text-secondary); padding: 2px 0; }
+.lws-card :is(.lm-result-tile,.live-metric-card) { padding-block: 10px; }
+.lws-card .lm-result-tile { gap: 3px; padding-inline: 0 10px; }
+.lws-card .lm-result-tile + .lm-result-tile { padding-inline: 12px 0; }
+.lws-card :is(.lm-result-kicker,.live-metric-card-label,.live-health-label) { color: var(--lws-label); font-size: 11px; }
+.lws-card :is(.lm-result-tile strong,.live-metric-card-main) { font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lws-card .lm-result-link { color: var(--lws-label); }
+.lws-card .live-metric-trend { background: transparent; border-color: transparent; padding: 0; font-size: 10px; }
+.lws-card .live-metric-star { color: var(--text-secondary); }
+.lws-card .live-metric-card-speed-val { color: var(--text-primary); }
+.lws-card .live-metrics-health > * { text-align: start; padding: 9px 7px; }
+.lws-card .live-metrics-health > :first-child { padding-inline-start: 0; }
+.lws-card .live-health-val { font-variant-numeric: tabular-nums; }
+.lws-card .live-health-info:not(.is-risk) .live-health-val { color: var(--text-primary); }
+.lws-card .lws-review-details { margin-block: 3px 0; }
+
+.lws-card .lws-movement { padding: 10px 0; border-block-start: 1px solid var(--border-subtle); }
+.lws-card .lws-inline-action { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.lws-card .lws-inline-action svg { width: 14px; height: 14px; }
+.lws-card .lws-inline-action[aria-busy="true"] { opacity: .55; }
+.lws-flow-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; margin-top: 6px; }
+.lws-flow-grid .lws-facts { gap: 5px; margin: 0; flex-wrap: wrap; align-content: center; justify-content: flex-start; }
+.lws-flow-grid .lws-admission { border-inline-start: 1px solid var(--border-subtle); padding-inline-start: 10px; margin: 0; align-content: center; }
+.lws-flow-grid .lws-install-chart { width: 56px; flex-basis: 56px; height: 22px; color: var(--text-secondary); }
+.lws-flow-grid .lws-admission progress { appearance: none; border: 0; border-radius: 4px; background: var(--border-subtle); }
+.lws-flow-grid progress::-webkit-progress-bar { background: var(--border-subtle); border-radius: 4px; }
+.lws-flow-grid progress::-webkit-progress-value { background: var(--accent-primary); border-radius: 4px; }
+.lws-card.card-collapsed .lws-flow-grid { grid-template-columns: minmax(0,1fr); margin-top: 3px; }
+.lws-card.card-collapsed .lws-flow-grid .lws-admission { border: 0; padding: 0; min-height: 18px; }
+.lws-card.card-collapsed .live-metrics-health { display: none; }
+.lws-card.card-collapsed .lws-review-details { display: none; }
+
+.lws-onboarding { margin: 0 var(--lws-gutter) 8px; border-block: 1px solid var(--border-subtle); }
+.lws-onboarding > summary { min-height: 38px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: pointer; font-size: 12px; color: var(--text-primary); }
+.lws-onboarding > summary::-webkit-details-marker { display: none; }
+.lws-onboarding > summary::after { content: "›"; margin-inline-start: auto; color: var(--text-secondary); }
+.lws-onboarding[open] > summary::after { transform: rotate(90deg); }
+.lws-onboarding > summary span { color: var(--text-secondary); font-size: 11px; }
+.lws-onboarding .lg-start { margin: 0; border: 0; padding: 6px 0 10px; }
+.lws-onboarding .lg-start > header > strong { display: none; }
+.lws-onboarding .lg-start > header { justify-content: flex-end; }
+.lws-onboarding .lg-step-badge { background: var(--bg-surface-2); }
+
+.lws-card .lws-nav { margin: 4px var(--lws-gutter) 0; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--lws-panel); }
+.lws-card .lws-nav button { flex-wrap: nowrap; padding: 5px 4px; min-height: 42px; font-weight: 600; }
+.lws-card .lws-nav button:first-child { border-radius: 11px 0 0 11px; }
+.lws-card .lws-nav button:last-child { border-radius: 0 11px 11px 0; }
+.lws-card .lws-nav small { min-width: 1ch; color: var(--text-secondary); }
+.lws-card .lws-nav button[aria-expanded="true"] small { color: currentColor; }
+.lws-card .lws-parameters-entry { margin: 0 var(--lws-gutter); padding: 0; }
+.lws-card .lws-parameters-entry button { gap: 7px; min-height: 40px; padding-inline: 4px; }
+.lws-card .lws-parameters-entry button::after { content: "›"; margin-inline-start: auto; }
+.lws-card .lws-parameters-entry button[aria-expanded="true"]::after { transform: rotate(90deg); }
+.lws-card :is(.lc-section,.pc-quick-settings) { background: var(--bg-surface-1); }
+.lws-card .lc-campaign { box-shadow: none; }
+.lws-card .lc-section-head { align-items: center; }
+.lws-card .pc-quick-settings__head { color: var(--text-secondary); }
+.lws-card .pc-quick-tile__icon { color: var(--text-secondary); background: transparent; }
+.lws-card .lws-fold:focus-visible .card-expand-handle-circle,
+.lws-card :is(.lws-nav button,.lws-parameters-entry button,.lm-result-tile):focus-visible {
+  outline: 2px solid var(--accent-primary); outline-offset: 2px;
+}
+@media (max-width: 370px) {
+  .lws-card .lws-nav button { gap: 3px; font-size: 11px; }
+  .lws-card .lws-nav svg { width: 14px; height: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lws-card .lws-fold svg { transition: none; }
+}
+
+.lws-card.card-collapsed .lws-onboarding { display: none; }
+.lws-card .live-metrics-aso { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding-block: 8px; }
+.lws-card .live-keywords { min-height: 26px; }
+.lws-card .lws-key-details { border: 0; padding: 0; }
+.lws-card .lws-key-details summary { color: var(--text-secondary); width: fit-content; min-height: 25px; }
+.lws-card .live-keyword-installs { color: var(--text-primary); }
+.lws-card .live-metric-card-speed-label { color: var(--text-secondary); }
+
+/* Existing owner sheets share the same surface and action sizing. */
+:is(#live-project-pace-modal,#live-campaign-wallet-modal,#lc-slot-sheet) .project-instructions-sheet {
+  background: var(--bg-surface-1);
+  box-shadow: 0 -8px 28px rgb(0 0 0 / .24);
+}
+:is(#live-project-pace-modal,#live-campaign-wallet-modal,#lc-slot-sheet) .project-instructions-sheet__head h3 {
+  font-size: 16px; line-height: 1.3;
+}
+:is(#live-project-pace-modal,#live-campaign-wallet-modal,#lc-slot-sheet) .project-instructions-sheet :is(.btn-primary,.meta-chip) {
+  min-height: 38px;
+}
+#lc-slot-sheet .lc-slot-change { background: var(--bg-surface-2); }
+#live-project-pace-modal .lpc-pace-sheet > [data-lpc-save] {
+  position: sticky; inset-block-end: 0; z-index: 1;
+}
+
+.lws-pace-notice { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg-surface-2); }
+.lws-pace-notice summary { cursor: pointer; font-size: 12px; color: var(--text-primary); padding-block: 2px; }
+.lws-pace-notice .lps-inline-body { padding: 8px 0 2px; margin: 0; background: transparent; border: 0; color: var(--text-secondary); }
+.lws-pace-notice .lps-inline-body .lps-actions { flex-direction: row; align-items: stretch; margin-top: 6px; }
+.lws-pace-notice .lps-actions button { flex: 1 1 120px; min-height: 38px; padding: 6px; }

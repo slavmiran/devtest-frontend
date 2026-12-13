@@ -21,9 +21,10 @@
         return (window.myProjects || []).find(project => appId(project) === id) || {};
     }
     function foldButton(id, collapsed, attention) {
-        return '<button type="button" class="project-icon-btn lws-fold" data-lws-fold aria-controls="lws-metrics-' +
-            id + '" aria-expanded="' + !collapsed + '" aria-label="' + e(t(collapsed ? 'lwsExpand' : 'lwsCollapse')) + '">' + icon('fold') +
-            (attention ? '<span class="lws-attention-dot" aria-hidden="true"></span>' : '') + '</button>';
+        return '<button type="button" class="card-footer pc-collapse-handle lws-fold" data-lws-fold aria-controls="lws-metrics-' +
+            id + '" aria-expanded="' + !collapsed + '" aria-label="' + e(t(collapsed ? 'lwsExpand' : 'lwsCollapse')) + '">' +
+            '<span class="card-expand-handle-circle">' + icon('fold') +
+            (attention ? '<span class="lws-attention-dot" aria-hidden="true"></span>' : '') + '</span></button>';
     }
     function navigation(project) {
         const id = appId(project);
@@ -33,13 +34,29 @@
         return '<nav class="lws-nav" aria-label="' + e(t('lwsNavigation')) + '">' + areas.slice(0,3).map(button).join('') +
             '</nav><div class="lws-parameters-entry">' + button('parameters') + '</div>';
     }
+    function mountResults(card, project) {
+        const slot = card.querySelector('[data-lws-results-deferred]');
+        if (!slot || !window.buildProjectResultsBlock) return;
+        slot.innerHTML = window.buildProjectResultsBlock(project);
+        slot.removeAttribute('data-lws-results-deferred');
+    }
     function mount(card, project) {
         const id = appId(project);
         card.classList.add('lws-card');
         card.dataset.lwsArea = selections.get(key(id)) || '';
+        if (card.dataset.lwsArea === 'results') mountResults(card, project);
         card.addEventListener('click', event => {
             const fold = event.target.closest('[data-lws-fold]');
-            if (fold) { window.toggleProjectCard(id, event); window.ProjectWorkspace?.nativeToggle?.(id); return; }
+            if (fold) { const wasCollapsed = card.classList.contains('card-collapsed');
+                window.toggleProjectCard(id, event);
+                window.ProjectWorkspace?.nativeToggle?.(id);
+                if (wasCollapsed) {
+                    window.LiveCampaigns?.activate(id);
+                    card.querySelector('#lws-metrics-' + id)?.scrollIntoView({block:'nearest'});
+                } else if (card.getBoundingClientRect().top < 0) {
+                    card.scrollIntoView({block:'nearest'});
+                }
+                return; }
             const button = event.target.closest('[data-lws-open]');
             if (!button) return;
             const area = button.dataset.lwsOpen;
@@ -79,9 +96,11 @@
         const card = cardOf(id);
         if (!card?.classList.contains('lws-card') || area && !areas.includes(area)) return false;
         card.dataset.lwsArea = area;
+        if (area === 'results') mountResults(card, projectOf(Number(id)));
         selections.delete(key(id));
         if (area) selections.set(key(id), area);
         sync(card);
+        if (area === 'campaigns' || area === 'parameters') window.LiveCampaigns?.activate(Number(id));
         return true;
     }
     function closeArea(card) {
@@ -124,7 +143,7 @@
         const date = paused ? new Intl.DateTimeFormat(window.lang === 'ru' ? 'ru' : 'en', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}).format(next) : '';
         const reasons = {daily_quota:'lwsDailyFull', recovery:'lwsRecovery', spacing:'lwsSpacing'};
         const basis = runtime ? 'lwsDailyQuota' : mode === 'auto' ? 'lwsAutoQuota' : 'lwsLegacyQuota';
-        const modeLabel = hasQuota ? t(basis, {used:number(used), total:number(quota)}) : t(mode === 'free' ? 'lwsFree' : 'lwsPacePending');
+        const modeLabel = hasQuota ? t(basis, {used:number(used), total:number(quota)}) : t(mode === 'free' ? 'lwsFree' : 'lwsPaceOnDemand');
         const wait = runtime && reasons[runtime.reason] ? t(reasons[runtime.reason]) :
             hasQuota && used >= quota ? t('lwsQuotaFull') : '';
         const strategy = runtime && {ramp:'lpRamp', wave:'lpWave', landing:'lppLanding'}[runtime.strategy];
@@ -134,8 +153,8 @@
         const snapshotDay = typeof metrics?.as_of === 'string' ? metrics.as_of.slice(0,10) : '';
         const todayInstalls = snapshotDay === utcDay ? metrics.today_installs_utc : null;
         const closed = pace?.accepting === false || (!pace && project.is_accepting_new_testers === false);
-        return '<section class="lws-movement'+(mode==='free'?' is-free':'')+'"><header><strong>' + e(t('lwsMovement')) + '</strong><button type="button" data-lws-pace="' + id + '">' +
-            e(t('lwsPaceEdit')) + ' ›</button></header><div class="lws-facts"><div>' +
+        return '<section class="lws-movement'+(mode==='free'?' is-free':'')+'" data-lws-block="movement"><header><strong>' + e(t('lwsMovement')) + '</strong><button class="lws-inline-action" type="button" data-lws-pace="' + id + '">' +
+            icon('parameters') + '<span>' + e(t('lwsPaceEdit')) + '</span></button></header><div class="lws-flow-grid"><div class="lws-facts"><div>' +
             '<b>' + e(todayInstalls == null ? '—' : number(todayInstalls)) + '</b> ' + e(t('lwsToday')) +
             (metrics?.installs?.count_7d == null ? '' : '<small>' + e(t('lwsWeek', {n:number(metrics.installs.count_7d)})) + '</small>') +
             '</div>' + chart + '</div><div class="lws-admission"><span>' + e(modeLabel) + '</span>' +
@@ -146,11 +165,18 @@
             (closed ? '<small>' + e(t('lpcStatusClosed')) + '</small>' : '') +
             (status?.key === 'lpcStatusIdle' ? '<small>' + e(t(status.key)) + '</small>' : '') +
             (control?.queue_count > 0 && window.LiveQueueUI ? '<button type="button" data-lq-owner-queue="' + id + '">' + e(t('lcQueueSummary', {n:control.queue_count})) + ' ›</button>' : '') +
-            (paused && policy?.allowContracts ? '<small>' + e(t('lwsContractsException')) + '</small>' : '') + '</div></section>';
+            (paused && policy?.allowContracts ? '<small>' + e(t('lwsContractsException')) + '</small>' : '') + '</div></div></section>';
     }
     document.addEventListener('click', event => {
         const pace = event.target.closest('[data-lws-pace]');
-        if (pace) window.LiveCampaigns?.openPace(Number(pace.dataset.lwsPace), pace);
+        if (pace) {
+            if (pace.disabled) return;
+            pace.disabled = true;
+            pace.setAttribute('aria-busy','true');
+            Promise.resolve(window.LiveCampaigns?.openPace(Number(pace.dataset.lwsPace), pace))
+                .then(opened => { if (!opened) window.showToast?.(t('lcError')); })
+                .finally(() => { pace.disabled = false; pace.removeAttribute('aria-busy'); });
+        }
         const keys = event.target.closest('[data-lws-keys]');
         if (keys) {
             const id = Number(keys.dataset.lwsKeys);

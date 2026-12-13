@@ -193,7 +193,7 @@
             });
             if (prj) {
                 var expandedBlock = card.querySelector('.pc-results-block-slot');
-                if (expandedBlock) {
+                if (expandedBlock && !expandedBlock.hasAttribute('data-lws-results-deferred')) {
                     expandedBlock.innerHTML = buildProjectResultsBlock(prj);
                 }
                 var collapsedBlock = card.querySelector('.pc-results-collapsed-slot');

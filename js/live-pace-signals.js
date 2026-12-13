@@ -4,15 +4,18 @@
  function human(p){
   if(!p)return '';
   var deficit=Math.max(0,Number(p.deficit_installs)||0),recover=Math.max(0,Number(p.recovery_installs)||0),need=deficit||recover;
-  if(p.trend_percent<0)return t('lpsHuman',{x:Math.abs(Number(p.trend_percent)).toFixed(0),rank:t('lpsRankHold'),deficit:need});
-  if(p.below_floor)return t('lpsHumanFloor',{deficit:deficit});
+  if(p.trend_percent<0){
+   var trend=t('lwsPaceTrend',{n:Math.abs(Number(p.trend_percent)).toFixed(0)});
+   return need ? trend+' '+t('lpsHumanFloor',{deficit:need}) : trend;
+  }
+  if(p.below_floor)return t(deficit ? 'lpsHumanFloor' : 'lwsPaceBelow',{deficit:deficit});
   return '';
  }
  function inline(p,paused){
   if(!active(p)&&!paused)return {badge:'',panel:''};
   var parts=[];
   if(paused)parts.push(t('lpsPauseBadge'));
-  if(p&&p.below_floor)parts.push(t('lpsBadgeShort',{count:p.deficit_installs||0}));
+  if(p&&p.below_floor)parts.push(t(p.deficit_installs>0?'lpsBadgeShort':'lwsPaceBelow',{count:p.deficit_installs||0}));
   if(p&&p.trend_percent<0)parts.push(t('lpsBadgeDrop',{n:Math.abs(Number(p.trend_percent)).toFixed(0)}));
   var body=[human(p),paused?t('lpsPauseBody'):''].filter(Boolean).join(' ');
   return {badge:'<span class="lps-inline-toggle" role="button" tabindex="0" data-lps-toggle>⚠️ '+e(parts.join(' · '))+' ▾</span>',
@@ -21,7 +24,7 @@
  function compact(p,paused){
   var parts=[];
   if(paused)parts.push(t('lpsPauseBadge'));
-  if(p?.below_floor)parts.push(t('lpsBadgeShort',{count:p.deficit_installs||0}));
+  if(p?.below_floor)parts.push(t(p.deficit_installs>0?'lpsBadgeShort':'lwsPaceBelow',{count:p.deficit_installs||0}));
   if(p?.trend_percent<0)parts.push(t('lpsBadgeDrop',{n:Math.abs(Number(p.trend_percent)).toFixed(0)}));
   return parts.length?'<span class="lps-summary-signal"> · ⚠️ '+e(parts.join(' · '))+'</span>':'';
  }

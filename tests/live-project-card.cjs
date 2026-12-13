@@ -6,12 +6,22 @@ const root = path.resolve(__dirname,'..');
 const artifacts = path.resolve(process.env.LIVE_TEST_ARTIFACTS || path.resolve(root, '../artifacts/play-store-passport'));
 fs.mkdirSync(artifacts, {recursive:true});
 
+const api = fs.readFileSync(path.join(root, 'js/app-api.js'), 'utf8');
+const changedProjectIds = new Function('window', api.slice(api.indexOf('function _projectSnapshotId('),
+    api.indexOf('function _refreshProjectActivityData(')) + '\nreturn _changedProjectIds;')({LiveProjectWorkspace:{}});
+const incoming = {id:30, phase:'live', name:'Published App', testers:[{tester_id:77,status:'active'}], live_metrics:{as_of:'new'}};
+const mounted = {...incoming, live_metrics:{as_of:'old'}, live_pace:{quota:5}, live_campaign_rows:[{id:99}]};
+assert.deepEqual(changedProjectIds([mounted],[incoming]), [], 'Background telemetry and mounted campaign data do not rebuild the card');
+assert.deepEqual(changedProjectIds([mounted],[{...incoming,testers:[{tester_id:77,status:'completed'}]}]), [30]);
+assert.deepEqual(changedProjectIds([mounted],[{...incoming,phase:'testing'}]), [30]);
+
+
 (async () => {
     const browser = await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL || 'chrome'});
     try {
         for (const language of ['ru','en']) for (const width of [360,390,430]) {
             const page = await browser.newPage({viewport:{width,height:1000}});
-            const errors = [];
+            const errors = [], campaignReads = [];
             page.on('pageerror',error => errors.push(error.message));
             page.on('console',message => {if(message.type()==='error') errors.push(message.text());});
             const custom = {id:100, app_id:30, kind:'custom', status:'active', revision:1, name:'',
@@ -21,6 +31,7 @@ fs.mkdirSync(artifacts, {recursive:true});
             await page.route('http://fixture.local/**',route => {
                 const pathname = new URL(route.request().url()).pathname;
                 if(pathname.endsWith('/priority')){custom.route_priority=route.request().postDataJSON().enabled;return route.fulfill({json:{status:'success',result:{}}});}
+                if (pathname.endsWith('/campaigns')) campaignReads.push(pathname);
                 if (pathname.endsWith('/campaigns')) return route.fulfill({json:{status:'success',project_control:{revision:1,pool_available:160,feedback_settings:{impression:{mode:'voluntary',bonus:50,day:null},bridge_reviews:true,bridge_review_day:7,mutual_campaigns:1,telegram:null},policy:{mode:'auto',paced:true},queue_count:0,parameters:{request_reviews:true,target_lang:'ALL',min_android_version:0,instructions:''},allocations:[]},pace:{mode:'auto',paced:true,quota:5,admitted:2},campaigns:[{kind:'closed_bridge',id:99,app_id:30,status:'active',total_slots:7,occupied_slots:8,free_occupied:7,free_available:0,paid_active:1,next_slot:8,next_slot_price:350,pool_available:160,reserved_bust:40,overlimit_cost:40,affordable_overlimit:4,revision:1,control_days:[1,4,7,10,14],request_reviews:true,target_lang:'ALL',min_android_version:0,instructions:'',additional_reports:[]},custom]}});
                 if (pathname.endsWith('/live-topic')) return route.fulfill({json:{status:'success',result:{post_url:'https://t.me/example/99',post:{showcase_last_update_at:new Date(Date.now()-2*86400000).toISOString()}}}});
                 if (pathname.endsWith('/project-feedback-settings'))return route.fulfill({json:{status:'success',result:{impression:{mode:'voluntary',bonus:50,day:null},mutual_campaigns:1,telegram:null}}});
@@ -85,6 +96,13 @@ fs.mkdirSync(artifacts, {recursive:true});
             assert.match(modes.manual,/<progress value="6" max="6"/);
             assert.match(modes.legacy,/<progress value="3" max="14"/);
             assert.equal(await card.locator('#lws-metrics-30').count(),1);
+            assert.equal(await card.locator(':scope > button.pc-collapse-handle[data-lws-fold]').count(),1);
+            assert.equal(await card.locator('.card-header [data-lws-fold]').count(),0);
+            assert.equal(await page.evaluate(()=>{
+                const before=document.querySelector('#lws-metrics-30 [data-lws-block="outcomes"]');
+                LiveProjectMetrics.receiveSnapshot(30,{...myProjects[0].live_metrics, today_installs_utc:2});
+                return before===document.querySelector('#lws-metrics-30 [data-lws-block="outcomes"]');
+            }),true,'Updating installation counts keeps the rank and Pulse area mounted');
             assert.equal(await card.locator('.lws-storefront').count(),1);
             assert.match(await card.locator('.lws-storefront summary').innerText(),/4[,.]6/);
             assert.match(await card.locator('.live-keyword-chip').filter({hasText:'offline notes'}).innerText(),/0/);
@@ -124,7 +142,7 @@ fs.mkdirSync(artifacts, {recursive:true});
             assert.equal(await page.locator('#project-card-30 .tester-live-prefix').count(),1);
             assert.equal(await page.locator('#project-card-30').innerText().then(x=>x.includes('@phase_one_only')),false,'Phase 1 testers stay out of Live roster');
             assert.equal(await page.locator('#project-card-30 .pc-team-label').count(),0);
-            assert.equal(await page.locator('#project-card-30 .pc-results-card').count(),1);
+            assert.equal(await card.locator('[data-lws-results-deferred]').count(),1);
             assert.equal(await page.locator('#project-card-30 .pc-metrics-grid').count(),0);
             assert.equal(await page.locator('#project-card-30 .live-metrics').count(),1);
             assert.equal(await page.locator('#project-card-30 [data-live-campaigns]').count(),1);
@@ -162,10 +180,11 @@ fs.mkdirSync(artifacts, {recursive:true});
             await example.locator('.lc-priority.is-priority').waitFor();
             assert.equal(await example.locator('.lc-card-details').getAttribute('open'),null);
             assert.equal(await example.locator('.lc-priority-label').count(),1);
-            assert.equal(await page.locator('.pc-project-params__summary .lps-summary-signal').count(),1);
+            assert.equal(await page.locator('.lws-pace-notice .lps-summary-signal').count(),1);
             await page.locator('#project-card-30 .lc-section').screenshot({path:path.join(artifacts,'campaigns-folded-'+language+'-'+width+'.png')});
             assert.equal(await page.locator('.lg-steps>.lg-step').count(),3);
             assert.equal(await page.locator('.lg-progress').evaluate(el=>getComputedStyle(el).height),'6px');
+            await card.locator('.lws-onboarding > summary').click();
             await page.locator('.lg-start').screenshot({path:path.join(artifacts,'quick-start-'+language+'-'+width+'.png')});
             assert.equal(await example.getByRole('switch').count(),1);
             await example.locator('[data-lc-card] > summary').click();
@@ -176,6 +195,9 @@ fs.mkdirSync(artifacts, {recursive:true});
             assert.equal(await card.locator('.lc-section-head').isVisible(),false);
             const params=page.locator('.lc-section .pc-project-params.is-expanded');
             assert.equal(await params.locator('[data-project-param=pace],[data-project-param=admission],[data-project-param=feedback]').count(),3);
+            await params.locator('.lws-pace-notice > summary').click();
+            assert.doesNotMatch(await params.locator('.lps-inline-body p').innerText(),/доберите 0|add 0/i);
+            assert.ok(await params.locator('.lps-actions button').first().evaluate(node=>node.clientHeight<=72));
             await params.screenshot({path:path.join(artifacts,'project-parameters-'+language+'-'+width+'.png')});
             await area('results').click();
             await strip.evaluate(el=>el.scrollLeft=0);
@@ -224,10 +246,15 @@ fs.mkdirSync(artifacts, {recursive:true});
             if (width===390) {
                 await page.evaluate(()=>{
                     const original=myProjects[0];
+                    localStorage.setItem('project_card_collapsed_31','true');
                     myProjects.push({...original,id:31,name:'Another published app with a long project name'});
                     renderProjects(true);
                 });
                 const second=page.locator('#project-card-31');
+                assert.equal(campaignReads.filter(url=>url.includes('/31/')).length,0,'Compact portfolio cards do not request campaigns up front');
+                await second.locator('[data-lws-open="campaigns"]').click();
+                await second.locator('.lc-campaign').first().waitFor();
+                assert.equal(campaignReads.filter(url=>url.includes('/31/')).length,1);
                 await second.locator('[data-lws-open="results"]').click();
                 assert.equal(await second.locator('.pc-results-block-slot').isVisible(),true);
                 assert.equal(await card.locator('.pc-results-block-slot').isVisible(),false);

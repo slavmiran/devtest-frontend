@@ -142,7 +142,7 @@
                 '<strong class="live-keyword-installs">' + esc(num(entry.installs)) + '</strong>' +
             '</span>';
         }).join('');
-        var aso = !keywords.length ? '' : '<div class="live-metrics-aso">' +
+        var aso = !keywords.length ? '' : '<div class="live-metrics-aso" data-lws-block="keywords">' +
             '<div class="live-keywords-lead">' +
                 '<span class="live-keywords-title">' + esc(workspace ? tr('lwsKeywords') : t('keywordLead')) + '</span>' +
                 (keywords.length ? '<span class="live-keywords-count">' + esc(keywords.length) + '</span>' : '') +
@@ -159,27 +159,50 @@
         var installCard = metricCard(t('installs'), installMain, installs, paceNote, '', !workspace && radar ? radar.compact(id, storefront, 'installs') : '');
         var reviewCard = metricCard(radar ? radar.text('lrdrCardTitle') : t('reviews'), reviewMain, reviews, null, criteria,
             !workspace && radar ? radar.compact(id, storefront, 'rating') : '');
-        var section = '<section class="live-metrics" aria-label="' + esc(t('title')) + '"><div class="live-metrics-head">' +
+        var section = '<section class="live-metrics" data-lws-block="summary" aria-label="' + esc(t('title')) + '"><div class="live-metrics-head" data-lws-block="guide">' +
             (workspace ? '' : '<strong>' + esc(t('title')) + '</strong><span>' + esc(t('phase')) + '</span>') + legend() + '</div>' +
             resultBlock(id, metrics, project) +
-            '<div class="live-metrics-grid">' + (workspace ? installCard + reviewCard : reviewCard + installCard) + '</div>' +
-            '<div class="live-metrics-health">' + health + '</div>' +
+            '<div class="live-metrics-grid" data-lws-block="primary">' + (workspace ? installCard + reviewCard : reviewCard + installCard) + '</div>' +
+            '<div class="live-metrics-health" data-lws-block="health">' + health + '</div>' +
             (workspace && radar ? radar.cardStorefront(id, storefront) : '') + aso +
             (workspace ? workspace.movement(project, metrics) : '') +
             (failure || !metrics || !metrics.boundary_available
-                ? '<div class="live-metrics-footer"><span class="live-metrics-status" role="status">' + (failure ? esc(t('error')) + ' <button type="button" onclick="LiveProjectMetrics.reload(' + id + ',event)">' + esc(t('retry')) + '</button>' : esc(t(!metrics ? 'loading' : 'boundary'))) + '</span></div>' : '') +
+                ? '<div class="live-metrics-footer" data-lws-block="status"><span class="live-metrics-status" role="status">' + (failure ? esc(t('error')) + ' <button type="button" onclick="LiveProjectMetrics.reload(' + id + ',event)">' + esc(t('retry')) + '</button>' : esc(t(!metrics ? 'loading' : 'boundary'))) + '</span></div>' : '') +
             '</section>';
         var importEntry = workspace && metrics?.history_import?.available && !metrics.history_import.imported ?
-            '<button type="button" class="lh-link lws-import' + (quick ? ' lws-import-compact' : '') + '" data-lh-open="' + id + '">' + esc(tr('lhiEntry')) + '</button>' : '';
-        return (workspace ? section+quick : quick+section)+importEntry+(!workspace&&window.LiveHistoryImport&&metrics&&!(window.LiveGuidance&&installs&&installs.total<LiveGuidance.target(metrics))?window.LiveHistoryImport.banner(id,metrics.history_import):'');
+            '<button type="button" data-lws-block="import" class="lh-link lws-import' + (quick ? ' lws-import-compact' : '') + '" data-lh-open="' + id + '">' + esc(tr('lhiEntry')) + '</button>' : '';
+        var onboarding = workspace && quick ? '<details class="lws-onboarding" data-lws-block="onboarding" data-lws-disclosure="onboarding"><summary><strong>' +
+            esc(tr('lwsSetup')) + '</strong><span>' + esc(tr('lwsSetupSteps')) + '</span></summary>' + quick + '</details>' : quick;
+        return (workspace ? section+onboarding : quick+section)+importEntry+(!workspace&&window.LiveHistoryImport&&metrics&&!(window.LiveGuidance&&installs&&installs.total<LiveGuidance.target(metrics))?window.LiveHistoryImport.banner(id,metrics.history_import):'');
     }
     function remember(id, metrics) {
-        if(window.LiveMarket)LiveMarket.prefetch();
+
         cache.set(id, metrics);
         var matches = (window.myProjects || []).concat(window.archivedProjects || []).filter(function (project) { return Number(project.id || project.app_id) === id; });
         matches.forEach(function (project) { project.live_metrics = metrics; });
         var owner = matches.find(function (project) { return project.live_campaign_rows || project.live_pace; }) || matches.find(function (project) { return (window.myProjects || []).indexOf(project) >= 0; }) || matches[0];
         if (owner && window.LiveProjectControl) LiveProjectControl.updateStatus(owner, owner.live_pace, owner.live_campaign_rows);
+    }
+    // Keep unchanged widgets and disclosures mounted during telemetry refreshes.
+    // Each part owns dynamic controls inside it; only a changed part is replaced.
+    function refreshParts(target, next) {
+        const original = new Map(Array.from(target.children, node => [node.dataset.lwsBlock, node]));
+        let cursor = target.firstElementChild;
+        Array.from(next.children).forEach(node => {
+            const key = node.dataset.lwsBlock;
+            const previous = original.get(key);
+            original.delete(key);
+            let current = previous || node;
+            if (previous && key === 'summary') refreshParts(previous, node);
+            else if (previous && !previous.isEqualNode(node)) {
+                previous.replaceWith(node);
+                if (cursor === previous) cursor = node;
+                current = node;
+            }
+            if (current !== cursor) target.insertBefore(current, cursor);
+            cursor = current.nextElementSibling;
+        });
+        original.forEach(node => node.remove());
     }
     function update(id, metrics, failure) {
         if (metrics) remember(id, metrics);
@@ -189,19 +212,26 @@
             var focusToken = active && active.outerHTML.split('>')[0];
             var opened = Array.from(slot.querySelectorAll('[data-lws-disclosure][open]'), function(node){return node.dataset.lwsDisclosure;});
             var railScroll = slot.querySelector('.live-keywords')?.scrollLeft || 0;
-            slot.innerHTML = render({ id: id }, failure);
-            slot.querySelectorAll('[data-lws-disclosure]').forEach(function(node){node.open = opened.includes(node.dataset.lwsDisclosure);});
+            var next = document.createElement('template');
+            next.innerHTML = render({ id: id }, failure);
+            next.content.querySelectorAll('[data-lws-disclosure]').forEach(function(node){node.open = opened.includes(node.dataset.lwsDisclosure);});
+            if (slot.closest('.lws-card') && slot.querySelector('[data-lws-block="summary"]')) refreshParts(slot, next.content);
+            else slot.replaceChildren(next.content);
             var rail = slot.querySelector('.live-keywords');
             if (rail) rail.scrollLeft = railScroll;
             var card = slot.closest('.lws-card');
-            if (active) {
+            if (active && !active.isConnected) {
                 var replacement = Array.from(slot.querySelectorAll(controls)).find(function(node){return node.outerHTML.split('>')[0] === focusToken;});
                 (replacement || card?.querySelector('[data-lws-fold]'))?.focus({preventScroll:true});
             }
             if (card) window.LiveProjectWorkspace.sync(card, owner(id));
         });
         document.querySelectorAll('[data-live-experience="' + id + '"]').forEach(function (slot) {
-            slot.innerHTML = experience( { id: id } );
+            var html = experience({ id: id });
+            if (slot.dataset.liveExperienceMarkup !== html) {
+                slot.innerHTML = html;
+                slot.dataset.liveExperienceMarkup = html;
+            }
         });
     }
     function endpoint(id, suffix) { return String(window.API_BASE || '/api').replace(/\/$/, '') + '/apps/' + id + '/' + suffix; }
@@ -238,7 +268,7 @@
                 if (!response.ok || !data.metrics || data.metrics.source !== 'devtesthub_live') throw new Error('unavailable');
                 if (revision === (revisions.get(id) || 0)) {
                     update(id, data.metrics);
-                    ensureHealth(id);
+                    if (!window.LiveProjectWorkspace) ensureHealth(id);
                 }
             } catch (_) { if (revision === (revisions.get(id) || 0)) update(id, null, true); }
             finally { requests.delete(id); }
@@ -249,7 +279,7 @@
         return (window.myProjects || []).concat(window.archivedProjects || []).find(function (project) { return Number(project.id || project.app_id) === Number(id); }) || {};
     }
     function placeOf(id) {
-        var project = owner(id), radar = window.LiveMarket && LiveMarket.cardPosition && LiveMarket.cardPosition(id), stored = project.live_market_score || {};
+        var project = owner(id), radar = window.LiveMarket && LiveMarket.cardPosition && LiveMarket.cardPosition(id), stored = project.live_market_score || project.live_metrics?.market || {};
         return {
             rank: radar && radar.rank != null ? radar.rank : stored.rank,
             tier: radar && radar.tier != null ? radar.tier : stored.tier,
@@ -264,7 +294,7 @@
         var promoted = tier && Number(tier.from_tier) > Number(tier.to_tier);
         var rankDelta = Number(place.rankDelta) || 0;
         var position = '<button type="button" class="lm-result-tile" data-lm-position="' + id + '">' +
-            '<span class="lm-result-kicker">' + esc(tr('lmCatalog')) + '</span><strong>' +
+            '<span class="lm-result-kicker">' + esc(tr(window.LiveProjectWorkspace ? 'lwsMarketPosition' : 'lmCatalog')) + '</span><strong>' +
             esc(place.rank != null && place.tier != null ? tr('lmRankTier', {rank:place.rank,tier:place.tier}) : place.tier != null ? 'Tier ' + place.tier : place.rank != null ? '#' + place.rank : tr('mkPosEmpty')) + '</strong>' +
             (place.score == null ? '' : '<small>' + esc(tr('lmRankScore',{score:num(place.score)})) + '</small>') +
             (rankDelta ? '<b class="lm-delta is-' + (rankDelta > 0 ? 'up' : 'down') + '">' +
@@ -273,7 +303,7 @@
         var score = metrics?.health_score, delta = Number(metrics?.health_delta) || 0;
         var status = score >= 80 ? 'good' : score >= 60 ? 'watch' : 'risk';
         var pulse = '<button type="button" class="lm-result-tile" data-lm-health="' + id + '">' +
-            '<span class="lm-result-kicker">' + esc(tr('mkHealthTitle')) + '</span><strong>' +
+            '<span class="lm-result-kicker">' + esc(tr(window.LiveProjectWorkspace ? 'lwsPulse' : 'mkHealthTitle')) + '</span><strong>' +
             esc(score == null ? tr(metrics?.health_pending ? 'lmWaiting' : 'lmCalibrating') : tr('mkHealthScore',{score:score})) + '</strong>' +
             (score == null ? '' : '<small class="lm-score-status is-' + status + '">' + esc(tr('lmHealth_' + status)) + '</small>') +
             (score != null && delta ? '<b class="lm-delta is-' + (delta > 0 ? 'up' : 'down') + '">' +
@@ -282,7 +312,7 @@
         var tierLine = tier ? '<div class="lm-tier-line' + (promoted ? ' is-up' : ' is-down') + '"><span>' + esc(window.t(promoted ? 'lrTierPromoted' : 'lrTierDemoted', { from: tier.from_tier, to: tier.to_tier, score: tier.score }, window.lang)) + '</span><button type="button" data-lr-tier-ack="' + tier.id + '" data-lr-tier-app="' + id + '">' + esc(window.t('mkTierDismiss', {}, window.lang)) + '</button></div>' : '';
         var lost = metrics && metrics.early_exit_impact && Number(metrics.early_exit_impact.points_lost) || 0;
         var early = lost > 0 ? '<button type="button" class="lm-early-chip" data-lm-early="' + id + '">' + esc(window.t('mkEarlyChip', { n: lost }, window.lang)) + '</button><div class="lm-early-body" data-lm-early-body="' + id + '" hidden><button type="button" data-lm-early-close aria-label="✕">✕</button><p>' + esc(window.t('mkEarlyBody', { n: lost }, window.lang)) + '</p></div>' : '';
-        return '<section class="lm-result">' + (window.LiveProjectWorkspace ? '' : '<header><strong>' + esc(tr('lmGrowthSummary')) + '</strong><small>' +
+        return '<section class="lm-result" data-lws-block="outcomes">' + (window.LiveProjectWorkspace ? '' : '<header><strong>' + esc(tr('lmGrowthSummary')) + '</strong><small>' +
             esc(tr('lmGrowthSummaryHint')) + '</small></header>') + position + pulse +
             (tierLine || early ? '<div class="lm-result-events">' + tierLine + early + '</div>' : '') + '</section>';
     }
@@ -293,6 +323,19 @@
         var layer = document.createElement('div'); layer.id = 'lm-position-sheet'; layer.className = 'modal-overlay project-instructions-overlay active';
         layer.innerHTML = '<section class="project-instructions-sheet lm-position-sheet" role="dialog" aria-modal="true"><div class="project-instructions-sheet__handle"></div><header class="project-instructions-sheet__head"><h3>' + esc(tr('lmCatalog')) + '</h3><button type="button" class="meta-chip" data-lm-close>✕</button></header><p>' + esc(tr('mkPosSheet')) + '</p><p>' + esc(moved) + '</p><button type="button" class="btn btn-primary" data-lm-radar-go>' + esc(tr('mkPosOpen')) + '</button></section>';
         document.body.appendChild(layer);
+        if (window.LiveProjectWorkspace && place.rank == null && window.LiveMarket) {
+            Promise.resolve(LiveMarket.prefetch()).then(function(){
+                if (layer.isConnected) {
+                    var current = placeOf(id);
+                    var paragraphs = layer.querySelectorAll('p');
+                    if (current.rank != null && current.tier != null && paragraphs[1]) {
+                        paragraphs[1].textContent = tr('lmRankTier',{rank:current.rank,tier:current.tier});
+                    }
+                }
+                var live = owner(id);
+                if (live.live_metrics) update(id, live.live_metrics);
+            });
+        }
         layer.onclick = function (event) {
             if (event.target === layer || event.target.closest('[data-lm-close]')) layer.remove();
             if (event.target.closest('[data-lm-radar-go]')) { layer.remove(); if (window.LiveMarket && LiveMarket.openRadar) LiveMarket.openRadar(id); else if (window.switchTab) window.switchTab('market'); }
@@ -325,6 +368,10 @@
         render: render,
         experienceIndicator: experienceIndicator,experience: experience,
         repaint: function(id){update(Number(id),cache.get(Number(id)));},
+        receiveSnapshot: function(id, metrics) {
+            if (metrics?.source !== 'devtesthub_live' || newer(metrics, cache.get(id)) !== metrics) return;
+            update(id, metrics);
+        },
         applyPulse: function (id, score, delta) {
             id = Number(id);
             var current = cache.get(id) || (owner(id).live_metrics);
@@ -335,7 +382,7 @@
         },
         mount: function (card, project) {
             var id = Number(project.id || project.app_id), metrics = newer(project.live_metrics, cache.get(id));
-            if (metrics && metrics.source === 'devtesthub_live') { remember(id, metrics); ensureHealth(id); return; }
+            if (metrics && metrics.source === 'devtesthub_live') { remember(id, metrics); if (!window.LiveProjectWorkspace) ensureHealth(id); return; }
             load(id);
         },
         reload: function (id, event) { if (event) event.stopPropagation(); load(id); },

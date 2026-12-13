@@ -182,7 +182,7 @@ const storefront = {country:'US',countries:{US:{score:4.8,ratings:798958,install
                 await regionalPicker.waitFor();
                 const beforeSwitch=gets, beforeRefresh=posts;
                 await regionalPicker.selectOption('TH');
-                assert.match(await page.locator('.lrdr-public p').innerText(),/4[,.]4.*\+6/);
+                assert.match(await page.locator('.lrdr-public-head + p').innerText(),/4[,.]4.*\+6/);
                 assert.equal(gets,beforeSwitch);
                 await page.locator('#lrdr-reference-country').selectOption('DE');
                 await page.locator('[data-lrdr-reference] button').click();

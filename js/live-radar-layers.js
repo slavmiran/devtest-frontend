@@ -70,7 +70,7 @@
             row.score != null ? n(row.score, 1) + ' ★' : '',
             row.installs != null ? n(row.installs) + '+' : ''
         ].filter(Boolean) : [];
-        return '<details class="lws-storefront" data-lws-disclosure="play"><summary>Google Play · ' +
+        return '<details class="lws-storefront" data-lws-block="storefront" data-lws-disclosure="play"><summary>Google Play · ' +
             e(values.length ? values.join(' · ') : t('lrdrUnavailable')) + '</summary>' + publicPanel(id, data, false) +
             '<button type="button" data-lrdr-open="passport" data-lrdr-id="' + Number(id) + '">' + e(t('lrdrPortal')) + ' ›</button> · ' +
             '<button type="button" data-lrdr-open="pulse" data-lrdr-id="' + Number(id) + '">' + e(t('lmPulseLink')) + ' ›</button></details>';
