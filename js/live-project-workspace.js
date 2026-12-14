@@ -26,13 +26,20 @@
             '<span class="card-expand-handle-circle">' + icon('fold') +
             (attention ? '<span class="lws-attention-dot" aria-hidden="true"></span>' : '') + '</span></button>';
     }
+    function selectedArea(id) {
+        return selections.get(key(Number(id))) || '';
+    }
+    function mountTeam(card) {
+        if (card && typeof card._hydrateLiveTeam === 'function') card._hydrateLiveTeam();
+    }
     function navigation(project) {
         const id = appId(project);
-        const button = area => '<button type="button" data-lws-open="' + area + '" aria-expanded="false" aria-controls="' +
-            (area === 'campaigns' || area === 'parameters' ? 'lc-full-' : 'lws-' + area + '-') + id + '">' +
-            icon(area) + '<span>' + e(t('lws_' + area)) + '</span><small data-lws-count="' + area + '"></small></button>';
-        return '<nav class="lws-nav" aria-label="' + e(t('lwsNavigation')) + '">' + areas.slice(0,3).map(button).join('') +
-            '</nav><div class="lws-parameters-entry">' + button('parameters') + '</div>';
+        const button = (area, compact) => '<button type="button" data-lws-open="' + area + '" aria-expanded="false" aria-controls="' +
+            (area === 'campaigns' || area === 'parameters' ? 'lc-full-' : 'lws-' + area + '-') + id + '"' +
+            (compact ? ' aria-label="' + e(t('lws_' + area)) + '" title="' + e(t('lws_' + area)) + '"' : '') + '>' +
+            icon(area) + '<span' + (compact ? ' class="lws-sr-only"' : '') + '>' + e(t('lws_' + area)) + '</span><small data-lws-count="' + area + '"></small></button>';
+        return '<div class="lws-dock"><nav class="lws-nav" aria-label="' + e(t('lwsNavigation')) + '">' + areas.slice(0,3).map(area => button(area, false)).join('') +
+            '</nav><div class="lws-parameters-entry">' + button('parameters', true) + '</div></div>';
     }
     function mountResults(card, project) {
         const slot = card.querySelector('[data-lws-results-deferred]');
@@ -44,15 +51,17 @@
         const id = appId(project);
         card.classList.add('lws-card');
         card.dataset.lwsArea = selections.get(key(id)) || '';
+        if (card.dataset.lwsArea === 'team' || !card.classList.contains('card-collapsed')) mountTeam(card);
         if (card.dataset.lwsArea === 'results') mountResults(card, project);
         card.addEventListener('click', event => {
-            const fold = event.target.closest('[data-lws-fold]');
+            const fold = event.target.closest('[data-lws-fold], [data-lws-analytics-toggle]');
             if (fold) { const wasCollapsed = card.classList.contains('card-collapsed');
                 window.toggleProjectCard(id, event);
                 window.ProjectWorkspace?.nativeToggle?.(id);
                 if (wasCollapsed) {
+                    mountTeam(card);
                     window.LiveCampaigns?.activate(id);
-                    card.querySelector('#lws-metrics-' + id)?.scrollIntoView({block:'nearest'});
+                    (card.querySelector('[data-lws-block="analytics"]') || card.querySelector('#lws-metrics-' + id))?.scrollIntoView({block:'nearest'});
                 } else if (card.getBoundingClientRect().top < 0) {
                     card.scrollIntoView({block:'nearest'});
                 }
@@ -83,6 +92,12 @@
             fold.setAttribute('aria-expanded', String(!collapsed));
             fold.setAttribute('aria-label', t(collapsed ? 'lwsExpand' : 'lwsCollapse'));
         }
+        const analyticsToggle = card.querySelector('[data-lws-analytics-toggle]');
+        if (analyticsToggle) {
+            analyticsToggle.setAttribute('aria-expanded', String(!collapsed));
+            const label = analyticsToggle.querySelector('.lws-analytics-toggle-label');
+            if (label) label.textContent = t(collapsed ? 'lwsAnalyticsOpen' : 'lwsAnalyticsClose');
+        }
         const metrics = project.live_metrics;
         const campaignCount = window.LiveCampaigns?.workspaceCount?.(appId(project));
         const counts = {campaigns: campaignCount, team: metrics?.active_users,
@@ -96,6 +111,7 @@
         const card = cardOf(id);
         if (!card?.classList.contains('lws-card') || area && !areas.includes(area)) return false;
         card.dataset.lwsArea = area;
+        if (area === 'team') mountTeam(card);
         if (area === 'results') mountResults(card, projectOf(Number(id)));
         selections.delete(key(id));
         if (area) selections.set(key(id), area);
@@ -127,8 +143,7 @@
                 return '<rect x="' + (index * 13 + 2) + '" y="' + (27 - height) + '" width="8" height="' + height + '" rx="1.5"/>';
             }).join('') + '<path d="M1 27.5h89" stroke="currentColor" opacity=".35"/></svg>';
     }
-    function movement(project, metrics) {
-        const id = appId(project);
+    function paceState(project, metrics) {
         const pace = project.live_pace;
         const control = project.live_project_control;
         const policy = control?.policy;
@@ -144,28 +159,57 @@
         const reasons = {daily_quota:'lwsDailyFull', recovery:'lwsRecovery', spacing:'lwsSpacing'};
         const basis = runtime ? 'lwsDailyQuota' : mode === 'auto' ? 'lwsAutoQuota' : 'lwsLegacyQuota';
         const modeLabel = hasQuota ? t(basis, {used:number(used), total:number(quota)}) : t(mode === 'free' ? 'lwsFree' : 'lwsPaceOnDemand');
+        const shortLabel = hasQuota ? (mode === 'auto' ? 'Auto ' : '') + number(used) + '/' + number(quota) : (mode === 'free' ? t('lwsFree') : t('lwsPaceEdit'));
         const wait = runtime && reasons[runtime.reason] ? t(reasons[runtime.reason]) :
             hasQuota && used >= quota ? t('lwsQuotaFull') : '';
         const strategy = runtime && {ramp:'lpRamp', wave:'lpWave', landing:'lppLanding'}[runtime.strategy];
         const spacing = runtime && {interval:'lppInterval', micro:'lpMicro', burst:'lppBurst'}[policy?.manualPlan?.spacing];
-        const chart = trendGraph(metrics);
         const utcDay = new Date().toISOString().slice(0,10);
         const snapshotDay = typeof metrics?.as_of === 'string' ? metrics.as_of.slice(0,10) : '';
         const todayInstalls = snapshotDay === utcDay ? metrics.today_installs_utc : null;
         const closed = pace?.accepting === false || (!pace && project.is_accepting_new_testers === false);
-        return '<section class="lws-movement'+(mode==='free'?' is-free':'')+'" data-lws-block="movement"><header><strong>' + e(t('lwsMovement')) + '</strong><button class="lws-inline-action" type="button" data-lws-pace="' + id + '">' +
+        return { pace, control, policy, mode, runtime, status, quota, used, hasQuota, paused, date, modeLabel, shortLabel, wait, strategy, spacing, todayInstalls, closed };
+    }
+    function cockpitFlow(project, metrics) {
+        const id = appId(project);
+        const state = paceState(project, metrics);
+        const installs = metrics?.installs;
+        const total = installs ? number(installs.total) : '—';
+        const today = Number(state.todayInstalls);
+        const pct = state.hasQuota && state.quota > 0 ? Math.min(100, Math.round(100 * Math.min(state.quota, state.used) / state.quota)) : null;
+        const subText = state.paused ? t('lpcStatusPaused') : state.closed ? t('lpcStatusClosed') : state.shortLabel;
+        const perDay = installs && Number(installs.per_day) > 0
+            ? Number(installs.per_day).toLocaleString(window.lang === 'ru' ? 'ru-RU' : 'en-US', {maximumFractionDigits: 1}) : '';
+        const badgeHtml = Number.isFinite(today) && today > 0
+            ? '<b class="lm-delta is-up">' + e(t('lwsTodayCompact', {n: number(today)})) + '</b>'
+            : perDay
+                ? '<small>' + e(t('lwsPerDayCompact', {n: perDay})) + '</small>'
+                : '<small class="lm-result-link">' + e(t('lwsPaceEdit')) + ' ›</small>';
+        return '<button type="button" class="lm-result-tile lws-cockpit-pace" data-lws-pace="' + id + '">' +
+            '<span class="lm-result-kicker">' + e(t('lwsCockpitInstalls')) + '</span>' +
+            '<strong>' + e(total) + '</strong>' +
+            '<small class="lws-cockpit-pace-sub">' + e(subText) + '</small>' +
+            (pct != null ? '<span class="lws-cockpit-meter" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
+            badgeHtml +
+        '</button>';
+    }
+    function movement(project, metrics) {
+        const id = appId(project);
+        const state = paceState(project, metrics);
+        const chart = trendGraph(metrics);
+        return '<section class="lws-movement'+(state.mode==='free'?' is-free':'')+'" data-lws-block="movement"><header><strong>' + e(t('lwsMovement')) + '</strong><button class="lws-inline-action" type="button" data-lws-pace="' + id + '">' +
             icon('parameters') + '<span>' + e(t('lwsPaceEdit')) + '</span></button></header><div class="lws-flow-grid"><div class="lws-facts"><div>' +
-            '<b>' + e(todayInstalls == null ? '—' : number(todayInstalls)) + '</b> ' + e(t('lwsToday')) +
+            '<b>' + e(state.todayInstalls == null ? '—' : number(state.todayInstalls)) + '</b> ' + e(t('lwsToday')) +
             (metrics?.installs?.count_7d == null ? '' : '<small>' + e(t('lwsWeek', {n:number(metrics.installs.count_7d)})) + '</small>') +
-            '</div>' + chart + '</div><div class="lws-admission"><span>' + e(modeLabel) + '</span>' +
-            (hasQuota && quota > 0 ? '<progress value="' + Math.min(quota, used) + '" max="' + quota + '" aria-label="' + e(modeLabel) + '"></progress>' : '') +
+            '</div>' + chart + '</div><div class="lws-admission"><span>' + e(state.modeLabel) + '</span>' +
+            (state.hasQuota && state.quota > 0 ? '<progress value="' + Math.min(state.quota, state.used) + '" max="' + state.quota + '" aria-label="' + e(state.modeLabel) + '"></progress>' : '') +
             (project.live_campaigns_stale ? '<small role="status">' + e(t('lwsStalePace')) + '</small>' : '') +
-            (wait || paused ? '<small>' + e([wait, date && t('lwsNext', {time:date})].filter(Boolean).join(' · ')) + '</small>' : '') +
-            (strategy || spacing ? '<small>' + [strategy, spacing].filter(Boolean).map(k => e(t(k))).join(' · ') + '</small>' : '') +
-            (closed ? '<small>' + e(t('lpcStatusClosed')) + '</small>' : '') +
-            (status?.key === 'lpcStatusIdle' ? '<small>' + e(t(status.key)) + '</small>' : '') +
-            (control?.queue_count > 0 && window.LiveQueueUI ? '<button type="button" data-lq-owner-queue="' + id + '">' + e(t('lcQueueSummary', {n:control.queue_count})) + ' ›</button>' : '') +
-            (paused && policy?.allowContracts ? '<small>' + e(t('lwsContractsException')) + '</small>' : '') + '</div></div></section>';
+            (state.wait || state.paused ? '<small>' + e([state.wait, state.date && t('lwsNext', {time:state.date})].filter(Boolean).join(' · ')) + '</small>' : '') +
+            (state.strategy || state.spacing ? '<small>' + [state.strategy, state.spacing].filter(Boolean).map(k => e(t(k))).join(' · ') + '</small>' : '') +
+            (state.closed ? '<small>' + e(t('lpcStatusClosed')) + '</small>' : '') +
+            (state.status?.key === 'lpcStatusIdle' ? '<small>' + e(t(state.status.key)) + '</small>' : '') +
+            (state.control?.queue_count > 0 && window.LiveQueueUI ? '<button type="button" data-lq-owner-queue="' + id + '">' + e(t('lcQueueSummary', {n:state.control.queue_count})) + ' ›</button>' : '') +
+            (state.paused && state.policy?.allowContracts ? '<small>' + e(t('lwsContractsException')) + '</small>' : '') + '</div></div></section>';
     }
     document.addEventListener('click', event => {
         const pace = event.target.closest('[data-lws-pace]');
@@ -195,5 +239,5 @@
         const region = event.target.closest('.lws-storefront [data-lrdr-country]');
         if (region) window.LiveRadarLayers?.setCountry(Number(region.dataset.lrdrId), region.value);
     });
-    window.LiveProjectWorkspace = {foldButton, navigation, mount, sync, open, closeActive, movement};
+    window.LiveProjectWorkspace = {foldButton, navigation, mount, mountTeam, selectedArea, sync, open, closeActive, movement, cockpitFlow};
 })();

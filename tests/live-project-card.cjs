@@ -106,6 +106,13 @@ assert.deepEqual(changedProjectIds([mounted],[{...incoming,phase:'testing'}]), [
             assert.equal(await card.locator('.lws-storefront').count(),1);
             assert.match(await card.locator('.lws-storefront summary').innerText(),/4[,.]6/);
             assert.match(await card.locator('.live-keyword-chip').filter({hasText:'offline notes'}).innerText(),/0/);
+            assert.equal(await card.locator('.card-header .lws-header-guide[data-lm-learn]').count(),1);
+            assert.equal(await card.locator('.live-metrics-head').isVisible(),false);
+            assert.equal(await card.locator('.lws-dock').evaluate(dock=>{
+                const nav=dock.querySelector('.lws-nav')?.getBoundingClientRect();
+                const param=dock.querySelector('[data-lws-open="parameters"]')?.getBoundingClientRect();
+                return !!nav && !!param && Math.abs(nav.top-param.top)<=2 && Math.abs(nav.height-param.height)<=2;
+            }),true,'Workspace tabs and parameters button sit on one horizontal row');
             await card.screenshot({path:path.join(artifacts,'live-workspace-'+language+'-'+width+'.png')});
             await area('campaigns').click();
             await page.waitForSelector('#project-card-30 .lc-campaign[data-campaign-id="99"]').catch(e=>{console.error(errors);throw e;});
@@ -252,6 +259,19 @@ assert.deepEqual(changedProjectIds([mounted],[{...incoming,phase:'testing'}]), [
                 });
                 const second=page.locator('#project-card-31');
                 assert.equal(campaignReads.filter(url=>url.includes('/31/')).length,0,'Compact portfolio cards do not request campaigns up front');
+                assert.equal(await second.locator('[data-lws-analytics-deferred][hidden]').count(),1,'Collapsed LIVE card defers secondary analytics DOM');
+                assert.equal(await second.locator('[data-lws-team-deferred]').count(),1,'Collapsed LIVE card defers Today DOM');
+                assert.equal(await second.locator('[data-lws-roster-deferred]').count(),1,'Collapsed LIVE card defers roster rows DOM');
+                const compactHeight = await second.evaluate(el=>el.getBoundingClientRect().height);
+                assert.ok(compactHeight < 480, 'Collapsed Cockpit card stays compact (<480px with alert strips), got '+compactHeight);
+                await second.locator('[data-lws-analytics-toggle]').click();
+                assert.equal(await second.locator('[data-lws-analytics-deferred]').count(),0,'Analytics toggle hydrates analytics drawer');
+                assert.equal(await second.locator('.lws-movement').isVisible(),true);
+                const expandedHeight = await second.evaluate(el=>el.getBoundingClientRect().height);
+                assert.ok(compactHeight < expandedHeight * 0.58, 'Collapsed Cockpit card saves >40% vertical height vs expanded ('+compactHeight+' vs '+expandedHeight+')');
+                await second.locator('[data-lws-open="team"]').click();
+                assert.equal(await second.locator('[data-lws-team-deferred]').count(),0,'Team tab hydrates Today workspace');
+                assert.equal(await second.locator('[data-lws-roster-deferred]').count(),0,'Team tab hydrates roster rows');
                 await second.locator('[data-lws-open="campaigns"]').click();
                 await second.locator('.lc-campaign').first().waitFor();
                 assert.equal(campaignReads.filter(url=>url.includes('/31/')).length,1);

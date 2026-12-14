@@ -137,13 +137,16 @@
    const keywords=value.source==='keywords'||value.source==='web';
    const search=keywords?'<button type="button" class="mwx-chip" data-mw-keys="'+side+'">'+icon(value.source==='keywords'?'search':'globe',14)+
     '<em>'+e(value.source==='keywords'?t('ldDealKeywordsTitle')+' · '+(route.keywords||[]).length:t(route.web_mode==='web_brand'?'growthWebBrand':'growthWebCustom').replace(/^[^\p{L}\p{N}]+/u,''))+'</em></button>':'';
-   if(methods.length<=1)return '<div class="mwx-inline-fixed"><b>'+e(shortSrc(value.source))+'</b>'+search+'</div>';
+   const constrainedSources=side==='target'&&!s.pro&&(s.unavailableSources||[]).length>0;
+   const constraintNote=constrainedSources?'<small class="mw-fixed-term is-constrained">'+e(t('mwSourcesConstrainedByOwn'))+
+    (c.pro_available?' <button type="button" class="mw-inline-pro-link" data-mwx-pro-term>PRO</button>':'')+'</small>':'';
+   if(methods.length<=1)return '<div class="mwx-inline-fixed"><b>'+e(shortSrc(value.source))+'</b>'+search+'</div>'+constraintNote;
    return '<div class="mwx-sources" data-method-count="'+methods.length+'" role="group" aria-label="'+e(t('mwInstallMethod'))+'">'+methods.map((method)=>{
     const needsPro=!s.pro&&s.proSources?.includes(method);
     const unavailable=!s.pro&&s.unavailableSources?.includes(method);
     return '<button type="button" data-ld-source="'+side+'" data-value="'+e(method)+'" role="radio" aria-checked="'+(method===value.source)+'"'+(unavailable?' disabled title="'+e(t('lmUnavailable'))+'"':'')+'>'+
      icon(method==='keywords'?'search':method==='web'?'globe':'link',16)+'<span>'+e(shortSrc(method))+'</span>'+(needsPro?proTag:'')+'</button>';
-   }).join('')+'</div>'+(search?'<div class="mwx-search-detail">'+search+'</div>':'');
+   }).join('')+'</div>'+(search?'<div class="mwx-search-detail">'+search+'</div>':'')+constraintNote;
   }
   const install='<section class="mwx-card mwx-install">'+header(t('ldDealInstall'),s.pro?proTag:'')+
    part('target',s.pro?doLabel:'',sourcesRow('target',target,s.target,targetRoutes))+
@@ -183,11 +186,17 @@
     '<button type="button" class="mw-step-btn" data-ld-delta="'+side+'" data-value="1" aria-label="+1" '+(value.days>=high?'disabled':'')+'>+</button></div>':'';
    const presetRow=presets.length?'<div class="mw-day-presets">'+presets.map((d)=>
     '<button type="button" data-ld-preset-day="'+side+'" data-value="'+d+'" aria-pressed="'+(d===value.days)+'">D'+d+'</button>').join('')+'</div>':'';
+   const rawT=side==='target'?s.rawTarget:null;
+   const constrainedByOwn=!s.pro&&rawT&&Number(rawT.max_days)>Number(rawT.min_days)&&(low>Number(rawT.min_days)||high<Number(rawT.max_days));
+   const fixedCopy=constrainedByOwn
+    ? '<small class="mw-fixed-term is-constrained">'+e(t('mwConstrainedByOwn',{n:value.days,min:rawT.min_days,max:rawT.max_days}))+
+      (c.pro_available?' <button type="button" class="mw-inline-pro-link" data-mwx-pro-term>PRO</button>':'')+'</small>'
+    : '<small class="mw-fixed-term">'+e(t('mwFixedByCampaign',{n:value.days}))+'</small>';
    return part(side,label,'<div class="mwx-days-head"><strong class="mwx-days" data-mw-day-edit="'+side+'">'+e(daysLabel(value.days))+'</strong>'+stepper+'</div>'+
     presetRow+
     (low<high?'<input type="range" min="'+low+'" max="'+high+'" value="'+value.days+'" data-ld-range="'+side+'" aria-label="'+e(t('ldDealRetention')+' · '+(label||t('mwCommonTerms')))+'">'+
      '<div class="mwx-bounds"><span>'+e(daysLabel(low))+'</span><span>'+e(daysLabel(high))+'</span></div>':
-     '<small class="mw-fixed-term">'+e(t('mwFixedByCampaign',{n:value.days}))+'</small>')+
+     fixedCopy)+
     timelineHtml(side,route,value.days)+extraReports);
   }
   const separateReports=peer&&String(calendar(target,s.target.days))!==String(calendar(peer,s.peer.days));

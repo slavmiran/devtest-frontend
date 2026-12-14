@@ -1754,6 +1754,9 @@ function renderProjects(force) {
         }).length;
         const guestTesterCount = Math.max(Number(project.guest_testers_count || 0), guestTesters.length);
 
+        const liveWorkspace = phase === 'live' && window.LiveProjectWorkspace;
+        const deferLiveTeam = !!(liveWorkspace && isCollapsed && (!liveWorkspace.selectedArea || liveWorkspace.selectedArea(project.id) !== 'team'));
+        const buildTestersMarkup = function () {
         let testersHtml = '';
         let testerRowsHtml = '';
         // Roster signals surfaced in the collapsed "All testers" summary.
@@ -1994,6 +1997,15 @@ function renderProjects(force) {
         } else {
             testersHtml = `<p class="no-testers">${t.noTesters}</p>`;
         }
+        return { testersHtml, attentionCount, mutualDebtCount, brokenLinkCount };
+        };
+        const builtRoster = deferLiveTeam
+            ? { testersHtml: '', attentionCount: 0, mutualDebtCount: 0, brokenLinkCount: 0 }
+            : buildTestersMarkup();
+        const testersHtml = builtRoster.testersHtml;
+        const attentionCount = builtRoster.attentionCount;
+        const mutualDebtCount = builtRoster.mutualDebtCount;
+        const brokenLinkCount = builtRoster.brokenLinkCount;
 
         const pendingIssueProgressIds = pendingIssueTesters
             .map(function(tester) {
@@ -2435,9 +2447,12 @@ function renderProjects(force) {
         // notification block takes its slot instead of rendering an empty section.
         const proofPingState = (window.ProofPing && window.ProofPing.stateFor(project)) || 'mini';
         const proofPingHtml = (window.ProofPing && window.ProofPing.blockHtml(project)) || '';
-        const todaySectionHtml = ((phase === 'live' || proofPingState !== 'expanded') && typeof window.ProjectToday !== 'undefined' && window.ProjectToday)
-            ? window.ProjectToday.buildSection(project)
-            : '';
+        const buildLiveTodaySection = function () {
+            return ((phase === 'live' || proofPingState !== 'expanded') && typeof window.ProjectToday !== 'undefined' && window.ProjectToday)
+                ? window.ProjectToday.buildSection(project)
+                : '';
+        };
+        const todaySectionHtml = deferLiveTeam ? '' : buildLiveTodaySection();
 
         const controlPendingToday = activeRegularTesters.filter((tester) => {
             return !tester.is_left_soft
@@ -2477,7 +2492,11 @@ function renderProjects(force) {
             run: Math.max(1, Number(project.run_iteration || 1)),
         }, lang) || ('ID: ' + Number(project.id || project.app_id || 0) + ' · Run #' + Math.max(1, Number(project.run_iteration || 1)));
 
-        const liveWorkspace = phase === 'live' && window.LiveProjectWorkspace;
+        const buildRosterHeaderHtml = function () {
+            return leftSoftCount > 0 || guestTesters.length > 0 ? `<div class="testers-title-row" style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
+                            <div class="testers-title">${window.escapeHTML(phase === 'live' ? window.t('liveUsersLabel', {}, lang) : t.testersList)}${leftSoftCount > 0 ? `<span class="testers-count-delta" title="${window.escapeHTML(window.t('testerLeftSoftCountHint', { count: leftSoftCount }, lang))}">−${window.escapeHTML(String(leftSoftCount))}</span>` : ''}${guestTesters.length > 0 ? `<span class="testers-breakdown">${window.escapeHTML(String(activeRegularTesters.length))}+${window.escapeHTML(String(guestTesters.length))}</span>` : ''}</div>
+                        </div>` : '';
+        };
         card.innerHTML = `
             <section class="pc-state-unified">
             <div class="card-header" onclick="toggleProjectSettingsDrawer(${project.id}, event)" style="cursor: pointer; user-select: none;">
@@ -2492,6 +2511,7 @@ function renderProjects(force) {
                     <div class="card-subtitle notranslate${phase === 'live' ? ' card-subtitle--live' : ''}">${phase === 'live' ? (liveWorkspace ? '<span class="lws-stage">Live</span>' : '') + window.LiveProjectControl.statusHTML(project) : stageBadgeHtml}</div>
                 </div>
                 <div class="project-header-actions${phase === 'live' ? ' project-header-actions--live' : ''}">
+                    ${liveWorkspace ? `<button type="button" class="lws-header-guide" data-lm-learn aria-label="${window.escapeHTML(window.t('pulseLearnFull', {}, lang) || 'Справочник')}" title="${window.escapeHTML(window.t('lmGuide', {}, lang) || 'Справочник')}" onclick="event.stopPropagation();"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.7 1c0 1.7-2.3 2.1-2.3 3.4"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/></svg></button>` : ''}
                     <button type="button" class="project-icon-btn" aria-label="${window.escapeHTML(window.t('pcQuickSettingsTitle', {}, lang) || 'Быстрые настройки проекта')}" onclick="event.stopPropagation(); toggleProjectSettingsDrawer(${project.id}, event)">
                         <img class="project-icon-btn__glyph project-icon-btn__glyph--asset" src="./images/Icons/settings-svgrepo-com.svg" alt="" aria-hidden="true">
                     </button>
@@ -2554,7 +2574,7 @@ function renderProjects(force) {
             ${accessOverlayHtml}
 
             ${visibilityMeta.hint ? `<div class="visibility-hint ${visibilityMeta.mode === 'isolated' ? 'is-critical' : ''}">${window.escapeHTML(visibilityMeta.hint)}</div>` : ''}
-            ${phase === 'live' && window.LiveProjectMetrics ? `<div id="lws-metrics-${Number(project.id)}" class="live-metrics-slot" data-app-id="${Number(project.id)}">${window.LiveProjectMetrics.render(project)}</div>` : stateBlockHtml}
+            ${phase === 'live' && window.LiveProjectMetrics ? `<div id="lws-metrics-${Number(project.id)}" class="live-metrics-slot" data-app-id="${Number(project.id)}">${window.LiveProjectMetrics.render(project, false, { collapsed: isCollapsed })}</div>` : stateBlockHtml}
             ${liveWorkspace ? liveWorkspace.navigation(project) : ''}
             ${phase === 'live' && window.LiveCampaigns ? window.LiveCampaigns.build(project) : ''}
             <div class="pc-team-collapsed-slot">${typeof window.buildProjectTeamCollapsedBar === 'function' ? window.buildProjectTeamCollapsedBar(project) : ''}</div>
@@ -2564,15 +2584,12 @@ function renderProjects(force) {
             <!-- DASHBOARD BODY (hidden when card is collapsed) -->
             <div class="pc-dashboard-body">
                 ${phase === 'live' ? '' : proofPingHtml}
-                ${liveWorkspace ? `<div id="lws-team-${Number(project.id)}" data-lws-team>${todaySectionHtml}</div>` : todaySectionHtml}
+                ${liveWorkspace ? `<div id="lws-team-${Number(project.id)}" data-lws-team${deferLiveTeam ? ' data-lws-team-deferred' : ''}>${todaySectionHtml}</div>` : todaySectionHtml}
                 <div class="pc-results-block-slot"${liveWorkspace ? ` id="lws-results-${Number(project.id)}" data-lws-results-deferred` : ''}>${!liveWorkspace && typeof window.buildProjectResultsBlock === 'function' ? window.buildProjectResultsBlock(project) : ''}</div>
 
-                <div id="pc-roster-source-${project.id}" class="pc-roster-source" hidden>
+                <div id="pc-roster-source-${project.id}" class="pc-roster-source"${deferLiveTeam ? ' data-lws-roster-deferred' : ''} hidden>
                     <div class="testers-section">
-                        ${leftSoftCount > 0 || guestTesters.length > 0 ? `<div class="testers-title-row" style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">
-                            <div class="testers-title">${window.escapeHTML(phase === 'live' ? window.t('liveUsersLabel', {}, lang) : t.testersList)}${leftSoftCount > 0 ? `<span class="testers-count-delta" title="${window.escapeHTML(window.t('testerLeftSoftCountHint', { count: leftSoftCount }, lang))}">−${window.escapeHTML(String(leftSoftCount))}</span>` : ''}${guestTesters.length > 0 ? `<span class="testers-breakdown">${window.escapeHTML(String(activeRegularTesters.length))}+${window.escapeHTML(String(guestTesters.length))}</span>` : ''}</div>
-                        </div>` : ''}
-                        ${testersHtml}
+                        ${deferLiveTeam ? '' : buildRosterHeaderHtml() + testersHtml}
                     </div>
                 </div>
 
@@ -2608,10 +2625,28 @@ function renderProjects(force) {
         requestAnimationFrame(function () {
             fitClosedTestAttractButton(card.querySelector('.pc-cta--testers'));
         });
+        if (deferLiveTeam) {
+            card._hydrateLiveTeam = function () {
+                const rosterSource = card.querySelector('#pc-roster-source-' + project.id);
+                const rosterSection = rosterSource && rosterSource.querySelector('.testers-section');
+                if (rosterSection) {
+                    const built = buildTestersMarkup();
+                    rosterSection.innerHTML = buildRosterHeaderHtml() + built.testersHtml;
+                    rosterSource.removeAttribute('data-lws-roster-deferred');
+                }
+                const teamSlot = card.querySelector('#lws-team-' + project.id);
+                if (teamSlot) {
+                    teamSlot.innerHTML = buildLiveTodaySection();
+                    teamSlot.removeAttribute('data-lws-team-deferred');
+                }
+                if (window.ProjectToday) window.ProjectToday.mount(card, project);
+                card._hydrateLiveTeam = null;
+            };
+        }
         if (liveWorkspace) liveWorkspace.mount(card, project);
         if (phase === 'live' && window.LiveProjectMetrics) window.LiveProjectMetrics.mount(card, project);
         if (phase === 'live' && window.LiveCampaigns) window.LiveCampaigns.mount(card, project);
-        if (window.ProjectToday) window.ProjectToday.mount(card, project);
+        if (!deferLiveTeam && window.ProjectToday) window.ProjectToday.mount(card, project);
         } catch (e) {
             console.error('Project card render error:', e);
             if (window.reportSystemError) window.reportSystemError('renderProjects: ' + e.message, e.stack);
@@ -7905,6 +7940,7 @@ function toggleProjectCard(projectId, event) {
         card.classList.remove('card-collapsed');
         localStorage.setItem('project_card_collapsed_' + projectId, 'false');
         if (chevron) chevron.classList.remove('is-collapsed');
+        if (typeof card._hydrateLiveTeam === 'function') card._hydrateLiveTeam();
     } else {
         card.classList.add('card-collapsed');
         if (card.classList.contains('lws-card')) window.LiveProjectWorkspace.open(projectId, '');
@@ -7912,7 +7948,10 @@ function toggleProjectCard(projectId, event) {
         localStorage.setItem('project_card_collapsed_' + projectId, 'true');
         if (chevron) chevron.classList.add('is-collapsed');
     }
-    if (card.classList.contains('lws-card')) window.LiveProjectWorkspace.sync(card);
+    if (card.classList.contains('lws-card')) {
+        window.LiveProjectMetrics?.repaint?.(projectId);
+        window.LiveProjectWorkspace.sync(card);
+    }
     if (window.tg && window.tg.HapticFeedback) window.tg.HapticFeedback.impactOccurred('light');
 }
 

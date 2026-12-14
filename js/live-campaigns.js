@@ -85,11 +85,13 @@
         var allocation=s.control&&(s.control.allocations||[]).find(function(a){return a.campaign_id===c.id;});c=Object.assign({},c,{cycle_used:allocation&&allocation.used||0,project_paced:!!(s.control&&s.control.policy.paced&&s.control.policy.mode!=='auto'),project_reviews:s.control&&s.control.parameters.request_reviews});
         if(c.definition)return LiveCampaignGrowthCard.build(c,s.pending.has(c.id)||s.pending.has(-1));
         var busy=s.pending.has(c.id)||s.pending.has(-1), cost=Number(c.overlimit_cost || 0);
-        return '<article class="card lc-campaign" data-campaign-id="' + Number(c.id) + '">' +
-            '<header class="lc-campaign__head"><div><strong>🤝 ' + esc(c.kind==='closed_bridge' ? tr('lcBridge') : c.name || tr('lcCampaign')) +
-            '</strong>'+(c.kind==='closed_bridge'?'<small class="lc-note">'+esc(tr('lcBadge'))+'</small>':'')+'</div>' +
+        var bridgeIco='<span class="lc-head-ico-wrap is-bridge"><svg class="lc-head-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M2 16h20"/><path d="M8 16v-3M16 16v-3"/></svg></span>';
+        var trashIco='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
+        return '<article class="card lc-campaign'+(c.kind==='closed_bridge'?' is-bridge-card':'')+'" data-campaign-id="' + Number(c.id) + '">' +
+            '<header class="lc-campaign__head"><div class="lc-head-copy"><strong class="lc-head-title">' + (c.kind==='closed_bridge'?bridgeIco:'') + '<span>' + esc(c.kind==='closed_bridge' ? tr('lcBridge') : c.name || tr('lcCampaign')) +
+            '</span></strong>'+(c.kind==='closed_bridge'?'<small class="lc-note">'+esc(tr('lcBadge'))+'</small>':'')+'</div>' +
             LiveCampaignControls.toggle('toggle-status',tr(c.kind==='closed_bridge'?'lcpMutual':'lcCampaignToggle'),c,busy,c.status==='active')+'</header>'+LiveCampaignGrowthCard.summary(c,'D14 · '+tr('lpcCheckpointCount',{n:c.control_days.length-1})+' · '+tr('lcOccupied',{used:amount(c.free_occupied),total:c.total_slots})+(LiveCampaignGrowthCard.capTag(c)?' · '+LiveCampaignGrowthCard.capTag(c):''))+
-            '<div class="lc-card-expanded">'+(c.kind==='custom'?'<div class="lc-campaign__section lc-campaign-actions">'+button('delete','🗑️ '+tr('lcDelete'),c,busy,'lc-delete')+'</div>':'')+
+            '<div class="lc-card-expanded">'+(c.kind==='custom'?'<div class="lc-campaign__section lc-campaign-actions">'+button('delete',trashIco+' <span>'+tr('lcDelete')+'</span>',c,busy,'lc-delete')+'</div>':'')+
             '<div class="lc-campaign__section"><div class="lc-slot-line"><span>'+esc(tr('lcSlots'))+'</span><strong data-slot-total="'+Number(c.total_slots)+'">'+
             esc(tr('lcOccupied',{used:amount(c.free_occupied),total:c.total_slots}))+'</strong></div>'+
             '<small class="lc-note">'+esc(tr('lcFreeHint'))+'</small>'+
@@ -113,10 +115,11 @@
     function family(c,s,rows){if(c.kind==='closed_bridge')return campaign(c,s);var children=rows.filter(function(r){return Number(r.parent_campaign_id)===Number(c.id);});return '<section class="lr-family">'+campaign(c,s)+(window.LiveScenarioUI?LiveScenarioUI.info(c):'')+children.map(function(child,index){return '<div class="lr-family-branch"><span class="lr-slot">'+esc(tr('lrScenarioSlot',{n:index+2}))+'</span>'+(window.LiveScenarioUI?LiveScenarioUI.info(child):'')+campaign(child,s)+'</div>';}).join('')+'</section>';}
 
     function plusIcon(){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';}
+    function lockIcon(){return '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';}
     function projectBudget(s){
         if(!s.control)return '';var c=s.control;
         var hint=tr('lcPoolEdit')+': '+amount(c.pool_available)+' $BUST'+(c.reserved_bust?' · '+tr('lcReserved',{n:amount(c.reserved_bust)}):'');
-        return '<div class="lc-section-balance"><button type="button" class="lc-action lpc-project-budget" data-lc-action="project-pool" aria-haspopup="dialog" aria-label="'+esc(hint)+'" title="'+esc(hint)+'"'+(s.pending.has(-1)?' disabled':'')+'><strong>'+esc(amount(c.pool_available))+' <span>$BUST</span></strong><span class="lc-pool-topup-icon" aria-hidden="true">'+plusIcon()+'</span></button>'+(c.reserves?'<button type="button" class="lc-action ct-locked" data-ct-reserves="'+s.id+'">🔒 '+esc(tr('ctLockedAmount',{n:amount(c.reserved_bust||0)}))+'</button>':'')+(c.allow_wallet_spending?'<span class="lc-wallet-badge" title="'+esc(tr('lcWalletEnabled'))+'" aria-label="'+esc(tr('lcWalletEnabled'))+'"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M13 8h5v4h-5z"/></svg><span aria-hidden="true">✓</span></span>':'')+'</div>';
+        return '<div class="lc-section-balance"><button type="button" class="lc-action lpc-project-budget" data-lc-action="project-pool" aria-haspopup="dialog" aria-label="'+esc(hint)+'" title="'+esc(hint)+'"'+(s.pending.has(-1)?' disabled':'')+'><strong>'+esc(amount(c.pool_available))+' <span>$BUST</span></strong><span class="lc-pool-topup-icon" aria-hidden="true">'+plusIcon()+'</span></button>'+(c.reserves?'<button type="button" class="lc-action ct-locked" data-ct-reserves="'+s.id+'">'+lockIcon()+'<span>'+esc(tr('ctLockedAmount',{n:amount(c.reserved_bust||0)}))+'</span></button>':'')+(c.allow_wallet_spending?'<span class="lc-wallet-badge" title="'+esc(tr('lcWalletEnabled'))+'" aria-label="'+esc(tr('lcWalletEnabled'))+'"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="M13 8h5v4h-5z"/></svg><span aria-hidden="true">✓</span></span>':'')+'</div>';
     }
     function paceLabel(s) {
         if(!s.control)return tr('lmWaiting');
@@ -358,7 +361,13 @@
             if (s.observedCard !== entry.target) return;
             s.visibleCard = entry.isIntersecting ? entry.target : null;
             if (!entry.isIntersecting) return;
-            if (needsCampaigns(s)) activate(s.id);
+            if (needsCampaigns(s)) {
+                var activeArea = entry.target.dataset.lwsArea;
+                if (activeArea === 'campaigns' || activeArea === 'parameters') { activate(s.id); return; }
+                var run = function () { if (s.visibleCard === entry.target && entry.target.isConnected && needsCampaigns(s)) activate(s.id); };
+                if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 120 });
+                else setTimeout(run, 32);
+            }
         });
     }, {rootMargin:'160px 0px'}) : null;
     function activate(id) {

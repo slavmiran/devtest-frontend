@@ -444,7 +444,7 @@
     }
     var alternatives=market?marketAlternatives():null;
     if(alternatives)editorCfg={...editorCfg,target_routes:alternatives.routes};
-    var editor=LiveDealForm.html({cfg:editorCfg,options:options,pro:pro,bonus:bonus,pay:pay,
+    var editor=LiveDealForm.html({cfg:editorCfg,rawTarget:cfg.target,options:options,pro:pro,bonus:bonus,pay:pay,
      ours:alternatives?.own||ours,selected:selected,target:target,peer:peer,termState:market?termState:null,market:market,
      econ:market?computeEcon():null,
      scenePay:market?scenePayLabel():'',unavailableSources:alternatives?.unavailableSources,sceneFromBonus:market&&!individualExtra()&&pro&&bonus>0&&!!scenarioActivity(cfg.target,target)!==!!scenarioActivity(selected,peer),proSources:alternatives?.proSources,proTargetRoutes:alternatives?.proTargetRoutes,
