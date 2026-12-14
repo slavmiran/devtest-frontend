@@ -4,7 +4,7 @@ const {marketFixture}=require('./fixtures/live-market-fixture.cjs');
 const root=path.resolve(__dirname,'..'),out=path.resolve(root,'../phase2-market-split-status-20261212');fs.mkdirSync(out,{recursive:true});
 function decorate(row){return {...row,package_name:'com.example.notes',icon_url:'https://cdn.fixture/icon.svg',
  passport:{title:row.name,category:'Productivity',content_type:'app',app_size_text:'24 MB',description:'Plan notes. <script>Never execute</script>',rating:4.6,ratings:120,
- screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
+ screenshots_preview:['https://cdn.fixture/screen.svg']},owner_public:{user_id:row.app_id===100?881:882,full_name:'Alex Morgan',username:'developer',reliability_index:94,karma:26.9,contribution_score:57,sprint_rank:row.app_id===100?2:0,sprint_score:row.app_id===100?42:0,trust:{score:92,level:'high',is_newbie:false,capped_by_reliability:false,sprint_rank:row.app_id===100?2:null,sprint_score:row.app_id===100?42:0},bugs_count:3,ideas_count:2,play_reviews_count:4,five_screens_count:5,text_reports_count:6,video_reports_count:7},owner_activity:{status:'online',hours_ago:2}};}
 const activity={enabled:true,title:'Reminder check',open_day:5,proof_mode:'screenshot',steps:[{text:'Set a reminder'},{text:'Check notification',require_proof:true,question:{type:'text',prompt:'Did it fire?'}}]};
 const routeBase={campaign_id:200,name:'Preferred route',offer_type:'mutual',source:'link',allowed_sources:['link'],min_days:7,max_days:28,duration_days:14,preferred_track:{days:14,source:'link'},control_day_count:3,retention:{checkpoint_mode:'count',checkpoint_count:2},
    ready:true,request_queue:true,instant_install:true,scheduled_cooldown:true,available:true,scenario_enabled:true,activity,route_priority:true};
@@ -61,7 +61,8 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
         item.pro_reason=item.pro_available?'tier3_plus':'tier_below_3';
         item.offers=[{...routeBase,campaign_id:999,allowed_sources:['link','web']}];
       }
-      else if(row.app_id===100)item.offers=[bridge,routeBase,child,contract];
+      else if(row.app_id===100){item.min_android_version=10;item.target_lang='RU';item.instructions='Check offline sync.';item.offers=[bridge,routeBase,child,contract];}
+      else if(row.app_id===102){item.offers=[{...routeBase,campaign_id:202,country:'TH',impression:{mode:'mutual',bonus:20},allowed_sources:['link','web','keywords']}];}
       else if(row.app_id===101){item.name='Very Long Decision Planner and Independent Offline Journal';item.offers=[fixed];item.owner_public={user_id:882};}
       else item.offers=row.offers;
       if(!row.own&&url.searchParams.has('offer_mode'))item.offers=item.offers.filter(o=>(o.offer_type==='contract')===(url.searchParams.get('offer_mode')==='contract'));
@@ -84,7 +85,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    window.lang=lang;window.API_BASE='/api';window.userId=880;window.getTelegramInitDataRaw=()=> 'signed-fixture';
    window.myProjects=[{id:42,name:'My Notes',phase:'live',status:'active',tier:3,pro_available:true,pro_reason:'tier3_plus'},{id:110,name:'Other Notes',phase:'live',status:'active',tier:5,pro_available:false,pro_reason:'tier_below_3'}];window.myTests=[];
    const make=(id,extra={})=>({id,app_id:id,name:'Closed Notes '+id,package_name:'com.example.notes',owner_id:881,owner_full_name:'Developer',owner_username:'developer',status:'active',phase:'testing',current_day:11,limit_mutual:12,mutual_testers_count:4,target_lang:'ALL',test_mode:'google_group',...extra});
-   window.mutualSeeking=Array.from({length:9},(_,i)=>make(1000+i,i===1?{owner_bot_unreachable:true}:i===2?{has_access_issue:true,access_issue_kind:'paid_license_misconfigured'}:{}));window.mutualReturns=[make(1020)];window.mutualPrelaunch=[make(1021)];window.mutualIsolated=[make(1022,{showcase_read_only:true})];window.bountyContracts=[make(1030,{bounty_per_tester:160,limit_bounty:3})];window.guestProjects=[{id:'4c3e5189-c424-4929-ab2e-63adf648cd39',name:'Guest Notes',package_name:'com.example.guest',owner_username:'guest',owner_telegram_id:882,category:'game'}];
+   window.mutualSeeking=Array.from({length:9},(_,i)=>make(1000+i,
+    i===0?{google_sync_day:11,test_mode:'email_list',request_reviews:true,extra_reports_enabled:true,extra_reports_reward:10,min_android_version:10,instructions:'Check login'}:
+    i===1?{owner_bot_unreachable:true,google_sync_day:12,purchased_protection_days:3,request_reviews:true}:
+    i===2?{has_access_issue:true,access_issue_kind:'paid_license_misconfigured'}:{}));window.mutualReturns=[make(1020)];window.mutualPrelaunch=[make(1021)];window.mutualIsolated=[make(1022,{showcase_read_only:true})];window.bountyContracts=[make(1030,{bounty_per_tester:160,limit_bounty:3})];window.guestProjects=[{id:'4c3e5189-c424-4929-ab2e-63adf648cd39',name:'Guest Notes',package_name:'com.example.guest',owner_username:'guest',owner_telegram_id:882,category:'game'}];
    document.querySelectorAll('.tab-content').forEach(n=>n.classList.remove('active'));document.getElementById('tab-market').classList.add('active');
    document.querySelectorAll('.bottom-nav .nav-item').forEach((n,i)=>n.classList.toggle('active',i===2));
    window.ShowcaseGeo.openPicker=o=>o.onChoose('TH');
@@ -140,20 +144,29 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-haspopup'),'dialog');
   assert.equal(await market.locator('.mw-secondary #showcase-active-tests').count(),1);
   assert.equal(await market.locator('[data-mk-search]').count(),0);
-  assert.equal(await live.locator('[data-mw-terms]').count(),1);
+  assert.equal(await live.locator('[data-mw-terms]').count(),2);
   assert.equal(await live.locator('.mw-kpi-well').count(),1);
+  assert.equal(await live.locator('.mw-kpi-grid.is-two-col').count(),1);
   assert.match(await live.locator('.mw-kpi-grid').innerText(),/7–28/);
-  assert.match(await live.locator('.mw-well-footer').innerText(),/Сценарий|Scenario/);
-  assert.equal(await live.locator('.mw-feat-chip.is-bridge').count(),1);
+  assert.match(await live.locator('.mw-base-rows').innerText(),/Сценарий|Scenario/);
+  assert.match(await live.locator('.mw-base-row.is-install').innerText(),/\//);
+  assert.equal(await live.locator('.mw-base-row.is-bridge[data-mw-bridge]').count(),1);
+  assert.equal(await live.locator('.mw-more-chip').count(),1);
   assert.equal(await page.locator('.mw-card[data-mw-card="app:101"] [data-mw-terms]').count(),0);
   assert.equal(await live.locator('[data-mw-status] svg').count(),2);
   assert.equal(await live.locator('.mw-trust-pill').count(),1);
+  assert.match(await live.locator('.mw-trust-pill').innerText(),/92%/);
   assert.equal(await live.locator('.mw-status').count(),0);
   assert(await market.locator('.mw-offer-list .mw-card').count()<=15,'Offers are revealed in batches');
   await market.locator('[data-mw-phase=closed]').click();
   assert.equal(await market.locator('.mw-card[data-mw-card="app:1000"]').count(),1);
-  assert.equal(await market.locator('.mw-offer-list .mw-card .mw-icon-badge').count(),0,'Closed cards do not duplicate the ЗАКР/CLOSED badge on icon');
+  assert.match(await market.locator('.mw-card[data-mw-card="app:1000"] .mw-icon-badge.is-sync').innerText(),/D11/);
+  assert.match(await market.locator('.mw-card[data-mw-card="app:1000"] .mw-well-footer').innerText(),/Google Play тест-отзыв|Google Play test review/);
+  assert.equal(await market.locator('.mw-card[data-mw-card="app:1000"] .mw-more-chip').count(),1);
+  assert.match(await market.locator('.mw-card[data-mw-card="app:1001"] .mw-icon-badge.is-prot').innerText(),/\+3/);
+  assert.equal(await market.locator('.mw-card[data-mw-card="app:1003"] .mw-icon-badge').count(),0,'Unsynced closed cards have no duplicate ЗАКР/CLOSED badge on icon');
   assert.match(await market.locator('.mw-card[data-mw-card="app:1001"] .mw-identity strong').innerText(),/Closed Notes 1001/);
+  if(width===390)await market.locator('.mw-card[data-mw-card="app:1000"]').screenshot({path:path.join(out,'closed-chips-showcase-'+lang+'.png')});
   await fits();await shot('closed-feed');
   await market.locator('[data-mk-bot]').first().click();
   await page.evaluate(()=>document.querySelectorAll('.toast,.show-toast,#toast,#custom-toast').forEach(n=>{clearTimeout(n._timeout);clearTimeout(n._reshowTimeout);n.remove();}));
@@ -183,7 +196,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(new Set(keys).size,keys.length);
   assert((await market.locator('.mw-card').first().boundingBox()).y < 500);
   await fits();
-  if(width===390){await market.locator('[data-mw-phase=live]').click();await shot('market');await market.locator('[data-mw-phase=all]').click();}
+  if(width===390){await market.locator('[data-mw-phase=live]').click();await shot('market');if(await market.locator('.mw-card[data-mw-card="app:102"]').count())await market.locator('.mw-card[data-mw-card="app:102"]').screenshot({path:path.join(out,'live-review-showcase-'+lang+'.png')});await market.locator('[data-mw-phase=all]').click();}
   const beforeStatus=dealReads.length;
   await live.locator('[data-mw-status]').click();
   assert.equal(await page.locator('.mw-status-explanation').count(),2);
@@ -214,6 +227,9 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await page.locator('.mwx-history-note').count(),1);
   await shot('app-overview');
   await page.locator('[data-mw-sheet-tab="owner"]').click();
+  assert.match(await page.locator('[data-mw-sheet-tab="owner"]').innerText(),/Разработчик|Developer/);
+  assert.equal(await page.locator('.mw-trust-summary').count(),1);
+  assert.equal(await page.locator('[data-mw-sprint-callout]').count(),1);
   assert.equal(await page.locator('.mw-owner-tab-card details').count(),0,'Contribution accordion header is not duplicated');
   await page.locator('[data-mw-toggle-contrib]').click();
   assert.equal(await page.locator('[data-mw-contrib-drawer]').isHidden(),false);
@@ -384,8 +400,10 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(queries.length,cachedQueriesBefore,'Returning to Contracts within TTL hits memory cache with 0 requests');
   assert.equal(await market.locator('[data-mw-project-context]').count(),0);
   assert.match(await page.locator('.mw-card[data-mw-card="app:1030"] .mw-reward-num').innerText(),/235/);
+  assert.equal(await page.locator('.mw-card[data-mw-card="app:1030"] .mw-mini-tag.is-guard').count(),0,'Closed contracts do not display LIVE D3 buffer tag');
+  assert.match(await live.locator('.mw-mini-tag.is-guard').innerText(),/Выплата с D3|Payout from D3/);
   await fits();await shot('contracts');
-  await live.locator('[data-mw-terms]').click();
+  await live.locator('.mw-btn-terms[data-mw-terms]').click();
   await page.waitForFunction(()=>document.querySelector('[data-ct-quote]')?.textContent.includes('140'));
   await page.locator('[data-ld-preset-day=contract][data-value="21"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-ct-quote]')?.textContent.includes('210'));
@@ -420,6 +438,21 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.keyboard.press('Escape');
   await page.evaluate(()=>switchTab('market'));
   assert.equal(await market.locator('[data-mw-mode=contracts]').getAttribute('aria-pressed'),'true');
+  // Verify <=5 days Play Console incoming mutual offer obligation guard
+  await page.route('**/api/offers/incoming/**',route=>route.fulfill({json:{status:'success',offers:[{offer_id:777,owner_id:880,target_app_id:501,target_app_name:'My Synced Closed App',target_sync_day:11,target_days_remaining:3,requires_obligation_confirm:true,proposer_id:881,proposer_username:'developer',proposer_full_name:'Alex Morgan',proposer_karma:12,proposer_reliability_index:94,proposer_reliability_status:'expert',proposer_completed_full_cycles:5,proposer_app_id:601,proposer_app_name:'Partner Notes',status:'pending',created_at:new Date().toISOString()}],bounty_applications:[]}}));
+  await page.evaluate(async()=>{
+   switchTab('tests');
+   if(window.LiveExchanges)await window.LiveExchanges.load(true);
+   if(typeof loadIncomingOffers==='function')await loadIncomingOffers({background:false});
+   if(typeof renderIncomingOffers==='function')renderIncomingOffers(true);
+  });
+  await page.locator('.offer-card[data-offer-id="777"] .offer-short-guard').waitFor();
+  assert.equal(await page.locator('.offer-card[data-offer-id="777"] .bounty-app-accept-btn').isDisabled(),true,'Accept disabled until <=5d commitment checkbox checked');
+  await fits();await shot('incoming-short-guard');
+  await page.locator('[data-offer-short-confirm="777"]').check();
+  assert.equal(await page.locator('.offer-card[data-offer-id="777"] .bounty-app-accept-btn').isDisabled(),false,'Checking commitment unlocks accept');
+  await page.unroute('**/api/offers/incoming/**');
+  await page.evaluate(()=>switchTab('market'));
   if(lang==='ru'&&width===360){
    await page.route('**/api/live-market/snapshot?*',route=>route.fulfill({status:404,json:{detail:'Not Found'}}));
    await page.route('**/api/review-credits?*',route=>route.fulfill({status:404,json:{detail:'Not Found'}}));

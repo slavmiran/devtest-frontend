@@ -1837,6 +1837,20 @@ function renderIncomingOffers() {
         const dossierSvg = typeof _bountyDossierIconSvg === 'function' ? _bountyDossierIconSvg() : '';
         const decisionError = typeof _offerDecisionErrors !== 'undefined' ? _offerDecisionErrors[String(offer.offer_id)] : '';
         const terminalError = typeof _offerTerminalErrors !== 'undefined' && _offerTerminalErrors[String(offer.offer_id)];
+        const needsShortConfirm = !terminalError && (
+            !!offer.requires_obligation_confirm ||
+            (Number(offer.target_sync_day || 0) >= 1 && offer.target_days_remaining != null && Number(offer.target_days_remaining) <= 5)
+        );
+        const shortRemDays = Math.max(0, Number(offer.target_days_remaining ?? 0));
+        const shortGuardHtml = needsShortConfirm ? (
+            '<div class="offer-short-guard" data-offer-short-guard="' + offer.offer_id + '">' +
+                '<div class="offer-short-guard-title">⚠️ ' + window.escapeHTML(window.t('offerShortRemainingTitle', { days: shortRemDays }, lang)) + '</div>' +
+                '<label class="offer-short-guard-check">' +
+                    '<input type="checkbox" data-offer-short-confirm="' + offer.offer_id + '" onchange="toggleOfferShortConfirm(' + offer.offer_id + ', this.checked)">' +
+                    '<span>' + window.escapeHTML(window.t('offerShortRemainingCheckbox', {}, lang)) + '</span>' +
+                '</label>' +
+            '</div>'
+        ) : '';
 
         return '' +
             '<div class="offer-card bounty-app-card mutual-offer-card" data-offer-id="' + offer.offer_id + '">' +
@@ -1887,9 +1901,10 @@ function renderIncomingOffers() {
                     '<span class="bounty-app-project-name notranslate">' + window.escapeHTML(proposerAppName) + '</span>' +
                 '</div>' +
                 (window.LivePartnerUI?LivePartnerUI.html(offer.partner,{duration_days:14,install_source:'link'}):'') +
+                shortGuardHtml +
                 '<div class="action-row bounty-app-actions">' +
                     (terminalError ? renderOfferDismissButton(offer.offer_id) :
-                    '<button type="button" class="btn bounty-app-accept-btn" onclick="decideOffer(' + offer.offer_id + ', \'accept\', event)">' +
+                    '<button type="button" class="btn bounty-app-accept-btn" onclick="decideOffer(' + offer.offer_id + ', \'accept\', event)"' + (needsShortConfirm ? ' disabled data-short-guard-locked="1"' : '') + '>' +
                         window.escapeHTML(window.t('bountyAppAcceptBtn', {}, lang)) +
                     '</button>' +
                     '<button type="button" class="btn bounty-app-reject-btn" onclick="decideOffer(' + offer.offer_id + ', \'reject\', event)">' +

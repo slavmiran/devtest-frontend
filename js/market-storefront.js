@@ -531,10 +531,22 @@
         var ownerId = Number(o.user_id || r.owner_id || 0);
         var handle = String(o.username || r.owner_username || '').replace(/^@+/, '');
         var displayName = o.full_name || r.owner_full_name || (handle ? '@' + handle : t('mwTabOwner'));
-        var rank = W.sprintRank(ownerId);
+        var rank = Number(o.sprint_rank || o.trust?.sprint_rank || W.sprintRank(ownerId) || 0);
         var rel = o.reliability_index != null ? money(o.reliability_index) + '%' : t('mwNew');
         var karma = o.karma != null ? U.n(o.karma) : t('mwNew');
         var contrib = o.contribution_score != null ? money(o.contribution_score) : '0';
+        var trustObj = o.trust || null;
+        var trustVal = trustObj && trustObj.score != null ? money(trustObj.score) + '%' : (o.reliability_index != null ? money(o.reliability_index) + '%' : t('mwNew'));
+        var trustSummaryHtml = (trustObj && trustObj.score != null) || o.reliability_index != null
+            ? '<div class="mw-trust-summary' + (trustObj?.capped_by_reliability ? ' is-capped' : '') + '">' +
+              '<div class="mw-trust-summary-left">' + W.icon('shield', 15) +
+              '<div><strong>' + e(t('mwTrustIndexLabel')) + '</strong><small>' + e(trustObj?.capped_by_reliability ? t('mwTrustCappedNote') : t('mwTrustIndexFormula')) + '</small></div></div>' +
+              '<span class="mw-trust-summary-score">' + e(trustVal) + '</span></div>'
+            : '';
+        var sprintCalloutHtml = rank > 0
+            ? '<div class="mw-sprint-callout" data-mw-sprint-callout><span class="mw-sprint-badge">#' + e(rank) + '</span>' +
+              '<span>' + e(t(rank <= 5 ? 'mwSprintPrizeRow' : 'mwSprintActiveRow')) + '</span></div>'
+            : '';
         var botBlocked = o.owner_bot_unreachable === true || r.owner_bot_unreachable === true || !!(o.bot_blocked);
         var actHtml = r.owner_activity || r.last_seen_at || r.last_owner_activity ? activity(r) : '';
         var tgBtn = /^[A-Za-z0-9_]{1,32}$/.test(handle)
@@ -542,10 +554,10 @@
             : '';
         var botNotice = botBlocked ? '<div class="mw-bot-notice">' + W.icon('alertTriangle', 15) + '<span>' + e(t('mwBotBlockedNotice')) + '</span></div>' : '';
         var statsHtml = '<div class="mw-owner-stats">' +
-            '<div class="mw-owner-stat"><b>' + e(rel) + '</b><small>' + e(t('mwTrustLabel')) + '</small></div>' +
+            '<div class="mw-owner-stat"><b>' + e(rel) + '</b><small>' + e(t('mkReliability')) + '</small></div>' +
             '<div class="mw-owner-stat"><b>' + e(karma) + '</b><small>' + e(t('mkKarmaFilter')) + '</small></div>' +
             '<button type="button" class="mw-owner-stat is-interactive" data-mw-toggle-contrib aria-expanded="false">' +
-            '<b>' + e(contrib) + (rank ? ' · #' + rank : '') + '</b>' +
+            '<b>' + e(contrib) + (rank ? ' · <i class="mw-sprint-inline">#' + e(rank) + '</i>' : '') + '</b>' +
             '<small><span>' + e(t('mkContributionFilter')) + '</span>' + W.icon('chevronDown', 12) + '</small></button></div>';
         var contribPanel = '<div class="mw-contrib-drawer" data-mw-contrib-drawer hidden>' +
             '<div class="mw-contrib-grid">' + contributionKeys.map(function (key, i) {
@@ -560,7 +572,7 @@
             : '';
         return '<div class="mw-owner-tab-card"><div class="mw-owner-top"><div><strong class="notranslate">' + e(displayName) + '</strong>' +
             '<small>' + (handle ? '@' + e(handle) : '') + (actHtml ? ' ' + actHtml : '') + '</small></div>' + tgBtn + '</div>' +
-            botNotice + statsHtml + contribPanel + historyHtml + dossierBtn + '</div>';
+            botNotice + trustSummaryHtml + sprintCalloutHtml + statsHtml + contribPanel + historyHtml + dossierBtn + '</div>';
     }
 
     function bindSharedTabClicks(sheet, getAppId, getActiveTab, setActiveTab, repaint) {

@@ -2228,6 +2228,19 @@ function _showOfferDecisionError(offerId, code, details, options) {
     catch (_) { /* The persistent card message remains visible if the host cannot display a toast. */ }
 }
 
+function toggleOfferShortConfirm(offerId, checked) {
+    var card = document.querySelector('.offer-card[data-offer-id="' + Number(offerId) + '"]');
+    if (!card) return;
+    var btn = card.querySelector('.bounty-app-accept-btn');
+    if (btn) {
+        btn.disabled = !checked;
+        if (checked) btn.removeAttribute('data-short-guard-locked');
+        else btn.setAttribute('data-short-guard-locked', '1');
+    }
+    var box = card.querySelector('.offer-short-guard');
+    if (box) box.classList.remove('is-attention');
+}
+
 async function decideOffer(offerId, action, event) {
     if (isMutualOfferDismissed(offerId) || _offerTerminalErrors[String(offerId)]) return;
     // Incoming decisions must reach the authenticated server. My Tests and
@@ -2239,6 +2252,17 @@ async function decideOffer(offerId, action, event) {
     if (!offerId) return;
 
     var card = document.querySelector('.offer-card[data-offer-id="' + offerId + '"]');
+    if (action === 'accept' && card) {
+        var shortCheck = card.querySelector('[data-offer-short-confirm]');
+        if (shortCheck && !shortCheck.checked) {
+            var guardBox = card.querySelector('.offer-short-guard');
+            if (guardBox) guardBox.classList.add('is-attention');
+            if (typeof showToast === 'function') {
+                showToast(window.t('offerShortRemainingRequiredToast', {}, lang));
+            }
+            return;
+        }
+    }
     delete _offerDecisionErrors[String(offerId)];
     var previousError = card && card.querySelector('.offer-decision-error');
     if (previousError) previousError.remove();

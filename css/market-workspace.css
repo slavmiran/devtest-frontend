@@ -239,6 +239,12 @@
 }
 .mw-icon-badge.is-live { background: #1D3B5E; color: #93C5FD; }
 .mw-icon-badge.is-closed { background: #1A3339; color: #5EEAD4; }
+.mw-icon-badge.is-sync { background: #163042; color: #7DD3FC; }
+.mw-icon-badge.is-prot {
+  background: #14362A; color: #6EE7B7;
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 5px;
+}
+.mw-icon-badge.is-prot svg { flex: none; }
 
 .mw-identity { display: grid; min-width: 0; flex: 1; gap: 4px; }
 .mw-identity strong {
@@ -318,6 +324,44 @@
   overflow: hidden;
 }
 .mw-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mw-kpi-grid.is-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mw-kpi-grid.is-two-col .mw-kpi-cell { padding: 10px 10px 9px; }
+
+/* Base continuation rows (Install, Scenario, Bridge) */
+.mw-base-rows { display: grid; }
+.mw-base-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 11px; border-top: 1px solid var(--mw-divider);
+  font-size: 11.5px; line-height: 1.3; min-width: 0;
+}
+.mw-base-key {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  color: var(--mw-muted); font-weight: 620;
+}
+.mw-base-key svg { color: #7BA9E8; flex: none; }
+.mw-base-val {
+  display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px;
+  min-width: 0; text-align: end; color: var(--mw-on); font-weight: 600;
+}
+.mw-base-val .is-base-src { color: var(--mw-on-var); font-weight: 560; }
+.mw-base-val .is-enh-src { color: #DBEAFE; font-weight: 720; }
+.mw-src-slash { font-style: normal; opacity: 0.38; margin: 0 1px; }
+.mw-base-bonus {
+  padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 740;
+  color: #DDD6FE; background: var(--mw-contract-soft); border: 1px solid var(--mw-contract-border);
+}
+.mw-base-row.is-bridge {
+  justify-content: flex-start; gap: 8px;
+  background: transparent; color: var(--mw-on-var);
+}
+.mw-bridge-dot {
+  width: 20px; height: 20px; flex: none; border-radius: 6px;
+  display: inline-grid; place-items: center;
+  background: rgba(45, 212, 191, 0.14); border: 1px solid rgba(45, 212, 191, 0.34);
+  color: #5EEAD4;
+}
+.mw-bridge-copy { min-width: 0; font-size: 11.5px; line-height: 1.3; color: var(--mw-on-var); }
+.mw-bridge-copy strong { color: #CCFBF1; font-weight: 760; }
 .mw-kpi-cell {
   position: relative; padding: 9px 7px 8px; min-width: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -399,6 +443,11 @@
 .mw-feat-chip.is-extra svg { color: var(--mw-success); }
 .mw-feat-chip.is-bonus { color: #DDD6FE; border-color: var(--mw-contract-border); background: var(--mw-contract-soft); }
 .mw-feat-chip.is-bonus svg { color: var(--mw-reward); }
+.mw-feat-chip.mw-more-chip {
+  cursor: pointer; font-family: inherit;
+  color: #93C5FD; border-color: rgba(147, 197, 253, 0.24); background: rgba(59, 130, 246, 0.08);
+}
+.mw-feat-chip.mw-more-chip:hover { background: rgba(59, 130, 246, 0.16); }
 
 /* Action Bar */
 .mw-actions {
@@ -1095,6 +1144,51 @@ button.mwx-pro-tag { display: inline-flex; gap: 4px; align-items: center; border
 .mw-catalogue-group h3 { font-size: 12.5px; margin: 4px 0; color: var(--mw-on-var); }
 .mw-inline-sync { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #93C5FD; margin: 0 0 6px; }
 .mw-inline-sync svg { animation: mwx-spin 800ms linear infinite; }
+
+/* Developer tab: Smart Trust Index + Sprint callout */
+.mw-trust-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 13px;
+  background: var(--mw-well); border: 1px solid var(--mw-well-border);
+}
+.mw-trust-summary.is-capped { border-color: rgba(255, 176, 32, 0.30); }
+.mw-trust-summary-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.mw-trust-summary-left svg { color: #93C5FD; flex: none; }
+.mw-trust-summary-left > div { display: grid; gap: 2px; min-width: 0; }
+.mw-trust-summary-left strong { font-size: 12.5px; font-weight: 740; color: var(--mw-on); }
+.mw-trust-summary-left small { font-size: 10.5px; color: var(--mw-muted); }
+.mw-trust-summary-score {
+  font-size: 18px; font-weight: 820; letter-spacing: -0.02em; color: #DBEAFE; flex: none;
+}
+.mw-sprint-callout {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 11px; border-radius: 12px;
+  background: rgba(255, 176, 32, 0.08); border: 1px solid rgba(255, 176, 32, 0.24);
+  font-size: 11.5px; line-height: 1.38; color: #FDE68A;
+}
+.mw-sprint-badge {
+  flex: none; padding: 3px 8px; border-radius: 8px;
+  background: rgba(255, 176, 32, 0.18); border: 1px solid rgba(255, 176, 32, 0.38);
+  color: var(--mw-warning); font-size: 12px; font-weight: 820;
+}
+.mw-sprint-inline { font-style: normal; color: var(--mw-warning); font-weight: 800; }
+
+/* Incoming Mutual Offer <= 5 days Play Console obligation guard */
+.offer-short-guard {
+  margin: 10px 0 6px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255, 176, 32, 0.09); border: 1px solid rgba(255, 176, 32, 0.30);
+  display: grid; gap: 8px;
+}
+.offer-short-guard.is-attention { border-color: #F59E0B; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.24); }
+.offer-short-guard-title { font-size: 12px; font-weight: 720; color: #FCD34D; line-height: 1.35; }
+.offer-short-guard-check {
+  display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
+  font-size: 11.5px; line-height: 1.4; color: #E2E8F0;
+}
+.offer-short-guard-check input {
+  margin-top: 2px; width: 16px; height: 16px; flex: none; accent-color: #F59E0B;
+}
+.bounty-app-accept-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 
 @media (prefers-reduced-motion: reduce) {
   .mw-loading-card :is(i, b), .mw-deal-sheet .mwx-refresh.is-busy svg, .mw-inline-sync svg { animation: none; }

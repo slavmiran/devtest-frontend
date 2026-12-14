@@ -194,8 +194,10 @@
 
     function reputation(owner, contract, key) {
         const known = (value) => value != null && value !== '' && Number.isFinite(Number(value));
-        const rel = owner.reliability_index, karma = owner.karma;
-        const rank = sprintRank(owner.user_id);
+        const trustScore = owner.trust && known(owner.trust.score) ? Number(owner.trust.score) : null;
+        const rel = trustScore != null ? trustScore : owner.reliability_index;
+        const karma = owner.karma;
+        const rank = Number(owner.sprint_rank || owner.trust?.sprint_rank || sprintRank(owner.user_id) || 0);
         const value = contract ? (known(karma) ? n(karma) : t('mwNew')) : (known(rel) ? n(rel, 0) + '%' : t('mwNew'));
         const label = contract ? t('mwKarmaLabel') : t('mwTrustLabel');
         return '<button type="button" class="mw-trust-pill' + (contract ? ' is-karma' : '') + '" data-mw-open-tab="owner" data-mw-key="' + e(key) + '" aria-label="' + e(label + ' · ' + value) + '">' +
@@ -293,8 +295,9 @@
             : String(model.days);
         const termUnit = window.lang === 'ru' ? 'дн.' : 'd';
         const prefDay = Number(o.preferred_track?.days || 0);
+        const isFixedTerm = live && merged.length === 1 && merged[0][0] === merged[0][1];
         const termFoot = live
-            ? (prefDay > 0 ? t('mwOptTerm', {n: prefDay}) : t('mwScheduleShort'))
+            ? (isFixedTerm ? t('mwFixedTermShort') : prefDay > 0 ? t('mwOptTerm', {n: prefDay}) : t('mwScheduleShort'))
             : t('mwDailyShort');
 
         const availableSources = new Set(applicable.flatMap(sources));
@@ -312,50 +315,52 @@
         const cap = Number(row.limit_mutual ?? 12);
         const pct = cap > 0 ? Math.max(0, Math.min(100, Math.round((occupied / cap) * 100))) : 0;
 
-        const srcNames = Array.from(availableSources).map((s) => t(sourceKey(s)));
-        const sourceVal = availableSources.size > 1 ? String(availableSources.size) : t(sourceKey(availableSources.values().next().value || model.source));
-        const sourceUnit = availableSources.size > 1 ? (window.lang === 'ru' ? 'спос.' : 'ways') : '';
-        const sourceFoot = availableSources.size > 1 ? srcNames.join(' · ') : t('mwInstallMethod');
+        const srcOrder = ['link', 'web', 'keywords'];
+        const sortedSources = Array.from(availableSources).sort((a, b) => srcOrder.indexOf(a) - srcOrder.indexOf(b));
+        const srcNames = sortedSources.map((s) => t(sourceKey(s)));
+        const sourceSlashLine = srcNames.join(' / ');
+        const hasBridge = live && !contract && model.candidates.some(({offer}) => offer.kind === 'closed_bridge' || offer.closed_test_compatible);
+        const anyScenario = hasScenario || listed.some((offer) => offer.scenario_enabled || offer.activity?.enabled);
 
-        // Layer 3: Quiet secondary chips only for notable options (highlight unique LIVE & Closed cues)
+        // Layer 3: Strictly secondary options in chips (no duplication with Install / Scenario / Bridge base rows)
         const chips = [];
-        if (hasScenario) {
-            const scParts = [t('mwScenario')];
-            if (steps.length) scParts.push(stepLabel(steps.length));
-            else if (scenario?.proof_mode === 'video') scParts.push(t('mwVideo'));
-            chips.push({cls: 'is-scenario', icon: 'scenario', text: scParts.join(' · ')});
-            if (Number(scenario?.owner_bonus_bust) > 0) {
-                chips.push({cls: 'is-bonus', icon: 'spark', text: '+' + n(scenario.owner_bonus_bust, 0) + ' $BUST'});
-            }
-        } else if (listed.some((offer) => offer.scenario_enabled || offer.activity?.enabled)) {
-            chips.push({cls: 'is-scenario', icon: 'scenario', text: t('mwScenarioAvailable')});
-        }
+        let hiddenExtras = 0;
 
         if (live) {
-            if (availableSources.has('keywords')) chips.push({cls: 'is-method', icon: 'search', text: t('mwKeywords')});
-            if (availableSources.has('web')) chips.push({cls: 'is-method', icon: 'globe', text: t('mwWeb')});
-            if (!contract && model.candidates.some(({offer}) => offer.kind === 'closed_bridge' || offer.closed_test_compatible)) {
-                chips.push({cls: 'is-bridge', icon: 'bridge', html: e(t('mwClosedBridgePrefix')) + '<strong>' + e(t('mwClosedBridgeTerm')) + '</strong>'});
+            if (contract && anyScenario) {
+                const scParts = [t('mwScenario')];
+                if (hasScenario && steps.length) scParts.push(stepLabel(steps.length));
+                else if (hasScenario && scenario?.proof_mode === 'video') scParts.push(t('mwVideo'));
+                chips.push({cls: 'is-scenario', icon: 'scenario', text: scParts.join(' · ')});
             }
-            if (applicable.some((offer) => offer.impression?.mode === 'mutual')) {
+            if (applicable.some((offer) => offer.impression?.mode === 'mutual' || offer.review_mode === 'required')) {
                 chips.push({cls: 'is-impression', icon: 'spark', text: t('mwMutualImpressionBadge')});
             }
+            if (Number(row.min_android_version) > 0) {
+                chips.push({cls: '', icon: 'app', text: 'Android ' + Number(row.min_android_version) + '+'});
+            }
+            if (row.target_lang && String(row.target_lang).toUpperCase() !== 'ALL') hiddenExtras += 1;
+            if (row.is_paid_app || String(row.app_type || '').toLowerCase() === 'paid') hiddenExtras += 1;
+            if (row.instructions && String(row.instructions).trim()) hiddenExtras += 1;
         } else {
             if (String(row.test_mode || '').toLowerCase() === 'email_list') {
-                chips.push({cls: '', icon: 'mail', text: t('mwClosedEmailMode')});
+                chips.push({cls: 'is-method', icon: 'mail', text: t('mwClosedEmailMode')});
             }
             if (row.request_reviews) {
-                chips.push({cls: '', icon: 'star', text: t('mwReviewVoluntaryChip')});
+                chips.push({cls: 'is-impression', icon: 'star', text: t('mwReviewVoluntaryChip')});
             }
             if (row.extra_reports_enabled && Number(row.extra_reports_reward) > 0) {
                 chips.push({cls: 'is-extra', icon: 'reports', text: t('mwClosedExtraReportsChip', {n: n(row.extra_reports_reward, 0)})});
             }
+            if (Number(row.min_android_version) > 0) {
+                chips.push({cls: '', icon: 'app', text: 'Android ' + Number(row.min_android_version) + '+'});
+            }
+            if (row.target_lang && String(row.target_lang).toUpperCase() !== 'ALL') hiddenExtras += 1;
+            if (row.is_paid_app || String(row.app_type || '').toLowerCase() === 'paid') hiddenExtras += 1;
+            if (row.instructions && String(row.instructions).trim()) hiddenExtras += 1;
         }
         const geo = Array.from(new Set(applicable.map((offer) => offer.country).filter(Boolean))).join(', ');
         if (geo) chips.push({cls: '', icon: 'globe', text: geo});
-        if (!live && Number(row.min_android_version) > 0) {
-            chips.push({cls: '', icon: 'app', text: 'Android ' + Number(row.min_android_version) + '+'});
-        }
 
         const bounty = Number(o.reward_bust || 0);
         const estimated = !live && contract && typeof window.getContractPossibleTotalReward === 'function'
@@ -369,10 +374,10 @@
                 ? (rMax && rMax !== rMin ? n(rMin, 0) + '–' + n(rMax, 0) : n(rMin, 0))
                 : ((estimated > bounty ? '≈ ' : '') + n(estimated || bounty, 0));
             const subLine = live
-                ? (termMain + ' ' + termUnit + ' · ' + sourceFoot)
+                ? (termMain + ' ' + termUnit + (sourceSlashLine ? ' · ' + sourceSlashLine : ''))
                 : (estimated > bounty ? t('mwBountyBreakdown', {owner: n(bounty, 0), grant: n(estimated - bounty, 0)}) : t('mwDailyShort'));
             const minDays = Number(o.min_days || o.duration_days || 14);
-            const guardTag = (live && minDays >= 7) || (!live && 14 >= 7)
+            const guardTag = live && minDays >= 3
                 ? '<span class="mw-mini-tag is-guard">' + icon('shield', 11) + '<span>' + e(t('mwStartGuardShort')) + '</span></span>'
                 : '';
             const countTag = live
@@ -383,14 +388,51 @@
                 '<strong class="mw-reward-num">' + e(heroAmount) + ' $BUST</strong>' +
                 '<span class="mw-reward-sub">' + e(subLine) + '</span></div>' +
                 '<div class="mw-reward-tags">' + guardTag + countTag + '</div></div>';
+        } else if (live) {
+            const baseRows = [];
+            const installIcon = availableSources.has('keywords') ? 'search' : availableSources.has('web') ? 'globe' : 'link';
+            const installHtml = sortedSources.map((s) => {
+                const label = e(t(sourceKey(s)));
+                return s === 'link' ? '<span class="is-base-src">' + label + '</span>' : '<strong class="is-enh-src">' + label + '</strong>';
+            }).join('<i class="mw-src-slash" aria-hidden="true">/</i>');
+            baseRows.push(
+                '<div class="mw-base-row is-install">' +
+                '<span class="mw-base-key">' + icon(installIcon, 13) + '<span>' + e(t('mwBaseInstall')) + '</span></span>' +
+                '<span class="mw-base-val">' + installHtml + '</span></div>'
+            );
+            if (anyScenario) {
+                const scMeta = [];
+                if (hasScenario && steps.length) scMeta.push(stepLabel(steps.length));
+                if (hasScenario && scenario?.proof_mode === 'video') scMeta.push(t('mwVideo'));
+                const scText = scMeta.length ? scMeta.join(' · ') : t('mwScenarioAvailable');
+                const scBonus = hasScenario && Number(scenario?.owner_bonus_bust) > 0
+                    ? '<span class="mw-base-bonus">+' + e(n(scenario.owner_bonus_bust, 0)) + ' $BUST</span>'
+                    : '';
+                baseRows.push(
+                    '<div class="mw-base-row is-scenario">' +
+                    '<span class="mw-base-key">' + icon('scenario', 13) + '<span>' + e(t('mwBaseScenario')) + '</span></span>' +
+                    '<span class="mw-base-val"><strong>' + e(scText) + '</strong>' + scBonus + '</span></div>'
+                );
+            }
+            if (hasBridge) {
+                baseRows.push(
+                    '<div class="mw-base-row is-bridge" data-mw-bridge>' +
+                    '<span class="mw-bridge-dot" aria-hidden="true">' + icon('bridge', 13) + '</span>' +
+                    '<span class="mw-bridge-copy">' + e(t('mwClosedBridgePrefix')) + '<strong>' + e(t('mwClosedBridgeTerm')) + '</strong></span></div>'
+                );
+            }
+            wellBody = '<div class="mw-kpi-grid is-two-col">' +
+                '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwDurationLabel').split(' ')[0]) + '</span>' +
+                '<div class="mw-kpi-val">' + e(termMain) + '<small>' + e(termUnit) + '</small></div>' +
+                '<span class="mw-kpi-foot">' + e(termFoot) + '</span></div>' +
+                '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwReportsLabel')) + '</span>' +
+                '<div class="mw-kpi-val">' + e(reportVal) + '<small>' + e(reportUnit) + '</small></div>' +
+                '<span class="mw-kpi-foot">' + e(reportFoot) + '</span></div></div>' +
+                '<div class="mw-base-rows">' + baseRows.join('') + '</div>';
         } else {
-            const col3 = live
-                ? '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwInstallMethod').split(' ')[0]) + '</span>' +
-                  '<div class="mw-kpi-val' + (availableSources.size === 1 ? ' is-text' : '') + '">' + e(sourceVal) + (sourceUnit ? '<small>' + e(sourceUnit) + '</small>' : '') + '</div>' +
-                  '<span class="mw-kpi-foot" title="' + e(sourceFoot) + '">' + e(sourceFoot) + '</span></div>'
-                : '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwRecruitShort')) + '</span>' +
-                  '<div class="mw-kpi-val">' + e(occupied) + '<small>/' + e(cap) + '</small></div>' +
-                  '<div class="mw-micro-bar" aria-label="' + e(t('mwRecruit')) + '"><i style="width:' + pct + '%"></i></div></div>';
+            const col3 = '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwRecruitShort')) + '</span>' +
+                '<div class="mw-kpi-val">' + e(occupied) + '<small>/' + e(cap) + '</small></div>' +
+                '<div class="mw-micro-bar" aria-label="' + e(t('mwRecruit')) + '"><i style="width:' + pct + '%"></i></div></div>';
             wellBody = '<div class="mw-kpi-grid">' +
                 '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwDurationLabel').split(' ')[0]) + '</span>' +
                 '<div class="mw-kpi-val">' + e(termMain) + '<small>' + e(termUnit) + '</small></div>' +
@@ -401,10 +443,16 @@
                 col3 + '</div>';
         }
 
-        const featFooter = chips.length
-            ? '<div class="mw-well-footer">' + chips.slice(0, 4).map((c) =>
+        const maxVisibleChips = 3;
+        const visibleChips = chips.slice(0, maxVisibleChips);
+        const overflowCount = Math.max(0, chips.length - maxVisibleChips) + hiddenExtras;
+        const moreChipHtml = overflowCount > 0
+            ? '<button type="button" class="mw-feat-chip mw-more-chip" data-mw-terms="' + e(row._key) + '">' + e(t('mwMoreInTerms', {n: overflowCount})) + '</button>'
+            : '';
+        const featFooter = (visibleChips.length || moreChipHtml)
+            ? '<div class="mw-well-footer">' + visibleChips.map((c) =>
                 '<span class="mw-feat-chip ' + c.cls + '">' + icon(c.icon, 12) + '<span>' + (c.html || e(c.text)) + '</span></span>'
-              ).join('') + '</div>'
+              ).join('') + moreChipHtml + '</div>'
             : '';
 
         const instant = live ? !contract && o.instant_install && o.impression?.mode !== 'mutual' && o.review_mode !== 'required' : o.instant_install === true;
@@ -416,7 +464,15 @@
         const statusKeys = {auto: 'mwAuto', approval: 'mwByApproval', schedule: 'mwSchedule', queue: 'mwQueueStatus'};
         const statusNames = statuses.map((key) => t(statusKeys[key])).join(' · ');
 
-        const tierMark = live ? (row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') : '';
+        const closedProt = !live ? Math.max(0, Number(row.purchased_protection_days || 0)) : 0;
+        const closedSyncDay = !live ? Math.max(0, Number(row.google_sync_day || 0)) : 0;
+        const iconBadgeHtml = live
+            ? '<small class="mw-icon-badge is-live">' + e(row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') + '</small>'
+            : (closedProt > 0
+                ? '<small class="mw-icon-badge is-prot">+' + e(closedProt) + icon('shield', 9) + '</small>'
+                : closedSyncDay > 0
+                    ? '<small class="mw-icon-badge is-sync">D' + e(closedSyncDay) + '</small>'
+                    : '');
         const actObj = activityModel(row);
         const appName = row.name || p.title || t('lmProject');
 
@@ -445,7 +501,7 @@
             '<div role="button" tabindex="0" class="mw-card-ident-hit" data-mw-open-tab="overview" data-mw-key="' + e(row._key) + '">' +
             '<span class="mw-app-icon">' +
             (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app', 22)) +
-            (tierMark ? '<small class="mw-icon-badge is-live">' + e(tierMark) + '</small>' : '') + '</span>' +
+            iconBadgeHtml + '</span>' +
             '<span class="mw-identity"><strong class="notranslate" title="' + e(appName) + '">' + e(appName) + '</strong>' +
             '<span class="mw-subline">' + statusChipHtml(actObj) + botContactDot(row) +
             '<i class="mw-sub-sep" aria-hidden="true">·</i><span>' + e(live ? t('mwLiveBadge') : t('mwClosedTestShort')) + '</span>' +
@@ -469,13 +525,21 @@
             : isReturn ? t('mutualReturnsSectionTitle')
             : live ? (row.scoring?.tier ? 'Tier ' + row.scoring.tier : 'Live')
             : t('mwClosedTestShort');
-        const tierMark = live ? (row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') : '';
+        const closedProt = !live ? Math.max(0, Number(row.purchased_protection_days || 0)) : 0;
+        const closedSyncDay = !live ? Math.max(0, Number(row.google_sync_day || 0)) : 0;
+        const iconBadgeHtml = live
+            ? '<small class="mw-icon-badge is-live">' + e(row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') + '</small>'
+            : (closedProt > 0
+                ? '<small class="mw-icon-badge is-prot">+' + e(closedProt) + icon('shield', 9) + '</small>'
+                : closedSyncDay > 0
+                    ? '<small class="mw-icon-badge is-sync">D' + e(closedSyncDay) + '</small>'
+                    : '');
         return '<article class="mw-card is-compact' + (row.has_access_issue ? ' is-access-issue' : '') + '" data-mw-card="' + e(row._key) + '">' +
             '<header class="mw-card-header">' +
             '<div role="button" tabindex="0" class="mw-card-ident-hit" data-mk-project="' + e(row._key) + '">' +
             '<span class="mw-app-icon">' +
             (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app', 22)) +
-            (tierMark ? '<small class="mw-icon-badge is-live">' + e(tierMark) + '</small>' : '') + '</span>' +
+            iconBadgeHtml + '</span>' +
             '<span class="mw-identity"><strong class="notranslate">' + e(appName) + '</strong>' +
             '<span class="mw-subline">' + statusChipHtml(actObj) + botContactDot(row) +
             '<i class="mw-sub-sep" aria-hidden="true">·</i><span>' + e(subBadge) + '</span></span>' +
