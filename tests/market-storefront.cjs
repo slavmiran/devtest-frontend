@@ -28,13 +28,13 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    ]}});
    if(url.pathname==='/api/stats/countries')return route.fulfill({json:{status:'success',total_registered:168,total_active:42,
     countries:[{country_code:'US',total_count:76,active_count:18},{country_code:'TH',total_count:52,active_count:16},{country_code:'BR',total_count:40,active_count:8}]}});
-   if(url.pathname==='/api/live-market/apps/100')return route.fulfill({json:{status:'success',app:{app_id:100,name:'Orbit Notes 100',package_name:'com.example.notes',description:'Full lazy description for Orbit Notes.',screenshots:['https://cdn.fixture/screen.svg'],passport:{rating:4.6,ratings:120}}}});
+   if(url.pathname==='/api/live-market/apps/100')return route.fulfill({json:{status:'success',result:{app_id:100,name:'Orbit Notes 100',package_name:'com.example.notes',min_android_version:10,description:'Full lazy description for Orbit Notes.',screenshots:['https://cdn.fixture/screen.svg'],passport:{rating:4.6,ratings:120},impressions:{rated:6,rating:4.8,criteria:[4.9,4.7,4.8]},public_reviews:[{scores:[5,5,5],text:'Clean UX and reliable offline sync.'}],my_history:{runs_count:2,days_completed:14}}}});
    if(url.pathname==='/api/live-market/catalogue')return route.fulfill({json:{status:'success',rows:[
     decorate({app_id:9999,name:'Published app without an offer',phase:'live'}),
     decorate({app_id:9998,name:'Live app in Tier 2',phase:'live',scoring:{tier:2}}),
     decorate({app_id:9997,name:'Live app in Tier 4',phase:'live',scoring:{tier:4}})
    ],has_more:false}});
-   if(url.pathname==='/api/live-deal-projects'){dealReads.push('projects');return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',compatibility:'symmetric'}]}});}
+   if(url.pathname==='/api/live-deal-projects'){dealReads.push('projects');return route.fulfill({json:{status:'success',result:[{app_id:42,name:'My Notes',phase:'live',tier:3,pro_available:true,pro_reason:'tier3_plus',compatibility:'symmetric'},{app_id:110,name:'Other Notes',phase:'live',tier:5,pro_available:false,pro_reason:'tier_below_3',compatibility:'symmetric'}]}});}
    if(url.pathname==='/api/live-deal-options'){
     const campaign=Number(url.searchParams.get('campaign_id')), item=campaign===201?child:campaign===199?bridge:campaign===209?fixed:routeBase;
     dealReads.push(campaign);
@@ -54,7 +54,13 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
     if(url.searchParams.has('app_id'))data.ranking=[decorate({...marketFixture(40,new URLSearchParams(),true).ranking[1],app_id:Number(url.searchParams.get('app_id'))})];
     for(const k of ['ranking','queue','radar'])data[k]=data[k].map(row=>{
       const item=decorate(row);
-      if(row.own)item.offers=[{...routeBase,campaign_id:999,allowed_sources:['link','web']}];
+      if(row.own){
+        const ownTier=Number(item.app_id)===110?5:(item.scoring?.tier||3);
+        item.scoring={...(item.scoring||{}),tier:ownTier};
+        item.pro_available=ownTier<=3;
+        item.pro_reason=item.pro_available?'tier3_plus':'tier_below_3';
+        item.offers=[{...routeBase,campaign_id:999,allowed_sources:['link','web']}];
+      }
       else if(row.app_id===100)item.offers=[bridge,routeBase,child,contract];
       else if(row.app_id===101){item.name='Very Long Decision Planner and Independent Offline Journal';item.offers=[fixed];item.owner_public={user_id:882};}
       else item.offers=row.offers;
@@ -76,7 +82,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.evaluate(lang=>{
    document.getElementById('no-username-overlay').classList.remove('active');document.getElementById('no-username-overlay').style.display='none';
    window.lang=lang;window.API_BASE='/api';window.userId=880;window.getTelegramInitDataRaw=()=> 'signed-fixture';
-   window.myProjects=[{id:42,name:'My Notes',phase:'live',status:'active'},{id:110,name:'Other Notes',phase:'live',status:'active'}];window.myTests=[];
+   window.myProjects=[{id:42,name:'My Notes',phase:'live',status:'active',tier:3,pro_available:true,pro_reason:'tier3_plus'},{id:110,name:'Other Notes',phase:'live',status:'active',tier:5,pro_available:false,pro_reason:'tier_below_3'}];window.myTests=[];
    const make=(id,extra={})=>({id,app_id:id,name:'Closed Notes '+id,package_name:'com.example.notes',owner_id:881,owner_full_name:'Developer',owner_username:'developer',status:'active',phase:'testing',current_day:11,limit_mutual:12,mutual_testers_count:4,target_lang:'ALL',test_mode:'google_group',...extra});
    window.mutualSeeking=Array.from({length:9},(_,i)=>make(1000+i,i===1?{owner_bot_unreachable:true}:i===2?{has_access_issue:true,access_issue_kind:'paid_license_misconfigured'}:{}));window.mutualReturns=[make(1020)];window.mutualPrelaunch=[make(1021)];window.mutualIsolated=[make(1022,{showcase_read_only:true})];window.bountyContracts=[make(1030,{bounty_per_tester:160,limit_bounty:3})];window.guestProjects=[{id:'4c3e5189-c424-4929-ab2e-63adf648cd39',name:'Guest Notes',package_name:'com.example.guest',owner_username:'guest',owner_telegram_id:882,category:'game'}];
    document.querySelectorAll('.tab-content').forEach(n=>n.classList.remove('active'));document.getElementById('tab-market').classList.add('active');
@@ -129,6 +135,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   });
   assert.deepEqual(bridgeDays,{campaign:1,inspectRoute:true,days:14});
   assert.equal(await market.locator('[data-mw-mode=mutual]').getAttribute('aria-pressed'),'true');
+  assert.equal(await market.locator('[data-mw-mode=contracts] svg').count(),1);
   assert.equal(await market.locator('[data-mw-phase=all]').getAttribute('aria-pressed'),'true');
   assert.equal(await market.locator('[data-mw-recruit]').getAttribute('aria-haspopup'),'dialog');
   assert.equal(await market.locator('.mw-secondary #showcase-active-tests').count(),1);
@@ -144,8 +151,12 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   assert.equal(await live.locator('.mw-status').count(),0);
   assert(await market.locator('.mw-offer-list .mw-card').count()<=15,'Offers are revealed in batches');
   await market.locator('[data-mw-phase=closed]').click();
+  assert.equal(await market.locator('.mw-card[data-mw-card="app:1000"]').count(),1);
+  assert.equal(await market.locator('.mw-offer-list .mw-card .mw-icon-badge').count(),0,'Closed cards do not duplicate the ЗАКР/CLOSED badge on icon');
+  assert.match(await market.locator('.mw-card[data-mw-card="app:1001"] .mw-identity strong').innerText(),/Closed Notes 1001/);
+  await fits();await shot('closed-feed');
   await market.locator('[data-mk-bot]').first().click();
-  await page.evaluate(()=>document.querySelectorAll('.toast,.show-toast,#toast').forEach(n=>n.remove()));
+  await page.evaluate(()=>document.querySelectorAll('.toast,.show-toast,#toast,#custom-toast').forEach(n=>{clearTimeout(n._timeout);clearTimeout(n._reshowTimeout);n.remove();}));
   await market.locator('[data-mk-access]').first().click();
   await page.waitForSelector('#custom-alert-overlay.active');
   assert.match(await page.locator('#custom-alert-overlay').innerText(),/Google Play|лиценз|Paid|доступа|access/i);
@@ -198,8 +209,15 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await page.locator('[data-mw-sheet-tab="overview"]').click();
   await page.waitForFunction(()=>document.querySelector('.mwx-desc')?.textContent.includes('Full lazy description'));
   assert.equal(await page.locator('.mwx-store span').count(),2);
+  assert.equal(await page.locator('.mwx-criteria-grid > div').count(),3);
+  assert.equal(await page.locator('.mwx-reviews-acc').count(),1);
+  assert.equal(await page.locator('.mwx-history-note').count(),1);
   await shot('app-overview');
   await page.locator('[data-mw-sheet-tab="owner"]').click();
+  assert.equal(await page.locator('.mw-owner-tab-card details').count(),0,'Contribution accordion header is not duplicated');
+  await page.locator('[data-mw-toggle-contrib]').click();
+  assert.equal(await page.locator('[data-mw-contrib-drawer]').isHidden(),false);
+  await shot('owner-tab');
   await page.locator('[data-mw-dossier-user]').click();
   await page.waitForSelector('#dossier-modal.active');
   assert.equal(await page.evaluate(()=>Number(getComputedStyle(document.querySelector('#dossier-modal')).zIndex)>Number(getComputedStyle(document.querySelector('.mw-deal-sheet')).zIndex)),true,'Dossier appears above unified sheet');
@@ -235,6 +253,18 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await fits();await shot('terms');
   await page.locator('[data-ld-route-select]').scrollIntoViewIfNeeded();
   await shot('scenario-options');
+  await page.locator('[data-mw-route-picker="target"]').click();
+  await page.locator('.mwx-picker-opt').first().waitFor();
+  await shot('scenario-picker');
+  await page.keyboard.press('Escape');
+  await page.locator('.mw-deal-sheet [data-ld-own]').click();
+  await page.locator('.mwx-own-card').first().waitFor();
+  await shot('own-projects-pro');
+  await page.locator('.mwx-own-card [data-mw-pro-info]').first().click();
+  await page.locator('.mwx-dialog-card').first().waitFor();
+  await shot('own-pro-explain');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await page.locator('[data-mwx-mode=pro]').click();
   const panel=page.locator('.mw-deal-sheet');
   assert.equal(await panel.locator('.ldx-columns').count(),0);
@@ -245,6 +275,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
   await panel.locator('[data-ld-range=proposer]').fill('14');
   assert.match(await panel.locator('[data-mw-day-edit="proposer"]').innerText(),/14/);
   assert.match(await panel.locator('[data-mw-day-edit="target"]').innerText(),/19/);
+  assert.equal(await panel.locator('.mwx-asym-banner').count(),1);
   await panel.locator('[data-mwx-pay=offer]').click();
   await panel.locator('[data-ld-bonus]').fill('30');
   await fits();
@@ -301,6 +332,7 @@ function retryShot(proto){const orig=proto.screenshot;proto.screenshot=async fun
    await fixedPanel.locator('.mwx-retain').waitFor();
    assert.equal(await fixedPanel.locator('[data-ld-range]').count(),0);
    assert.equal(await fixedPanel.locator('.mwx-sources').count(),0);
+   assert.equal(await fixedPanel.locator('.mw-fixed-term').count(),1);
    await shot('fixed-terms');
    await fixedPanel.locator('[data-lm-close]').click();
   }

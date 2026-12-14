@@ -43,7 +43,9 @@
         send: '<path d="m22 2-7 20-4-9-9-4 20-7Z"/>',
         back: '<path d="m15 6-6 6 6 6"/>',
         layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
-        bridge: '<path d="M4 15h16M7 15v4m10-4v4M6 15a6 6 0 0 1 12 0"/>'
+        bridge: '<path d="M4 15h16M7 15v4m10-4v4M6 15a6 6 0 0 1 12 0"/>',
+        dollar: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+        mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
     };
 
     const icon = (name, size) => {
@@ -66,6 +68,7 @@
     const reportLabel = (value) => amount(value, ['report', 'reports'], {one: 'отчёт', few: 'отчёта', many: 'отчётов', other: 'отчёта'});
     const stepLabel = (value) => amount(value, ['step', 'steps'], {one: 'шаг', few: 'шага', many: 'шагов', other: 'шага'});
     const campaignLabel = (value) => amount(value, ['campaign', 'campaigns'], {one: 'кампания', few: 'кампании', many: 'кампаний', other: 'кампании'});
+    const ratingCountLabel = (value) => amount(value, [t('mwRatingsWordOne'), t('mwRatingsWordMany')], {one: t('mwRatingsWordOne'), few: t('mwRatingsWordFew'), many: t('mwRatingsWordMany'), other: t('mwRatingsWordFew')});
     const sourceCountLabel = (count) => window.lang === 'ru'
         ? amount(count, ['method', 'methods'], {one: 'способ', few: 'способа', many: 'способов', other: 'способа'})
         : amount(count, ['method', 'methods'], {});
@@ -211,7 +214,7 @@
             e(t('mkKarmaFilter')) + '</dt><dd>' + e(metric(owner.karma)) + '</dd></div><div><dt>' + e(t('mkContributionFilter')) + '</dt><dd>' +
             e(metric(owner.contribution_score)) + '</dd></div>' + (rank ? '<div><dt>' + e(t('mwSprint')) + '</dt><dd>#' + e(rank) + '</dd></div>' : '') + '</dl>' +
             breakdown + (/^[A-Za-z0-9_]{1,32}$/.test(user) ? '<a class="lm-action" href="https://t.me/' + e(user) + '" target="_blank" rel="noopener noreferrer">' + e(t('mwProfile')) + ' ↗</a>' : '') + '</div>',
-            {presentation: 'dialog'});
+            {presentation: 'dialog', className: 'mwx-app-sheet'});
     }
 
     function accessModeForRow(row) {
@@ -314,27 +317,39 @@
         const sourceUnit = availableSources.size > 1 ? (window.lang === 'ru' ? 'спос.' : 'ways') : '';
         const sourceFoot = availableSources.size > 1 ? srcNames.join(' · ') : t('mwInstallMethod');
 
-        // Layer 3: Quiet secondary chips only for notable options
+        // Layer 3: Quiet secondary chips only for notable options (highlight unique LIVE & Closed cues)
         const chips = [];
         if (hasScenario) {
             const scParts = [t('mwScenario')];
             if (steps.length) scParts.push(stepLabel(steps.length));
             else if (scenario?.proof_mode === 'video') scParts.push(t('mwVideo'));
-            chips.push({cls: '', icon: 'scenario', text: scParts.join(' · ')});
+            chips.push({cls: 'is-scenario', icon: 'scenario', text: scParts.join(' · ')});
             if (Number(scenario?.owner_bonus_bust) > 0) {
                 chips.push({cls: 'is-bonus', icon: 'spark', text: '+' + n(scenario.owner_bonus_bust, 0) + ' $BUST'});
             }
         } else if (listed.some((offer) => offer.scenario_enabled || offer.activity?.enabled)) {
-            chips.push({cls: '', icon: 'scenario', text: t('mwScenarioAvailable')});
+            chips.push({cls: 'is-scenario', icon: 'scenario', text: t('mwScenarioAvailable')});
         }
 
-        if (live && !contract && model.candidates.some(({offer}) => offer.kind === 'closed_bridge' || offer.closed_test_compatible)) {
-            chips.push({cls: 'is-bridge', icon: 'bridge', text: t('mwClosedBridge')});
-        }
-        const reqRev = applicable.some((offer) => offer.review_mode === 'required' && offer.reviews_available);
-        const volRev = applicable.some((offer) => offer.reviews_available);
-        if (reqRev || volRev) {
-            chips.push({cls: '', icon: 'star', text: t(reqRev ? 'mwReviewRequiredChip' : 'mwReviewVoluntaryChip').replace(/^⭐\s*/, '')});
+        if (live) {
+            if (availableSources.has('keywords')) chips.push({cls: 'is-method', icon: 'search', text: t('mwKeywords')});
+            if (availableSources.has('web')) chips.push({cls: 'is-method', icon: 'globe', text: t('mwWeb')});
+            if (!contract && model.candidates.some(({offer}) => offer.kind === 'closed_bridge' || offer.closed_test_compatible)) {
+                chips.push({cls: 'is-bridge', icon: 'bridge', html: e(t('mwClosedBridgePrefix')) + '<strong>' + e(t('mwClosedBridgeTerm')) + '</strong>'});
+            }
+            if (applicable.some((offer) => offer.impression?.mode === 'mutual')) {
+                chips.push({cls: 'is-impression', icon: 'spark', text: t('mwMutualImpressionBadge')});
+            }
+        } else {
+            if (String(row.test_mode || '').toLowerCase() === 'email_list') {
+                chips.push({cls: '', icon: 'mail', text: t('mwClosedEmailMode')});
+            }
+            if (row.request_reviews) {
+                chips.push({cls: '', icon: 'star', text: t('mwReviewVoluntaryChip')});
+            }
+            if (row.extra_reports_enabled && Number(row.extra_reports_reward) > 0) {
+                chips.push({cls: 'is-extra', icon: 'reports', text: t('mwClosedExtraReportsChip', {n: n(row.extra_reports_reward, 0)})});
+            }
         }
         const geo = Array.from(new Set(applicable.map((offer) => offer.country).filter(Boolean))).join(', ');
         if (geo) chips.push({cls: '', icon: 'globe', text: geo});
@@ -388,7 +403,7 @@
 
         const featFooter = chips.length
             ? '<div class="mw-well-footer">' + chips.slice(0, 4).map((c) =>
-                '<span class="mw-feat-chip ' + c.cls + '">' + icon(c.icon, 12) + '<span>' + e(c.text) + '</span></span>'
+                '<span class="mw-feat-chip ' + c.cls + '">' + icon(c.icon, 12) + '<span>' + (c.html || e(c.text)) + '</span></span>'
               ).join('') + '</div>'
             : '';
 
@@ -401,7 +416,7 @@
         const statusKeys = {auto: 'mwAuto', approval: 'mwByApproval', schedule: 'mwSchedule', queue: 'mwQueueStatus'};
         const statusNames = statuses.map((key) => t(statusKeys[key])).join(' · ');
 
-        const tierMark = row.scoring?.tier ? 'T' + row.scoring.tier : (live ? 'Live' : t('mwClosedBadge'));
+        const tierMark = live ? (row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') : '';
         const actObj = activityModel(row);
         const appName = row.name || p.title || t('lmProject');
 
@@ -427,14 +442,14 @@
 
         return '<article class="mw-card' + (row.has_access_issue ? ' is-access-issue' : '') + (contract ? ' is-contract' : '') + '" data-mw-card="' + e(row._key) + '">' +
             '<header class="mw-card-header">' +
-            '<button type="button" class="mw-card-ident-hit" data-mw-open-tab="overview" data-mw-key="' + e(row._key) + '">' +
+            '<div role="button" tabindex="0" class="mw-card-ident-hit" data-mw-open-tab="overview" data-mw-key="' + e(row._key) + '">' +
             '<span class="mw-app-icon">' +
             (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app', 22)) +
-            '<small class="mw-icon-badge ' + (live ? 'is-live' : 'is-closed') + '">' + e(tierMark) + '</small></span>' +
+            (tierMark ? '<small class="mw-icon-badge is-live">' + e(tierMark) + '</small>' : '') + '</span>' +
             '<span class="mw-identity"><strong class="notranslate" title="' + e(appName) + '">' + e(appName) + '</strong>' +
             '<span class="mw-subline">' + statusChipHtml(actObj) + botContactDot(row) +
             '<i class="mw-sub-sep" aria-hidden="true">·</i><span>' + e(live ? t('mwLiveBadge') : t('mwClosedTestShort')) + '</span>' +
-            '</span></span></button>' +
+            '</span></span></div>' +
             trust + '</header>' +
             accessIssueRow(row, owner) +
             '<div class="mw-kpi-well">' + wellBody + featFooter + '</div>' +
@@ -454,17 +469,17 @@
             : isReturn ? t('mutualReturnsSectionTitle')
             : live ? (row.scoring?.tier ? 'Tier ' + row.scoring.tier : 'Live')
             : t('mwClosedTestShort');
-        const tierMark = row.scoring?.tier ? 'T' + row.scoring.tier : (live ? 'Live' : t('mwClosedBadge'));
+        const tierMark = live ? (row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') : '';
         return '<article class="mw-card is-compact' + (row.has_access_issue ? ' is-access-issue' : '') + '" data-mw-card="' + e(row._key) + '">' +
             '<header class="mw-card-header">' +
-            '<button type="button" class="mw-card-ident-hit" data-mk-project="' + e(row._key) + '">' +
+            '<div role="button" tabindex="0" class="mw-card-ident-hit" data-mk-project="' + e(row._key) + '">' +
             '<span class="mw-app-icon">' +
             (/^https:\/\//i.test(url || '') ? '<img src="' + e(url) + '" loading="lazy" alt="" referrerpolicy="no-referrer">' : icon('app', 22)) +
-            '<small class="mw-icon-badge ' + (live ? 'is-live' : 'is-closed') + '">' + e(tierMark) + '</small></span>' +
+            (tierMark ? '<small class="mw-icon-badge is-live">' + e(tierMark) + '</small>' : '') + '</span>' +
             '<span class="mw-identity"><strong class="notranslate">' + e(appName) + '</strong>' +
             '<span class="mw-subline">' + statusChipHtml(actObj) + botContactDot(row) +
             '<i class="mw-sub-sep" aria-hidden="true">·</i><span>' + e(subBadge) + '</span></span>' +
-            '</span></button>' +
+            '</span></div>' +
             (isIsolated ? '' : reputation(owner, false, row._key)) +
             '</header>' +
             accessIssueRow(row, owner) +
@@ -499,6 +514,6 @@
     window.MarketWorkspace = {
         icon, recommendation, matching, appCard, compactCard, showReputation, loadSprint,
         interleave, dayLabel, reportLabel, stepLabel, campaignLabel, sourceCountLabel,
-        rememberTab, restoreTab, sprintRank, accessModeForRow
+        ratingCountLabel, rememberTab, restoreTab, sprintRank, accessModeForRow
     };
 })();

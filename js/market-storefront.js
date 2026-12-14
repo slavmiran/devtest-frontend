@@ -161,13 +161,22 @@
     }
 
     function myProjects() {
+        var radarFocusId = Number((data && !data.radarAll && (data.radarId || (data.radar && data.radar[0] && data.radar[0].app_id))) || 0);
         var live = (data && data.radar || []).map(function (p) {
             var own = array('myProjects').find(function (x) { return Number(x.id || x.app_id) === Number(p.app_id); }) || {};
-            return {id:p.app_id, name:p.name, phase:'live', icon:p.icon_url, score:p.scoring && p.scoring.market_score, tier:p.scoring && p.scoring.tier, rank:p.rank, takesClosed:own.takes_closed !== false};
+            var tier = p.scoring && p.scoring.tier;
+            return {
+                id:p.app_id, name:p.name, phase:'live', icon:p.icon_url,
+                score:p.scoring && p.scoring.market_score, tier:tier, rank:p.rank,
+                takesClosed:own.takes_closed !== false,
+                pro_available:p.pro_available === true,
+                pro_reason:p.pro_reason || (p.pro_available ? 'tier3_plus' : 'tier_below_3'),
+                isPriority:Number(p.app_id) === radarFocusId
+            };
         });
         var closed = ((data && data.sandbox || {}).own_projects || []).filter(function (p) {
             return !live.some(function (item) { return Number(item.id) === Number(p.app_id); });
-        }).map(function (p) { return {id:p.app_id, name:p.name, phase:'testing', day:p.day, team:p.team}; });
+        }).map(function (p) { return {id:p.app_id, name:p.name, phase:'testing', day:p.day, team:p.team, pro_available:false, pro_reason:'phase1_closed', isPriority:false}; });
         return live.concat(closed);
     }
 
@@ -178,7 +187,11 @@
             if (!key || p.blocked_at || !['active', 'completed', 'pending_completion'].includes(p.status)) return;
             var item = result.get(key);
             if (item) { item.icon = item.icon || p.icon_url || p.icon; return; }
-            result.set(key, {id:key, name:p.name, icon:p.icon_url || p.icon, phase:p.phase || 'testing', takesClosed:p.takes_closed !== false});
+            result.set(key, {
+                id:key, name:p.name, icon:p.icon_url || p.icon, phase:p.phase || 'testing',
+                takesClosed:p.takes_closed !== false, pro_available:false,
+                pro_reason:(p.phase === 'live' ? 'tier_below_3' : 'phase1_closed'), isPriority:false
+            });
         });
         (data && data.radar || []).forEach(function (p) { var own = result.get(id(p)); if (own) own.offers = p.offers || []; });
         return Array.from(result.values());
@@ -309,7 +322,8 @@
         function group(items, key, current, attr) {
             return '<div class="mw-segment ' + key + '" role="group" aria-label="' + e(t(key === 'mw-mode' ? 'mwOfferType' : 'mwPhase')) + '">' + items.map(function (item) {
                 var cntHtml = item[2] != null && !(data && data.loading && !data.offset) ? '<span class="mw-seg-count">' + money(item[2]) + '</span>' : '';
-                return '<button type="button" ' + attr + '="' + item[0] + '" aria-pressed="' + (current === item[0]) + '"><span>' + e(t(item[1])) + '</span>' + cntHtml + '</button>';
+                var icoHtml = item[3] ? W.icon(item[3], 14) : '';
+                return '<button type="button" ' + attr + '="' + item[0] + '" aria-pressed="' + (current === item[0]) + '">' + icoHtml + '<span>' + e(t(item[1])) + '</span>' + cntHtml + '</button>';
             }).join('') + '</div>';
         }
         var current = projects.find(function (p) { return String(p.id) === projectId; });
@@ -318,7 +332,7 @@
         var recruit = '<button type="button" data-mw-recruit aria-haspopup="dialog"><span>' + W.icon('usersPlus', 15) + '<span>' + e(t('mwRecruitTools')) + '</span></span>' + W.icon('chevronDown', 14) + '</button>';
         var filterBtn = '<button type="button" data-mk-author' + (count ? ' class="has-filters"' : '') + '>' + W.icon('tune', 15) + '<span>' + e(t('mwFilters')) + '</span>' + (count ? '<span class="mw-filter-badge">' + count + '</span>' : '') + '</button>';
         return '<header class="mw-market-title"><h1>' + e(t('navMarket')) + '</h1>' + project + '</header>' +
-            group([['mutual', 'mwMutual', mutualCount], ['contracts', 'mwContractsMode', contractCount]], 'mw-mode', workspaceMode(), 'data-mw-mode') +
+            group([['mutual', 'mwMutual', mutualCount], ['contracts', 'mwContractsMode', contractCount, 'dollar']], 'mw-mode', workspaceMode(), 'data-mw-mode') +
             group([['all', 'mkAll'], ['closed', 'mwClosedShort'], ['live', 'mwPublished']], 'mw-phase', phase, 'data-mw-phase') +
             '<div class="mw-tools"><div class="mw-tool-row">' + recruit +
             '<button type="button" data-mk-search-toggle aria-expanded="' + searchOpen + '" aria-label="' + e(t('mkSearch')) + '">' + W.icon('search', 16) + '</button>' +
@@ -418,10 +432,11 @@
         if (cached && Date.now() - cached.at < 300000) return cached.data;
         if (appDetailInflight.has(appId)) return appDetailInflight.get(appId);
         var req = U.api('/live-market/apps/' + Number(appId)).then(function (res) {
-            if (res && res.app) {
-                appDetailCache.set(appId, {at:Date.now(), data:res.app});
-                if (typeof onDone === 'function') onDone(res.app);
-                return res.app;
+            var appData = res && (res.result || res.app);
+            if (appData) {
+                appDetailCache.set(appId, {at:Date.now(), data:appData});
+                if (typeof onDone === 'function') onDone(appData);
+                return appData;
             }
             return null;
         }).catch(function () { return null; }).finally(function () { appDetailInflight.delete(appId); });
@@ -458,26 +473,65 @@
         var pkg = info.package_name || (cached && cached.package_name) || '';
         var playUrl = pkg ? 'https://play.google.com/store/apps/details?id=' + encodeURIComponent(pkg) : '';
         var ratingText = p.rating != null ? U.n(p.rating) + ' ★' : '—';
-        var tier = info.tier || (info.scoring && info.scoring.tier);
-        var hubStat = tier ? 'Tier ' + tier : (info.slotsLeft != null ? e(t('mwOpenCount', {left:info.slotsLeft, limit:info.slotsLimit || 12})) : t('mwClosedTestShort'));
+        var gpSub = p.ratings ? 'Google Play · ' + W.ratingCountLabel(p.ratings) : 'Google Play';
+        var imp = (cached && (cached.impressions || cached.scoring?.impressions)) || info.impressions || info.row?.scoring?.impressions || {};
+        var impRated = Number(imp.rated || 0);
+        var hubVal = impRated > 0 && imp.rating != null ? U.n(imp.rating) + ' ★' : '—';
+        var hubSub = impRated > 0 ? 'DevTestHub · ' + W.ratingCountLabel(impRated) : 'DevTestHub · ' + t('mwImpressionsEmpty');
+        var minAndroid = Number((cached && cached.min_android_version) || info.min_android_version || info.row?.min_android_version || 0);
+        var metaParts = [p.category || info.category, p.subcategory || info.row?.subcategory, p.app_size_text || info.row?.app_size_text, minAndroid > 0 ? t('mwOverviewAndroid', {n: minAndroid}) : '']
+            .filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var metaBar = metaParts.length ? '<div class="mwx-meta-pills">' + metaParts.map(function (v) { return '<span>' + e(v) + '</span>'; }).join('') + '</div>' : '';
+        var criteria = Array.isArray(imp.criteria) && imp.criteria.length === 3 ? imp.criteria : null;
+        var criteriaHtml = criteria ? '<div class="mwx-criteria-grid">' +
+            [['mwCriteriaUsability', criteria[0]], ['mwCriteriaStability', criteria[1]], ['mwCriteriaUsefulness', criteria[2]]].map(function (row) {
+                return '<div><small>' + e(t(row[0])) + '</small><b>' + e(U.n(row[1])) + '</b></div>';
+            }).join('') + '</div>' : '';
+        var reviews = Array.isArray(cached && cached.public_reviews) ? cached.public_reviews : [];
+        var reviewsHtml = reviews.length ? '<details class="mwx-reviews-acc"><summary><span>' + e(t('mwSharedReviewsTitle', {n: reviews.length})) + '</span>' + W.icon('chevronDown', 14) + '</summary>' +
+            '<div class="mwx-reviews-list">' + reviews.map(function (rv) {
+                var avg = Array.isArray(rv.scores) && rv.scores.length ? U.n((Number(rv.scores[0]) + Number(rv.scores[1]) + Number(rv.scores[2])) / 3) : null;
+                return '<article class="mwx-review-item">' + (avg ? '<small>' + e(avg + ' ★') + '</small>' : '') + '<p>' + e(rv.text) + '</p></article>';
+            }).join('') + '</div></details>' : '';
         var descText = String(fullDesc || p.summary || '').trim();
         var summaryHtml = p.summary && p.summary !== descText ? '<p class="mwx-blurb">' + e(p.summary) + '</p>' : '';
-        var descHtml = descText ? '<details class="mwx-desc" open><summary>' + e(t('mkDescription')) + '</summary><p>' + e(descText) + '</p></details>' : '';
+        var openDesc = !(p.summary && p.summary !== descText && descText.length > 260);
+        var descHtml = descText ? '<details class="mwx-desc"' + (openDesc ? ' open' : '') + '><summary><span>' + e(t(p.summary && p.summary !== descText ? 'mwHideDescription' : 'mkDescription')) + '</span>' + W.icon('chevronDown', 14) + '</summary><p>' + e(descText) + '</p></details>' : '';
         var galleryHtml = shots.length ? '<div class="mwx-gallery">' + shots.map(function (src, index) {
             return '<button type="button" class="mk-shot" data-mk-shot="' + index + '" data-mk-src="' + e(src) + '"><img src="' + e(src) + '" alt="' + e(t('mkStoreScreenshot')) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>';
         }).join('') + '</div>' : '';
+        var myHistory = cached && cached.my_history;
+        var historyHtml = myHistory && Number(myHistory.runs_count) > 0
+            ? '<div class="mwx-history-note">' + W.icon('clock', 14) + '<span>' + e(t('mwMyAppHistoryTitle')) + ': ' + e(t('mwMyAppHistoryRow', {runs: myHistory.runs_count, days: myHistory.days_completed || 0})) + '</span></div>'
+            : '';
+        var tgChatUrl = cached && /^https:\/\/t\.me\//i.test(cached.public_telegram_url || '') ? cached.public_telegram_url : '';
+        var tgChatHtml = tgChatUrl ? '<a class="mwx-play is-tg" href="' + e(tgChatUrl) + '" target="_blank" rel="noopener noreferrer">' + W.icon('send', 14) + '<span>' + e(t('mwTelegramChatBtn')) + '</span></a>' : '';
         var linkHtml = playUrl ? '<a class="mwx-play" href="' + e(playUrl) + '" target="_blank" rel="noopener noreferrer">' + W.icon('externalLink', 15) + '<span>' + e(t('mkOpenPlay')) + '</span></a>' : '';
         if (appId && !cached && !appDetailInflight.has(appId)) fetchAppDetail(appId, onHydrate);
-        return '<div class="mwx-store"><span><b>' + e(ratingText) + '</b><small>Google Play' + (p.ratings ? ' · ' + money(p.ratings) : '') + '</small></span>' +
-            '<span><b>' + e(hubStat) + '</b><small>DevTestHub</small></span></div>' +
-            summaryHtml + galleryHtml + descHtml + linkHtml;
+        return metaBar +
+            '<div class="mwx-store"><span><b>' + e(ratingText) + '</b><small>' + e(gpSub) + '</small></span>' +
+            '<span><b>' + e(hubVal) + '</b><small>' + e(hubSub) + '</small></span></div>' +
+            criteriaHtml + summaryHtml + galleryHtml + descHtml + reviewsHtml + historyHtml +
+            '<div class="mwx-overview-links">' + linkHtml + tgChatHtml + '</div>';
+    }
+
+    function collabCount(ownerId) {
+        var oid = Number(ownerId || 0);
+        if (!oid) return 0;
+        var count = 0;
+        array('myTests').forEach(function (item) { if (Number(item.owner_id || item.app_owner_id || 0) === oid) count++; });
+        array('liveExchanges').forEach(function (ex) {
+            if (Number(ex.owner_id) === oid || Number(ex.proposer_id) === oid || Number(ex.partner?.user_id) === oid) count++;
+        });
+        return count;
     }
 
     function renderOwnerTab(ownerInfo, rowInfo) {
         var W = window.MarketWorkspace, o = ownerInfo || {}, r = rowInfo || {};
+        var ownerId = Number(o.user_id || r.owner_id || 0);
         var handle = String(o.username || r.owner_username || '').replace(/^@+/, '');
         var displayName = o.full_name || r.owner_full_name || (handle ? '@' + handle : t('mwTabOwner'));
-        var rank = W.sprintRank(o.user_id || r.owner_id);
+        var rank = W.sprintRank(ownerId);
         var rel = o.reliability_index != null ? money(o.reliability_index) + '%' : t('mwNew');
         var karma = o.karma != null ? U.n(o.karma) : t('mwNew');
         var contrib = o.contribution_score != null ? money(o.contribution_score) : '0';
@@ -490,23 +544,39 @@
         var statsHtml = '<div class="mw-owner-stats">' +
             '<div class="mw-owner-stat"><b>' + e(rel) + '</b><small>' + e(t('mwTrustLabel')) + '</small></div>' +
             '<div class="mw-owner-stat"><b>' + e(karma) + '</b><small>' + e(t('mkKarmaFilter')) + '</small></div>' +
-            '<div class="mw-owner-stat"><b>' + e(contrib) + (rank ? ' · #' + rank : '') + '</b><small>' + e(t('mkContributionFilter')) + '</small></div></div>';
-        var contribAcc = '<details class="mw-quiet-acc"><summary><span>' + e(t('mwContribBreakdown')) + '</span>' + W.icon('chevronDown', 14) + '</summary>' +
+            '<button type="button" class="mw-owner-stat is-interactive" data-mw-toggle-contrib aria-expanded="false">' +
+            '<b>' + e(contrib) + (rank ? ' · #' + rank : '') + '</b>' +
+            '<small><span>' + e(t('mkContributionFilter')) + '</span>' + W.icon('chevronDown', 12) + '</small></button></div>';
+        var contribPanel = '<div class="mw-contrib-drawer" data-mw-contrib-drawer hidden>' +
             '<div class="mw-contrib-grid">' + contributionKeys.map(function (key, i) {
                 return '<span><span>' + e(t('mkContribution' + i)) + '</span><b>' + e(money(o[key] || 0)) + '</b></span>';
-            }).join('') + '</div></details>';
-        var dossierBtn = typeof window.openTesterDossier === 'function' && (handle || o.user_id || r.owner_id)
-            ? '<button type="button" class="lm-action" data-mw-dossier-user="' + e(handle) + '" data-mw-dossier-id="' + Number(o.user_id || r.owner_id || 0) + '" data-mw-dossier-app="' + id(r) + '">' + e(t('mwFullDossier')) + '</button>'
+            }).join('') + '</div></div>';
+        var sharedCount = collabCount(ownerId);
+        var historyHtml = sharedCount > 0
+            ? '<div class="mwx-history-note">' + W.icon('exchange', 14) + '<span>' + e(t('mwOwnerHistoryTitle')) + ': ' + e(t('mwOwnerHistoryRow', {n: sharedCount})) + '</span></div>'
+            : '';
+        var dossierBtn = typeof window.openTesterDossier === 'function' && (handle || ownerId)
+            ? '<button type="button" class="lm-action" data-mw-dossier-user="' + e(handle) + '" data-mw-dossier-id="' + ownerId + '" data-mw-dossier-app="' + id(r) + '">' + e(t('mwFullDossier')) + '</button>'
             : '';
         return '<div class="mw-owner-tab-card"><div class="mw-owner-top"><div><strong class="notranslate">' + e(displayName) + '</strong>' +
             '<small>' + (handle ? '@' + e(handle) : '') + (actHtml ? ' ' + actHtml : '') + '</small></div>' + tgBtn + '</div>' +
-            botNotice + statsHtml + contribAcc + dossierBtn + '</div>';
+            botNotice + statsHtml + contribPanel + historyHtml + dossierBtn + '</div>';
     }
 
     function bindSharedTabClicks(sheet, getAppId, getActiveTab, setActiveTab, repaint) {
         sheet.addEventListener('click', function (event) {
             var tabBtn = event.target.closest('[data-mw-sheet-tab]');
             if (tabBtn) { setActiveTab(tabBtn.dataset.mwSheetTab); repaint(); return; }
+            var toggleContrib = event.target.closest('[data-mw-toggle-contrib]');
+            if (toggleContrib) {
+                var drawer = sheet.querySelector('[data-mw-contrib-drawer]');
+                if (drawer) {
+                    var open = drawer.hidden;
+                    drawer.hidden = !open;
+                    toggleContrib.setAttribute('aria-expanded', String(open));
+                }
+                return;
+            }
             var shot = event.target.closest('[data-mk-shot]');
             if (shot && typeof window.openFeedbackImageSlider === 'function') {
                 var urls = Array.from(sheet.querySelectorAll('[data-mk-src]')).map(function (node) { return node.dataset.mkSrc; });
@@ -558,6 +628,19 @@
                 foot.innerHTML = '<div class="mw-foot-actions"><button type="button" class="mwx-go" data-mw-back-terms>' + e(t('mwTerms')) + '</button></div>';
                 return;
             }
+            var closedFacts = '<div class="mw-closed-facts">' +
+                '<div class="mw-closed-fact"><span>' + e(t('mwClosedAccessMethod')) + '</span><b>' + e(t(String(row.test_mode || '').toLowerCase() === 'email_list' ? 'mwClosedEmailMode' : 'mwClosedGoogleGroup')) + '</b></div>' +
+                (row.is_paid_app ? '<div class="mw-closed-fact is-paid"><span>' + e(t('mwClosedPaidApp')) + '</span><small>' + e(t('mwClosedPaidHint')) + '</small></div>' : '') +
+                (row.request_reviews ? '<div class="mw-closed-fact"><span>' + e(t('ldxReview')) + '</span><b>' + e(t('mwClosedReviewYes')) + '</b></div>' : '') +
+                (row.extra_reports_enabled && Number(row.extra_reports_reward) > 0 ? '<div class="mw-closed-fact is-extra"><span>' + e(t('mwClosedExtraReportsRow', {n: money(row.extra_reports_reward)})) + '</span></div>' : '') +
+                (Number(row.google_sync_day) > 0 || Number(row.purchased_protection_days) > 0
+                    ? '<div class="mw-closed-fact is-sync"><div><span>' + e(t('mwClosedConsoleSync')) + '</span><b>' +
+                      (Number(row.google_sync_day) > 0 ? e(t('mwClosedConsoleDay', {day: Number(row.google_sync_day)})) : '') +
+                      (Number(row.purchased_protection_days) > 0 ? ' · ' + e(t('mwClosedProtDays', {n: Number(row.purchased_protection_days)})) : '') +
+                      '</b></div><div><span>' + e(t('mwClosedYourObligation')) + '</span><b>' + e(t('mwClosedYourObligationVal')) + '</b></div>' +
+                      '<small>' + e(t('mwClosedSyncSeparateNote')) + '</small></div>'
+                    : '') +
+                '</div>';
             if (contract) {
                 var bounty = Number(row.bounty_per_tester || 0);
                 var est = typeof window.getContractPossibleTotalReward === 'function' ? Number(window.getContractPossibleTotalReward(bounty)?.total || bounty) : bounty;
@@ -566,6 +649,7 @@
                     '<div class="mw-econ-box"><small>' + e(t('mwEconReward')) + '</small><b class="is-in">+' + money(est || bounty) + ' $BUST</b></div>' +
                     '<div class="mw-econ-box"><small>' + e(t('mwDurationLabel')) + '</small><b>14 ' + (window.lang === 'ru' ? 'дн.' : 'd') + '</b></div>' +
                     '<div class="mw-econ-box"><small>' + e(t('mwReportsLabel')) + '</small><b>5</b></div></div>' +
+                    closedFacts +
                     '<p class="lm-caption">' + e(t('mkClosedFixed')) + '</p></section>';
                 foot.innerHTML = '<div class="mw-foot-actions"><button type="button" class="mwx-go is-contract" data-mw-closed-submit' + (!available(row) ? ' disabled' : '') + '>' + e(t('mwTakeContract')) + '</button></div>';
                 return;
@@ -575,6 +659,7 @@
                 return '<button type="button" class="mw-closed-own-btn" data-mw-pick-own="' + pid + '" aria-pressed="' + (pid === pickedOwn) + '"><span class="notranslate">' + e(p.name) + '</span><span>' + (pid === pickedOwn ? W.icon('check', 15) : '') + '</span></button>';
             }).join('') + '</div>' : '<p class="lm-caption">' + e(t('mwNoOwnActive')) + '</p>';
             body.innerHTML = '<section class="mwx-card"><p class="mw-closed-slots">' + e(t('mwClosedSlotsLabel', {left:left, limit:rawLimit})) + '</p>' +
+                closedFacts +
                 '<div class="mwx-part"><p class="mwx-part-label">' + e(t('mwClosedSelectOwn')) + '</p>' + ownPickerHtml + '</div>' +
                 '<p class="lm-caption">' + e(t('mkClosedFixed')) + '</p></section>';
             foot.innerHTML = '<div class="mw-foot-actions"><button type="button" class="mwx-go" data-mw-closed-submit' + (!pickedOwn || !available(row) ? ' disabled' : '') + '>' + e(t('mwPropose')) + '</button></div>';
@@ -687,7 +772,7 @@
             var layer = U.sheet(t('mwSortBy') || 'Сортировка', '<div class="mk-pick-list">' + opts.map(function (v) {
                 var on = cur === v[0];
                 return '<button type="button" data-mk-choice="' + e(v[0]) + '" aria-pressed="' + on + '"><span>' + e(t(v[1])) + '</span>' + (on ? W.icon('check', 15) : '') + '</button>';
-            }).join('') + '</div>', {presentation:'dialog'});
+            }).join('') + '</div>', {presentation:'dialog', className:'mwx-app-sheet'});
             layer.addEventListener('click', function (ev) {
                 var choice = ev.target.closest('[data-mk-choice]');
                 if (!choice) return;
@@ -700,7 +785,7 @@
         var options = menus()[name] || [], curVal = name === 'activity' ? author.activity : view[name];
         var s = U.sheet(t('mkFilter' + name), '<div class="mk-pick-list">' + options.map(function (v) {
             return '<button type="button" data-mk-choice="' + e(v[0]) + '" aria-pressed="' + (String(curVal) === String(v[0])) + '">' + e(t(v[1])) + '</button>';
-        }).join('') + '</div>');
+        }).join('') + '</div>', {className:'mwx-app-sheet'});
         s.addEventListener('click', function (ev) {
             var choice = ev.target.closest('[data-mk-choice]');
             if (!choice) return;
@@ -759,7 +844,7 @@
                 group('content', t('mkFiltercontent'), m.content, true) +
                 (phase !== 'closed' ? group('league_tier', t('mwFilterLeagueLabel'), m.league_tier, true) : '') +
             '</details>' +
-            '<div class="mk-author-actions"><button type="button" data-mk-author-reset>' + e(t('mkReset')) + '</button><button type="button" class="lm-action lm-action-primary" data-mk-author-apply>' + e(t('mkShowCount', {n:counted(draft, dView)})) + '</button></div>');
+            '<div class="mk-author-actions"><button type="button" data-mk-author-reset>' + e(t('mkReset')) + '</button><button type="button" class="lm-action lm-action-primary" data-mk-author-apply>' + e(t('mkShowCount', {n:counted(draft, dView)})) + '</button></div>', {className:'mwx-app-sheet'});
 
         function paintApply() {
             layer.querySelectorAll('[data-mk-author-choice]').forEach(function (node) {
@@ -828,7 +913,7 @@
         ];
         U.sheet(t('mkGuideTitle'), '<div class="mw-guide-sheet">' + items.map(function (c) {
             return '<article class="mw-guide-card"><span class="mw-guide-ico">' + W.icon(c[0], 18) + '</span><div><strong>' + e(t(c[1])) + '</strong><p>' + e(t(c[2])) + '</p></div></article>';
-        }).join('') + '</div>', {presentation:'dialog'});
+        }).join('') + '</div>', {presentation:'dialog', className:'mwx-app-sheet'});
     }
 
     function openPicker() {
@@ -836,7 +921,7 @@
         U.sheet(t('mkPickProject'), '<div class="mk-pick-list">' + items.map(function (p) {
             var on = !!(data && !data.radarAll && Number(data.radarId) === Number(p.id));
             return '<button type="button" data-mk-pick="' + e(p.id) + '" aria-pressed="' + on + '"><strong class="notranslate">' + e(p.name) + '</strong><small>' + e(p.phase === 'live' ? t('mkLiveShort', {tier:p.tier || '—', score:money(p.score)}) : t('mkClosedDay', {day:p.day || '—'})) + '</small></button>';
-        }).join('') + '<button type="button" data-mk-pick="all" aria-pressed="' + (!!(data && data.radarAll)) + '"><span>' + W.icon('projects', 15) + ' <strong>' + e(t('mkAllMine')) + '</strong></span></button></div>');
+        }).join('') + '<button type="button" data-mk-pick="all" aria-pressed="' + (!!(data && data.radarAll)) + '"><span>' + W.icon('projects', 15) + ' <strong>' + e(t('mkAllMine')) + '</strong></span></button></div>', {className:'mwx-app-sheet'});
     }
 
     document.addEventListener('pointerdown', function (ev) {
@@ -899,7 +984,7 @@
                 if (chosen && typeof window.openAttractTestersSheet === 'function') { window.openAttractTestersSheet(Number(chosen.id), {fromMarket:true}); return; }
                 var picker = !chosen && projects.length > 1 ? '<select class="gtw-input" data-mw-recruit-project aria-label="' + e(t('mwForProject')) + '">' + projects.map(function (p) { return '<option value="' + e(p.id) + '">' + e(p.name) + '</option>'; }).join('') + '</select>' : '';
                 var s = U.sheet(t('mwRecruitTools'), '<div class="mw-recruit-tools"><strong>' + e(t('mwForProject')) + '</strong>' + (picker || ((projects[0] && e(projects[0].name)) || '')) +
-                    (projects.length ? '<button type="button" class="lm-action" data-mw-mass>' + e(t('mwOpen')) + '</button>' : '<small>' + e(t('lmNoProject')) + '</small>') + '</div>');
+                    (projects.length ? '<button type="button" class="lm-action" data-mw-mass>' + e(t('mwOpen')) + '</button>' : '<small>' + e(t('lmNoProject')) + '</small>') + '</div>', {className:'mwx-app-sheet'});
                 s.dataset.mwRecruitSheet = '1';
                 return;
             }
@@ -915,7 +1000,7 @@
                 var details = d.mwStatus.split(',').filter(function (sk) { return statusKeys[sk]; }).map(function (sk) {
                     var item = statusKeys[sk]; return '<section class="mw-status-explanation"><strong>' + e(t(item[0])) + '</strong><p>' + e(t(item[1])) + '</p></section>';
                 }).join('');
-                U.sheet(t('mwStatusTitle'), details, {presentation:'dialog'});
+                U.sheet(t('mwStatusTitle'), details, {presentation:'dialog', className:'mwx-app-sheet'});
                 return;
             }
             if ('mwNewProject' in d) { if (typeof window.switchTab === 'function') switchTab('projects'); if (typeof window.openAddProjectChooser === 'function') window.openAddProjectChooser(); return; }
