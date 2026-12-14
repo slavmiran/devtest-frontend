@@ -449,7 +449,7 @@
         var iconUrl = info.icon || info.icon_url || (info.passport && info.passport.icon_url);
         var tier = info.tier || (info.scoring && info.scoring.tier);
         var live = !!info.live || !!tier || String(info.phase || '').toLowerCase() === 'live';
-        var sub = [tier ? 'Tier ' + tier : (live ? 'Live' : t('mwClosedTestShort')), info.category].filter(Boolean).join(' · ');
+        var sub = tier ? 'Tier ' + tier + ' · Live' : (live ? 'Live' : t('mwClosedTestShort'));
         return '<div class="mw-sheet-head-app">' +
             (/^https:\/\//i.test(iconUrl || '') ? '<img src="' + e(iconUrl) + '" alt="" referrerpolicy="no-referrer">' : '<span class="mw-sheet-head-fallback">' + W.icon('app', 19) + '</span>') +
             '<div class="mw-sheet-head-copy"><strong class="notranslate">' + e(info.name || t('lmProject')) + '</strong>' +
@@ -537,12 +537,18 @@
         var contrib = o.contribution_score != null ? money(o.contribution_score) : '0';
         var trustObj = o.trust || null;
         var trustVal = trustObj && trustObj.score != null ? money(trustObj.score) + '%' : (o.reliability_index != null ? money(o.reliability_index) + '%' : t('mwNew'));
-        var trustSummaryHtml = (trustObj && trustObj.score != null) || o.reliability_index != null
-            ? '<div class="mw-trust-summary' + (trustObj?.capped_by_reliability ? ' is-capped' : '') + '">' +
+        var trustBlockHtml = '<div class="mw-trust-card">' +
+            '<div class="mw-trust-summary' + (trustObj?.capped_by_reliability ? ' is-capped' : '') + '">' +
               '<div class="mw-trust-summary-left">' + W.icon('shield', 15) +
               '<div><strong>' + e(t('mwTrustIndexLabel')) + '</strong><small>' + e(trustObj?.capped_by_reliability ? t('mwTrustCappedNote') : t('mwTrustIndexFormula')) + '</small></div></div>' +
-              '<span class="mw-trust-summary-score">' + e(trustVal) + '</span></div>'
-            : '';
+              '<span class="mw-trust-summary-score">' + e(trustVal) + '</span></div>' +
+            '<div class="mw-owner-stats">' +
+              '<div class="mw-owner-stat"><b>' + e(rel) + '</b><small>' + e(t('mwStatReliability')) + '</small></div>' +
+              '<div class="mw-owner-stat"><b>' + e(karma) + '</b><small>' + e(t('mwStatKarma')) + '</small></div>' +
+              '<button type="button" class="mw-owner-stat is-interactive" data-mw-toggle-contrib aria-expanded="false">' +
+              '<b>' + e(contrib) + (rank ? ' · <i class="mw-sprint-inline">#' + e(rank) + '</i>' : '') + '</b>' +
+              '<small><span>' + e(t('mwStatContribution')) + '</span>' + W.icon('chevronDown', 12) + '</small></button>' +
+            '</div></div>';
         var sprintCalloutHtml = rank > 0
             ? '<div class="mw-sprint-callout" data-mw-sprint-callout><span class="mw-sprint-badge">#' + e(rank) + '</span>' +
               '<span>' + e(t(rank <= 5 ? 'mwSprintPrizeRow' : 'mwSprintActiveRow')) + '</span></div>'
@@ -553,12 +559,6 @@
             ? '<a class="mw-tg-btn" href="https://t.me/' + e(handle) + '" target="_blank" rel="noopener noreferrer">' + W.icon('send', 13) + '<span>' + e(t('mwMessageOwner')) + '</span></a>'
             : '';
         var botNotice = botBlocked ? '<div class="mw-bot-notice">' + W.icon('alertTriangle', 15) + '<span>' + e(t('mwBotBlockedNotice')) + '</span></div>' : '';
-        var statsHtml = '<div class="mw-owner-stats">' +
-            '<div class="mw-owner-stat"><b>' + e(rel) + '</b><small>' + e(t('mkReliability')) + '</small></div>' +
-            '<div class="mw-owner-stat"><b>' + e(karma) + '</b><small>' + e(t('mkKarmaFilter')) + '</small></div>' +
-            '<button type="button" class="mw-owner-stat is-interactive" data-mw-toggle-contrib aria-expanded="false">' +
-            '<b>' + e(contrib) + (rank ? ' · <i class="mw-sprint-inline">#' + e(rank) + '</i>' : '') + '</b>' +
-            '<small><span>' + e(t('mkContributionFilter')) + '</span>' + W.icon('chevronDown', 12) + '</small></button></div>';
         var contribPanel = '<div class="mw-contrib-drawer" data-mw-contrib-drawer hidden>' +
             '<div class="mw-contrib-grid">' + contributionKeys.map(function (key, i) {
                 return '<span><span>' + e(t('mkContribution' + i)) + '</span><b>' + e(money(o[key] || 0)) + '</b></span>';
@@ -572,7 +572,7 @@
             : '';
         return '<div class="mw-owner-tab-card"><div class="mw-owner-top"><div><strong class="notranslate">' + e(displayName) + '</strong>' +
             '<small>' + (handle ? '@' + e(handle) : '') + (actHtml ? ' ' + actHtml : '') + '</small></div>' + tgBtn + '</div>' +
-            botNotice + trustSummaryHtml + sprintCalloutHtml + statsHtml + contribPanel + historyHtml + dossierBtn + '</div>';
+            botNotice + trustBlockHtml + contribPanel + sprintCalloutHtml + historyHtml + dossierBtn + '</div>';
     }
 
     function bindSharedTabClicks(sheet, getAppId, getActiveTab, setActiveTab, repaint) {
@@ -640,15 +640,22 @@
                 foot.innerHTML = '<div class="mw-foot-actions"><button type="button" class="mwx-go" data-mw-back-terms>' + e(t('mwTerms')) + '</button></div>';
                 return;
             }
+            var closedSynced = Boolean(row.last_sync_date) && Number(row.google_sync_day) >= 1;
+            var langVal = row.target_lang && String(row.target_lang).toUpperCase() !== 'ALL' ? String(row.target_lang).toUpperCase() : '';
+            var minAnd = Number(row.min_android_version || 0);
+            var instr = String(row.instructions || '').trim();
             var closedFacts = '<div class="mw-closed-facts">' +
                 '<div class="mw-closed-fact"><span>' + e(t('mwClosedAccessMethod')) + '</span><b>' + e(t(String(row.test_mode || '').toLowerCase() === 'email_list' ? 'mwClosedEmailMode' : 'mwClosedGoogleGroup')) + '</b></div>' +
                 (row.is_paid_app ? '<div class="mw-closed-fact is-paid"><span>' + e(t('mwClosedPaidApp')) + '</span><small>' + e(t('mwClosedPaidHint')) + '</small></div>' : '') +
                 (row.request_reviews ? '<div class="mw-closed-fact"><span>' + e(t('ldxReview')) + '</span><b>' + e(t('mwClosedReviewYes')) + '</b></div>' : '') +
                 (row.extra_reports_enabled && Number(row.extra_reports_reward) > 0 ? '<div class="mw-closed-fact is-extra"><span>' + e(t('mwClosedExtraReportsRow', {n: money(row.extra_reports_reward)})) + '</span></div>' : '') +
-                (Number(row.google_sync_day) > 0 || Number(row.purchased_protection_days) > 0
+                (minAnd > 0 ? '<div class="mw-closed-fact"><span>' + e(t('mwClosedAndroidLabel')) + '</span><b>Android ' + e(minAnd) + '+</b></div>' : '') +
+                (langVal ? '<div class="mw-closed-fact"><span>' + e(t('mwClosedLangLabel')) + '</span><b>' + e(langVal) + '</b></div>' : '') +
+                (instr ? '<div class="mw-closed-fact is-note"><span>' + e(t('mwClosedInstructionsLabel')) + '</span><small>' + e(instr) + '</small></div>' : '') +
+                (closedSynced || Number(row.purchased_protection_days) > 0
                     ? '<div class="mw-closed-fact is-sync"><div><span>' + e(t('mwClosedConsoleSync')) + '</span><b>' +
-                      (Number(row.google_sync_day) > 0 ? e(t('mwClosedConsoleDay', {day: Number(row.google_sync_day)})) : '') +
-                      (Number(row.purchased_protection_days) > 0 ? ' · ' + e(t('mwClosedProtDays', {n: Number(row.purchased_protection_days)})) : '') +
+                      (closedSynced ? e(t('mwClosedConsoleDay', {day: Number(row.google_sync_day)})) : '') +
+                      (Number(row.purchased_protection_days) > 0 ? (closedSynced ? ' · ' : '') + e(t('mwClosedProtDays', {n: Number(row.purchased_protection_days)})) : '') +
                       '</b></div><div><span>' + e(t('mwClosedYourObligation')) + '</span><b>' + e(t('mwClosedYourObligationVal')) + '</b></div>' +
                       '<small>' + e(t('mwClosedSyncSeparateNote')) + '</small></div>'
                     : '') +

@@ -377,13 +377,15 @@
     var targetOwner=cfg.actor_target_owner;
     var shared=cfg.target_phase==='live'&&cfg.proposer_phase==='live'&&target.days===peer.days&&target.source===peer.source&&
       (target.source!=='web'||cfg.target.web_mode===selected?.web_mode);
-    var left=LiveDealForm.taskSummary(targetOwner?selected:cfg.target,targetOwner?peer:target,targetOwner?cfg.proposer_name:cfg.target_name||options.target_name,'ldYourTask',shared);
-    var right=LiveDealForm.taskSummary(targetOwner?cfg.target:selected,targetOwner?target:peer,targetOwner?cfg.target_name||options.target_name:cfg.proposer_name,'ldPartnerTask',shared);
+    var left=LiveDealForm.taskSummary(targetOwner?selected:cfg.target,targetOwner?peer:target,targetOwner?cfg.proposer_name:cfg.target_name||options.target_name,'ldYourTask',shared,targetOwner?'proposer':'target');
+    var right=LiveDealForm.taskSummary(targetOwner?cfg.target:selected,targetOwner?target:peer,targetOwner?cfg.target_name||options.target_name:cfg.proposer_name,'ldPartnerTask',shared,targetOwner?'target':'proposer');
     var common=shared?'<p class="mw-common-terms"><strong>'+e(t('mwCommonTerms'))+'</strong> · '+e((window.MarketWorkspace?MarketWorkspace.dayLabel(target.days):t('mwDays',{n:target.days}))+' · '+summarySource(target.source))+'</p>':'';
-    return '<h3 class="mw-deal-section-title">'+e(t('mwExchangeTracks'))+'</h3>'+common+'<div class="mw-deal-summary">'+left+right+'</div>'+
-     '<div class="mw-deal-admission"><strong>'+e(t(options.mode==='instant'&&!explicit()?'mwAuto':'mwByApproval'))+'</strong>'+
-     '<p>'+e(t(options.mode==='instant'&&!explicit()?'mwAutoHint':'mwApprovalHint'))+'</p>'+
-     (cfg.queue_expected?'<p>'+e(t('ldxQueueNotice'))+'</p>':'')+'</div>';
+    var instant=options.mode==='instant'&&!explicit();
+    var route=options.market_routes?.find(function(item){return Number(item.campaign_id)===Number(cfg.target.campaign_id);});
+    var schedule=cfg.queue_expected?t('mwQueueStatus'):route?.scheduled_cooldown?t('mwSchedule'):'';
+    var admitChip='<button type="button" class="mwx-admit" data-mw-admit>'+(W?W.icon(instant?'bolt':'approval',14):LiveDealForm.icon(instant?'bolt':'user',14))+
+     '<span>'+e([t(instant?'mwAuto':'mwByApproval'),schedule].filter(Boolean).join(' · '))+'</span>'+LiveDealForm.icon('info',13)+'</button>';
+    return '<h3 class="mw-deal-section-title">'+e(t('mwExchangeTracks'))+'</h3>'+common+'<div class="mw-deal-summary">'+left+right+'</div>'+admitChip;
    }
    function markDifferences(){
     if(!pro||!selected)return;
@@ -827,8 +829,8 @@
     if(b.hasAttribute('data-mw-admit')){
      var instant=options.mode==='instant'&&!explicit();
      var scheduled=options.market_routes?.some(function(route){return Number(route.campaign_id)===Number(cfg.target.campaign_id)&&route.scheduled_cooldown;});
-     openDialog(t(instant?'mwAuto':'mwByApproval'),'<p>'+e(t(instant?'mwAutoHint':'mwApprovalHint'))+'</p>'+
-      (cfg.queue_expected||scheduled?'<p>'+e(t(cfg.queue_expected?'ldxQueueNotice':'mwScheduleHint'))+'</p>':''));
+     openDialog(t(instant?'mwAuto':'mwByApproval'),'<div class="mwx-dialog-card"><p class="mwx-dialog-lead">'+e(t(instant?'mwAutoHint':'mwApprovalHint'))+'</p>'+
+      (cfg.queue_expected||scheduled?'<p class="mwx-dialog-lead">'+e(t(cfg.queue_expected?'ldxQueueNotice':'mwScheduleHint'))+'</p>':'')+'</div>');
      return;
     }
     if(b.hasAttribute('data-mw-day-edit')){var field=body.querySelector('[data-ld-range=target]');if(field)field.focus();return;}

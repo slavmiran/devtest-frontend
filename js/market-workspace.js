@@ -196,12 +196,11 @@
         const known = (value) => value != null && value !== '' && Number.isFinite(Number(value));
         const trustScore = owner.trust && known(owner.trust.score) ? Number(owner.trust.score) : null;
         const rel = trustScore != null ? trustScore : owner.reliability_index;
-        const karma = owner.karma;
         const rank = Number(owner.sprint_rank || owner.trust?.sprint_rank || sprintRank(owner.user_id) || 0);
-        const value = contract ? (known(karma) ? n(karma) : t('mwNew')) : (known(rel) ? n(rel, 0) + '%' : t('mwNew'));
-        const label = contract ? t('mwKarmaLabel') : t('mwTrustLabel');
-        return '<button type="button" class="mw-trust-pill' + (contract ? ' is-karma' : '') + '" data-mw-open-tab="owner" data-mw-key="' + e(key) + '" aria-label="' + e(label + ' · ' + value) + '">' +
-            '<span class="mw-trust-top">' + icon(contract ? 'karma' : 'shield', 12) + '<b>' + e(value) + '</b></span>' +
+        const value = known(rel) ? n(rel, 0) + '%' : t('mwNew');
+        const label = t('mwTrustLabel');
+        return '<button type="button" class="mw-trust-pill" data-mw-open-tab="owner" data-mw-key="' + e(key) + '" aria-label="' + e(label + ' · ' + value) + '">' +
+            '<span class="mw-trust-top">' + icon('shield', 12) + '<b>' + e(value) + '</b></span>' +
             '<span class="mw-trust-sub">' + (rank ? '<i class="mw-sprint-tag">#' + e(rank) + '</i>' : '') + '<span>' + e(label) + '</span></span>' +
             '</button>';
     }
@@ -247,7 +246,7 @@
         return '<div class="mw-access-row">' +
             '<button type="button" class="market-access-issue-chip" data-mk-access data-app="' + e(Number(row.app_id || row.id || 0)) + '" data-own="' + (isOwn ? '1' : '0') + '" data-user="' + e(username) + '" data-mode="' + e(mode) + '">' +
             icon(paidIssue ? 'alertTriangle' : 'lock', 12) + '<span>' + e(label) + '</span></button>' +
-            (!isOwn ? '<span class="mw-access-hint">' + e(t('mwAccessTapHelp')) + '</span>' : '') +
+            (!isOwn ? '<span class="mw-access-hint">' + e(t('mwAccessPausedTag')) + '</span>' : '') +
             '</div>';
     }
 
@@ -390,44 +389,52 @@
                 '<div class="mw-reward-tags">' + guardTag + countTag + '</div></div>';
         } else if (live) {
             const baseRows = [];
-            const installIcon = availableSources.has('keywords') ? 'search' : availableSources.has('web') ? 'globe' : 'link';
-            const installHtml = sortedSources.map((s) => {
-                const label = e(t(sourceKey(s)));
-                return s === 'link' ? '<span class="is-base-src">' + label + '</span>' : '<strong class="is-enh-src">' + label + '</strong>';
-            }).join('<i class="mw-src-slash" aria-hidden="true">/</i>');
+            const prioritySrc = o.preferred_track?.source && sortedSources.includes(o.preferred_track.source)
+                ? o.preferred_track.source
+                : (sortedSources.includes(o.source) ? o.source : sortedSources[0] || 'link');
+            const installIcon = prioritySrc === 'keywords' ? 'search' : prioritySrc === 'web' ? 'globe' : 'link';
+            const altSourceCount = Math.max(0, sortedSources.length - 1);
+            const hasExtraSources = sortedSources.length > 1;
+            const installInteractive = hasExtraSources ? ' data-mw-terms="' + e(row._key) + '" role="button" tabindex="0"' : '';
             baseRows.push(
-                '<div class="mw-base-row is-install">' +
+                '<div class="mw-base-row is-install' + (hasExtraSources ? ' is-clickable' : '') + '"' + installInteractive + '>' +
                 '<span class="mw-base-key">' + icon(installIcon, 13) + '<span>' + e(t('mwBaseInstall')) + '</span></span>' +
-                '<span class="mw-base-val">' + installHtml + '</span></div>'
+                '<span class="mw-base-val"><span>' + e(t(sourceKey(prioritySrc))) + '</span>' +
+                (altSourceCount > 0 ? '<span class="mw-alt-count">+' + e(altSourceCount) + '</span>' : '') + '</span></div>'
             );
             if (anyScenario) {
                 const scMeta = [];
+                if (hasScenario && scenario?.title) scMeta.push(scenario.title);
                 if (hasScenario && steps.length) scMeta.push(stepLabel(steps.length));
                 if (hasScenario && scenario?.proof_mode === 'video') scMeta.push(t('mwVideo'));
                 const scText = scMeta.length ? scMeta.join(' · ') : t('mwScenarioAvailable');
                 const scBonus = hasScenario && Number(scenario?.owner_bonus_bust) > 0
                     ? '<span class="mw-base-bonus">+' + e(n(scenario.owner_bonus_bust, 0)) + ' $BUST</span>'
                     : '';
+                const scenarioRoutesCount = new Set(liveOffers.filter((offer) => offer.scenario_enabled || offer.activity?.enabled).map((offer) => offer.campaign_id)).size;
+                const altScenarioCount = Math.max(0, scenarioRoutesCount - 1);
+                const scenarioInteractive = scenarioRoutesCount > 1 ? ' data-mw-terms="' + e(row._key) + '" role="button" tabindex="0"' : '';
                 baseRows.push(
-                    '<div class="mw-base-row is-scenario">' +
+                    '<div class="mw-base-row is-scenario' + (scenarioRoutesCount > 1 ? ' is-clickable' : '') + '"' + scenarioInteractive + '>' +
                     '<span class="mw-base-key">' + icon('scenario', 13) + '<span>' + e(t('mwBaseScenario')) + '</span></span>' +
-                    '<span class="mw-base-val"><strong>' + e(scText) + '</strong>' + scBonus + '</span></div>'
+                    '<span class="mw-base-val"><span>' + e(scText) + '</span>' + scBonus +
+                    (altScenarioCount > 0 ? '<span class="mw-alt-count">+' + e(altScenarioCount) + '</span>' : '') + '</span></div>'
                 );
             }
-            if (hasBridge) {
-                baseRows.push(
-                    '<div class="mw-base-row is-bridge" data-mw-bridge>' +
-                    '<span class="mw-bridge-dot" aria-hidden="true">' + icon('bridge', 13) + '</span>' +
-                    '<span class="mw-bridge-copy">' + e(t('mwClosedBridgePrefix')) + '<strong>' + e(t('mwClosedBridgeTerm')) + '</strong></span></div>'
-                );
-            }
-            wellBody = '<div class="mw-kpi-grid is-two-col">' +
+            const bridgeKpiCol = hasBridge
+                ? '<div class="mw-kpi-cell is-bridge" data-mw-bridge>' +
+                  '<span class="mw-kpi-eyebrow">' + e(t('mwBridgeKpiEyebrow')) + '</span>' +
+                  '<div class="mw-kpi-val is-text">' + icon('bridge', 13) + '<span>' + e(t('mwBridgeKpiVal')) + '</span></div>' +
+                  '<span class="mw-kpi-foot">' + e(t('mwBridgeKpiFoot')) + '</span></div>'
+                : '';
+            wellBody = '<div class="mw-kpi-grid ' + (hasBridge ? 'is-three-col' : 'is-two-col') + '">' +
                 '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwDurationLabel').split(' ')[0]) + '</span>' +
                 '<div class="mw-kpi-val">' + e(termMain) + '<small>' + e(termUnit) + '</small></div>' +
                 '<span class="mw-kpi-foot">' + e(termFoot) + '</span></div>' +
                 '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwReportsLabel')) + '</span>' +
                 '<div class="mw-kpi-val">' + e(reportVal) + '<small>' + e(reportUnit) + '</small></div>' +
-                '<span class="mw-kpi-foot">' + e(reportFoot) + '</span></div></div>' +
+                '<span class="mw-kpi-foot">' + e(reportFoot) + '</span></div>' +
+                bridgeKpiCol + '</div>' +
                 '<div class="mw-base-rows">' + baseRows.join('') + '</div>';
         } else {
             const col3 = '<div class="mw-kpi-cell"><span class="mw-kpi-eyebrow">' + e(t('mwRecruitShort')) + '</span>' +
@@ -465,12 +472,13 @@
         const statusNames = statuses.map((key) => t(statusKeys[key])).join(' · ');
 
         const closedProt = !live ? Math.max(0, Number(row.purchased_protection_days || 0)) : 0;
-        const closedSyncDay = !live ? Math.max(0, Number(row.google_sync_day || 0)) : 0;
+        const closedSynced = !live && Boolean(row.last_sync_date) && Number(row.google_sync_day) >= 1;
+        const closedSyncDay = closedSynced ? Number(row.google_sync_day) : 0;
         const iconBadgeHtml = live
             ? '<small class="mw-icon-badge is-live">' + e(row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') + '</small>'
             : (closedProt > 0
                 ? '<small class="mw-icon-badge is-prot">+' + e(closedProt) + icon('shield', 9) + '</small>'
-                : closedSyncDay > 0
+                : closedSynced
                     ? '<small class="mw-icon-badge is-sync">D' + e(closedSyncDay) + '</small>'
                     : '');
         const actObj = activityModel(row);
@@ -482,7 +490,7 @@
             const username = String(row.owner_username || owner.username || '').replace(/^@+/, '');
             const accMode = paidIssue ? 'paid_license' : accessModeForRow(row);
             actionsHtml = '<div class="mw-actions is-single"><button type="button" class="mw-btn-access-help" data-mk-access data-app="' + e(Number(row.app_id || row.id || 0)) + '" data-own="0" data-user="' + e(username) + '" data-mode="' + e(accMode) + '">' +
-                icon('lock', 14) + '<span>' + e(t('mwAccessBlockedBtn')) + '</span></button></div>';
+                icon(paidIssue ? 'alertTriangle' : 'lock', 14) + '<span>' + e(t('mwAccessHelpShort')) + '</span></button></div>';
         } else {
             const termsBtn = '<button type="button" class="lm-action mw-btn-terms" data-mw-terms="' + e(row._key) + '">' + e(t('mwTerms')) + '</button>';
             const ctaBtn = canAct
@@ -526,12 +534,13 @@
             : live ? (row.scoring?.tier ? 'Tier ' + row.scoring.tier : 'Live')
             : t('mwClosedTestShort');
         const closedProt = !live ? Math.max(0, Number(row.purchased_protection_days || 0)) : 0;
-        const closedSyncDay = !live ? Math.max(0, Number(row.google_sync_day || 0)) : 0;
+        const closedSynced = !live && Boolean(row.last_sync_date) && Number(row.google_sync_day) >= 1;
+        const closedSyncDay = closedSynced ? Number(row.google_sync_day) : 0;
         const iconBadgeHtml = live
             ? '<small class="mw-icon-badge is-live">' + e(row.scoring?.tier ? 'T' + row.scoring.tier : 'Live') + '</small>'
             : (closedProt > 0
                 ? '<small class="mw-icon-badge is-prot">+' + e(closedProt) + icon('shield', 9) + '</small>'
-                : closedSyncDay > 0
+                : closedSynced
                     ? '<small class="mw-icon-badge is-sync">D' + e(closedSyncDay) + '</small>'
                     : '');
         return '<article class="mw-card is-compact' + (row.has_access_issue ? ' is-access-issue' : '') + '" data-mw-card="' + e(row._key) + '">' +

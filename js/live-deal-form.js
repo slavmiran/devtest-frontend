@@ -22,18 +22,38 @@
   return ['count','interval'].includes(r.checkpoint_mode)?LiveCampaignDraft.checkpoints(days,r.checkpoint_count,r.checkpoint_mode==='interval'?r.checkpoint_interval:null):
    Array.from(new Set((opt.control_days||r.checkpoints||[1]).filter(function(d){return Number(d)<days;}).concat([days]))).sort(function(a,b){return a-b;});
  }
- function taskSummary(opt,value,name,side,shared) {
+ function taskSummary(opt,value,name,side,shared,sideKey) {
   if(!opt||!value.days)return '';
   const mode=value.review_mode||opt.review_mode||'off';
-  const daily=opt.market_phase==='live'?'mwLiveDaily':'mwDaily';
   const reports=calendar(opt,value.days);
+  const resolvedSide=sideKey||(side==='ldYourTask'?'target':'proposer');
+  const scenarioActive=hasScenario(opt,value);
+  const scTitle=opt.activity?.title||opt.name||t('mwScenario');
+  const scSteps=(opt.activity?.steps||[]).length;
+  const scBonus=Number(opt.activity?.owner_bonus_bust||0);
+  const imp=opt.impression;
+  let reviewRow='';
+  if(imp&&imp.mode&&imp.mode!=='off'){
+   const impBonus=Number(imp.bonus||0);
+   const impVal=imp.mode==='mutual'?t('mwReviewCommentMutual'):(impBonus>0?t('mwReviewCommentBonus',{n:impBonus}):t('mwReviewCommentOptional'));
+   reviewRow='<li class="mw-step-item"><span class="mw-step-idx">4</span><div><small>'+e(t('mwStepReview'))+'</small><b>'+e(impVal)+'</b></div></li>';
+  }else if(mode!=='off'&&opt.market_phase!=='live'){
+   reviewRow='<li class="mw-step-item"><span class="mw-step-idx">4</span><div><small>'+e(t('ldxReview'))+'</small><b>'+e(t('ldReview_'+mode))+'</b></div></li>';
+  }
+  const scStepNum=3;
+  const scenarioRow=scenarioActive
+   ?'<li class="mw-step-item"><span class="mw-step-idx">'+scStepNum+'</span><div><small>'+e(t('mwStepScenario'))+'</small><b>'+e(scTitle+(scSteps?' · '+scSteps:''))+(scBonus>0?' · +'+scBonus+' $BUST':'')+'</b></div>'+
+    '<button type="button" class="mw-step-view" data-mw-view="'+e(resolvedSide)+'">'+e(t('mwScenarioViewSteps'))+' ›</button></li>'
+   :'';
+  const daysStr=window.MarketWorkspace?MarketWorkspace.dayLabel(value.days):t('mwDays',{n:value.days});
+  const cpNodes=reports.map(function(day){return '<b>D'+day+'</b>';}).join('');
   return '<section class="ld-track-summary mw-side-task"><header><h4>'+e(t(side))+'</h4><strong class="notranslate">'+e(name||opt.name||t('lmProject'))+'</strong></header>'+
-   (shared?'':'<dl class="mw-task-facts"><div><dt>'+e(t('mwDurationLabel'))+'</dt><dd>'+e(window.MarketWorkspace?MarketWorkspace.dayLabel(value.days):t('mwDays',{n:value.days}))+'</dd></div>'+
-   '<div><dt>'+e(t('mwInstallMethod'))+'</dt><dd>'+e(src(value.source,opt.web_mode))+'</dd></div></dl>')+
-   '<div class="mw-report-days"><span>'+e(t('mwReportsLabel'))+'</span><div>'+reports.map(function(day){return '<b>D'+day+'</b>';}).join('')+'</div></div>'+
-   (opt.market_phase?'<small>'+e(t(daily))+'</small>':'')+
-   (hasScenario(opt,value)?LiveRouteUI.scenario(opt.activity,opt.campaign_id):'')+
-   (mode!=='off'&&opt.market_phase!=='live'?'<small>'+e(t('ldReview_'+mode))+'</small>':'')+(window.ProjectFeedback?ProjectFeedback.badge(opt.impression):'')+'</section>';
+   '<ol class="mw-step-route">'+
+   '<li class="mw-step-item"><span class="mw-step-idx">1</span><div><small>'+e(t('mwStepInstall'))+'</small><b>'+e(src(value.source,opt.web_mode))+'</b></div></li>'+
+   '<li class="mw-step-item"><span class="mw-step-idx">2</span><div class="mw-step-hold"><small>'+e(t('mwStepHold'))+'</small><b>'+e(daysStr)+'</b><div class="mw-report-days mw-report-inline">'+cpNodes+'</div></div></li>'+
+   scenarioRow+
+   reviewRow+
+   '</ol></section>';
  }
  function track(side,opt,value,label,pro,ours,selected,termState,routeChoices){
   if(!opt)return '<section class="ldx-track"><p class="lm-warning">'+e(t('ldNoMirror'))+'</p></section>';var mode=value.review_mode||opt.review_mode||'off',cp=calendar(opt,value.days);
