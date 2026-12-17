@@ -89,7 +89,7 @@
     <script src="./js/live-project-workspace.js?v=20261214-live-refine"></script>
     <script src="./js/live-project-metrics.js?v=20261214-live-refine"></script>
     <script src="./js/live-metrics-modal.js?v=20261124-economy-b"></script>
-    <script src="./ui/ui-projects.js?v=20261214-live-refine"></script>
+    <script src="./ui/ui-projects.js?v=20261217-a"></script>
     <script src="./js/project-activity-history.js?v=20261202-phase-sync"></script>
     <script src="./ui/ui-projects-moderation.js?v=20261124-economy-b"></script>
     <script src="./js/smart-top-bar.js?v=20261124-economy-b"></script>
@@ -224,6 +224,7 @@
     <link rel="stylesheet" href="./css/project-workspace.css?v=20261124-economy-b">
     <link rel="stylesheet" href="./css/market-storefront.css?v=20261212-market-offers">
     <link rel="stylesheet" href="./css/market-workspace.css?v=20261213-owner-dossier">
+    <link rel="stylesheet" href="./css/lf-ui-01.css?v=20261217-c">
     <link rel="stylesheet" href="./css/live-project-workspace.css?v=20261214-live-refine">
 </head>
 <body>
@@ -757,21 +758,21 @@
     </div>
 
     <!-- Bottom Navigation -->
-    <div class="bottom-nav">
-        <div class="nav-item active" onclick="switchTab('tests', this)">
-            <div class="nav-icon">📱<span id="nav-sync-tests" class="nav-sync-dot hidden"></span></div>
-            <div data-i18n="mwTasksNav">Задания</div>
-        </div>
-        <div class="nav-item" onclick="switchTab('projects', this)">
-            <div class="nav-icon">🚀<span id="nav-sync-projects" class="nav-sync-dot hidden"></span></div>
+    <div class="bottom-nav lf-bottom">
+        <button type="button" class="nav-item active" onclick="switchTab('tests', this)">
+            <div class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h4"/></svg><span id="nav-sync-tests" class="nav-sync-dot hidden"></span></div>
+            <div data-i18n="mwTasksNav">Активность</div>
+        </button>
+        <button type="button" class="nav-item" onclick="switchTab('projects', this)">
+            <div class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="nav-sync-projects" class="nav-sync-dot hidden"></span></div>
             <div data-i18n="mwProjectsNav">Проекты</div>
-        </div>
-        <div class="nav-item" onclick="switchTab('market', this)">
-            <div class="nav-icon">🌍<span id="nav-sync-market" class="nav-sync-dot hidden"></span></div>
+        </button>
+        <button type="button" class="nav-item" onclick="switchTab('market', this)">
+            <div class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l2-6h14l2 6M4 10v10h16V10M3 10c0 4 5 4 5 0 0 4 4 4 4 0 0 4 4 4 4 0 0 4 5 4 5 0M10 20v-5h4v5"/></svg><span id="nav-sync-market" class="nav-sync-dot hidden"></span></div>
             <div data-i18n="navMarket">Маркет</div>
-        </div>
+        </button>
         <button type="button" class="nav-item mw-community-nav" onclick="switchTab('community', this)">
-            <span class="nav-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c4 4 4 12 0 16-4-4-4-12 0-16Z"/></svg></span>
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg></span>
             <span data-i18n="mwCommunity">Сообщество</span>
         </button>
     </div>

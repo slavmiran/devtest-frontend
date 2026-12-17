@@ -5424,7 +5424,7 @@ function refreshAddProjectChooserTexts(overlay) {
 
     var sec1Header = overlay.querySelector('.add-project-chooser-section--closed .add-project-chooser-section-title');
     if (sec1Header) {
-        sec1Header.textContent = getProjectUiText('section_closed_testing', 'ЗАКРЫТОЕ ТЕСТИРОВАНИЕ (14 ДНЕЙ)');
+        sec1Header.textContent = getProjectUiText('lfLaunchClosed', 'ЗАКРЫТОЕ ТЕСТИРОВАНИЕ (14 ДНЕЙ)');
     }
 
     var sec2Header = overlay.querySelector('.add-project-chooser-section--growth .add-project-chooser-section-title');
@@ -5439,7 +5439,7 @@ function refreshAddProjectChooserTexts(overlay) {
         var mutualDesc = mutual.querySelector('.add-project-chooser-option-desc');
         if (mutualTitle) mutualTitle.textContent = getProjectUiText('addProjectChooserMutualTitle', 'Mutual exchange');
         if (mutualTag) mutualTag.textContent = getProjectUiText('addProjectChooserMutualTag', 'Free');
-        if (mutualDesc) mutualDesc.textContent = getProjectUiText('addProjectChooserMutualDesc', 'Test other apps and get tests in return.');
+        if (mutualDesc) mutualDesc.textContent = getProjectUiText('lfLaunchMutual', 'Test other apps and get tests in return.');
     }
 
     var privateOpt = overlay.querySelector('.add-project-chooser-option--private');
@@ -5452,7 +5452,7 @@ function refreshAddProjectChooserTexts(overlay) {
             privateTag.removeAttribute('data-i18n');
             privateTag.textContent = privateChooserPriceTag();
         }
-        if (privateDesc) privateDesc.textContent = getProjectUiText('addProjectChooserPrivateDesc', '12+ devices for 14 days without your involvement. Result guarantee.');
+        if (privateDesc) privateDesc.textContent = getProjectUiText('lfLaunchPrivate', '12+ devices for 14 days without your involvement. Result guarantee.');
     }
 
     var boostOpt = overlay.querySelector('.add-project-chooser-option--boost');
@@ -5462,7 +5462,7 @@ function refreshAddProjectChooserTexts(overlay) {
         var boostDesc = boostOpt.querySelector('.add-project-chooser-option-desc');
         if (boostTitle) boostTitle.textContent = getProjectUiText('promo_card_title', 'Продвижение в Google Play');
         if (boostBadge) boostBadge.hidden = true;
-        if (boostDesc) boostDesc.textContent = getProjectUiText('promo_card_desc', 'Привлекайте пользователей, улучшайте позиции и развивайте опубликованный проект.');
+        if (boostDesc) boostDesc.textContent = getProjectUiText('lfLaunchGrowth', 'Привлекайте пользователей, улучшайте позиции и развивайте опубликованный проект.');
     }
 }
 
@@ -5474,23 +5474,9 @@ function ensureAddProjectChooser() {
     }
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
 
-    var mutualIcon =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<polyline points="17 1 21 5 17 9"></polyline>' +
-            '<path d="M3 11V9a4 4 0 0 1 4-4h14"></path>' +
-            '<polyline points="7 23 3 19 7 15"></polyline>' +
-            '<path d="M21 13v2a4 4 0 0 1-4 4H3"></path>' +
-        '</svg>';
-    var privateIcon =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>' +
-            '<polyline points="9 12 11 14 15 10"></polyline>' +
-        '</svg>';
-    var trendingIcon =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>' +
-            '<polyline points="17 6 23 6 23 12"></polyline>' +
-        '</svg>';
+    var mutualIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-4-4m4 4-4 4M20 16H5l4-4m-4 4 4 4"/></svg>';
+    var privateIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM8 12l3 3 5-6"/></svg>';
+    var trendingIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M6 16l5-5 4 3 6-8"/></svg>';
     var chevron =
         '<svg class="add-project-chooser-option-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
             '<polyline points="9 18 15 12 9 6"></polyline>' +
@@ -5514,24 +5500,24 @@ function ensureAddProjectChooser() {
     div.innerHTML =
         '<div id="add-project-chooser-overlay" class="add-project-chooser-overlay" style="display:none;" data-chooser="v6" role="dialog" aria-modal="true">' +
             '<div class="add-project-chooser-card">' +
-                '<button type="button" class="add-project-chooser-close" data-i18n-aria-label="addProjectChooserClose" aria-label="">×</button>' +
+                '<button type="button" class="add-project-chooser-close" data-i18n-aria-label="addProjectChooserClose" aria-label=""><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h13"/></svg></button>' +
                 '<h3 class="add-project-chooser-title" data-i18n="addProjectChooserTitle"></h3>' +
+                '<p class="lf-launch-subtitle" data-i18n="lfLaunchHint">' + getProjectUiText('lfLaunchHint', 'Choose the current stage of your app') + '</p>' +
                 '<div class="add-project-chooser-content">' +
-                    '<section class="lc-community" data-live-community></section>' +
                     '<div class="add-project-chooser-section add-project-chooser-section--closed">' +
-                        '<div class="add-project-chooser-section-title" data-i18n="section_closed_testing">ЗАКРЫТОЕ ТЕСТИРОВАНИЕ (14 ДНЕЙ)</div>' +
+                        '<div class="add-project-chooser-section-title" data-i18n="lfLaunchClosed">ЗАКРЫТОЕ ТЕСТИРОВАНИЕ (14 ДНЕЙ)</div>' +
                         '<div class="add-project-chooser-options">' +
                             optionHtml(
                                 'mutual', mutualIcon,
                                 'addProjectChooserMutualTitle',
                                 'addProjectChooserMutualTag',
-                                'addProjectChooserMutualDesc'
+                                'lfLaunchMutual'
                             ) +
                             optionHtml(
                                 'private', privateIcon,
                                 'addProjectChooserPrivateTitle',
                                 'addProjectChooserPrivateTag',
-                                'addProjectChooserPrivateDesc',
+                                'lfLaunchPrivate',
                                 true
                             ) +
                         '</div>' +
@@ -5543,7 +5529,7 @@ function ensureAddProjectChooser() {
                                 'boost', trendingIcon,
                                 'promo_card_title',
                                 'promo_card_badge',
-                                'promo_card_desc'
+                                'lfLaunchGrowth'
                             ) +
                         '</div>' +
                     '</div>' +
@@ -5594,7 +5580,6 @@ function openAddProjectChooser() {
     if (!overlay) return;
     refreshAddProjectChooserTexts(overlay);
     overlay.style.display = 'flex';
-    if (window.LiveCommunity) LiveCommunity.mount(overlay.querySelector('[data-live-community]'),false);
     overlay.classList.remove('is-closing');
     requestAnimationFrame(function () { overlay.classList.add('is-open'); });
 }

@@ -1,5 +1,11 @@
 (function () {
     window.I18NEN = {
+  "lfLaunchClosed": "Closed testing",
+  "lfLaunchHint": "Choose the current stage of your app",
+  "lfLaunchMutual": "Free participation. Test other developers’ apps and receive testing in return.",
+  "lfLaunchPrivate": "Closed testing organized without your daily involvement.",
+  "lfLaunchGrowth": "LIVE · Published app. Reach more users, develop search visibility, analyze performance and use community features.",
+
             qaReplayHint: "Replay starts a new attempt for the selected participation. Other projects and history are kept. Refresh fixture dates separately; hiding Market projects does not stop timers.",
             qaAction_tier: "🏅 Tier change · VLC",
             qaReachedDay: "Reached D{n}.", qaBufferReleased: "The tester received the {n} $BUST start buffer.", qaHistoryPreserved: "The previous attempt remains in history.", qaReceipt: "Technical receipt",
@@ -6301,7 +6307,7 @@ Object.assign(window.I18NEN, {
     "mwYourProject": "Your project"
 });
 
-Object.assign(window.I18NEN, {mwCommunityPulse:"Community Pulse",mwTasksNav:"Tasks",mwProjectsNav:"Projects",mwContractsMode:"Contracts"});
+Object.assign(window.I18NEN, {mwCommunityPulse:"Community Pulse",mwTasksNav:"Activity",mwProjectsNav:"Projects",mwContractsMode:"Contracts"});
 
 Object.assign(window.I18NEN, {mwDurationLabel:"Retention period",mwInstallMethod:"Installation method",mwLink:"By link",mwWeb:"Web search",mwKeywords:"Google Play keys"});
 

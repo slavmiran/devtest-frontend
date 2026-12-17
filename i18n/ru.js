@@ -1,5 +1,11 @@
 (function () {
     window.I18NRU = {
+  "lfLaunchClosed": "Закрытое тестирование",
+  "lfLaunchHint": "Выберите текущую стадию вашего приложения",
+  "lfLaunchMutual": "Бесплатное участие. Тестируйте приложения других разработчиков и получайте тестирование взамен.",
+  "lfLaunchPrivate": "Организация закрытого тестирования без вашего ежедневного участия.",
+  "lfLaunchGrowth": "LIVE · Опубликованное приложение. Привлекайте аудиторию, развивайте поисковую видимость, анализируйте показатели и используйте возможности сообщества.",
+
             qaReplayHint: "Повтор создаёт новую попытку выбранного участия. Другие проекты и история сохраняются. Даты можно освежать отдельно; скрытие Маркета не останавливает таймеры.",
             qaAction_tier: "🏅 Смена лиги · VLC",
             qaReachedDay: "Достигнут D{n}.", qaBufferReleased: "Буфер {n} $BUST зачислен тестеру.", qaHistoryPreserved: "Предыдущая попытка сохранена в истории.", qaReceipt: "Техническая квитанция",
@@ -6317,7 +6323,7 @@ Object.assign(window.I18NRU, {
     "mwYourProject": "Ваш проект"
 });
 
-Object.assign(window.I18NRU, {mwCommunityPulse:"Пульс сообщества",mwTasksNav:"Задания",mwProjectsNav:"Проекты",mwContractsMode:"Контракты"});
+Object.assign(window.I18NRU, {mwCommunityPulse:"Пульс сообщества",mwTasksNav:"Активность",mwProjectsNav:"Проекты",mwContractsMode:"Контракты"});
 
 Object.assign(window.I18NRU, {mwDurationLabel:"Срок удержания",mwInstallMethod:"Способ установки",mwLink:"По ссылке",mwWeb:"Веб-поиск",mwKeywords:"Ключи Google Play"});
 
