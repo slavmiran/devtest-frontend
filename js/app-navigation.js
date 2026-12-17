@@ -191,7 +191,7 @@
             return true;
         }
 
-        if (window.LiveProjectWorkspace?.closeActive()) {
+        if (window.LFProjectSpace?.back() || window.LiveProjectWorkspace?.closeActive()) {
             scheduleTelegramBackSync();
             return true;
         }

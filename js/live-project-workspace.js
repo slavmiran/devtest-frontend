@@ -82,6 +82,7 @@
         sync(card, project);
     }
     function sync(card, project = projectOf(Number(card.id.replace('project-card-', '')))) {
+        window.LFProjectSpace?.projectUpdated(project);
         const selected = card.dataset.lwsArea || '';
         card.querySelectorAll('[data-lws-open]').forEach(button => {
             button.setAttribute('aria-expanded', String(button.dataset.lwsOpen === selected));
@@ -110,6 +111,7 @@
     function open(id, area) {
         const card = cardOf(id);
         if (!card?.classList.contains('lws-card') || area && !areas.includes(area)) return false;
+        if (area) window.LFProjectSpace?.reveal(Number(id), area);
         card.dataset.lwsArea = area;
         if (area === 'team') mountTeam(card);
         if (area === 'results') mountResults(card, projectOf(Number(id)));
