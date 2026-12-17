@@ -1,0 +1,145 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/moska/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const root = path.resolve(__dirname,'..');
+const origin = 'http://fixture.local';
+const shots = process.env.LF_TEST_ARTIFACTS;
+if (shots) fs.mkdirSync(shots,{recursive:true});
+const live = id => ({app_id:id, name:id===71?'Habit Flow':'AI Assistant', phase:'live', status:'completed',
+    is_visible:true, feedback_new_count:id===71?3:0, testers:[], live_metrics:{source:'devtesthub_live', as_of:new Date().toISOString(), boundary_available:true,
+        market:{market_score:id===71?742:0}, health_score:id===71?81:null, active_users:id===71?24:0,
+        installs:{total:18, daily_7d:id===71?[1,2,1,3,2,5,4]:null}, reviews:{total:0}, keywords:[]}});
+const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active', mode:'mutual',
+    created_at:new Date().toISOString(), google_sync_day:3, limit_mutual:12,testers:[]};
+
+(async () => {
+    const browser = await chromium.launch({channel:'chrome'});
+    try {
+        const page = await browser.newPage({viewport:{width:390,height:860},reducedMotion:'reduce'});
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        let projects = [];
+        let mode = 'pending';
+        let pending = false;
+        const preview = {id:'test-request', state:'preview', package_name:'test.app',passport:{title:'AI Assistant',summary:'An app for notes'}};
+        await page.addInitScript(base => {
+            localStorage.setItem('hideDeleteReminder','true');
+            window.__API_BASE__ = base + '/api';
+            window.Telegram = {WebApp:{initData:'signed-fixture',
+                initDataUnsafe:{user:{id:880,language_code:'ru',username:'test_user',first_name:'Developer'}},
+                themeParams:{},colorScheme:'dark',expand(){},ready(){},onEvent(){},offEvent(){},
+                HapticFeedback:{selectionChanged(){},impactOccurred(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};
+        },origin);
+        await page.route('**/*', route => {
+            const url = new URL(route.request().url());
+            const p = url.pathname;
+            if (url.origin !== origin) return route.fulfill({contentType:'application/javascript',body:''});
+            if (p === '/api/users/me/profile/sync') return route.fulfill({json:{status:'success',user_id:880,username:'test_user',interface_language:'ru'}});
+            if (p === '/api/projects/880') return route.fulfill({json:{status:'success',projects}});
+            if (p.endsWith('/campaigns')) return route.fulfill({json:{status:'success',campaigns:[],
+                project_control:{pool_available:2450, parameters:{},policy:{mode:'free'}},pace:{mode:'free',accepting:true}}});
+            if (p.endsWith('/live-ownership/preview')) return route.fulfill({json:{status:'success',result:preview}});
+            if (p.endsWith('/live-ownership/test-request/confirm')) {
+                if (mode==='pending') {pending=true;return route.fulfill({json:{status:'success',result:{state:'admin_pending'}}});}
+                projects.push(live(72));
+                return route.fulfill({json:{status:'success',result:{app_id:72}}});
+            }
+            if (p.endsWith('/live-ownership')) return route.fulfill({json:{status:'success',result:{requests:pending?[{...preview,state:'admin_pending'}]:[]}}});
+            if (p.startsWith('/api/')) return route.fulfill({json:{status:'success',items:[]}});
+            const file = path.resolve(root,'.'+(p==='/'?'/index.html':decodeURIComponent(p)));
+            const types={'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml'};
+            return fs.existsSync(file)?route.fulfill({contentType:types[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)}):route.fulfill({status:404});
+        });
+        const shot = async name => {
+            assert(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth));
+            if (shots) await page.screenshot({path:path.join(shots,name+'.png'),fullPage:false});
+        };
+        await page.goto(origin);
+        await page.waitForFunction(() => window.currentUser?.username==='test_user');
+        await page.locator('.lf-bottom [data-i18n="mwProjectsNav"]').click();
+        assert.match(await page.locator('.lf-bottom [data-i18n="mwTasksNav"]').innerText(),/Активность/);
+        await page.locator('.lf-empty-cta').waitFor();
+        await shot('02-empty');
+        await page.locator('.lf-empty-cta').click();
+        await page.locator('#add-project-chooser-overlay.is-open').waitFor();
+        assert.equal(await page.locator('#add-project-chooser-overlay [data-live-community]').count(),0);
+        await shot('03-format');
+        const submit = async () => {
+            await page.locator('.add-project-chooser-option--boost').click();
+            await page.locator('[data-la-link]').fill('com.test.example');
+            await page.locator('[data-la="preview"]').click();
+            await page.locator('[data-la="confirm"]').click();
+        };
+        await submit();
+        await page.locator('.la-pending-view').waitFor();
+        assert.equal(await page.locator('#lf-project-space:visible').count(),0);
+        await page.locator('[data-la="close-pending"]').click();
+        await page.keyboard.press('Escape');
+        pending = false;
+        projects = [live(71),closed];
+        await page.evaluate(() => loadProjects(false,true));
+        const row = page.locator('#project-card-71 .pp-row-main');
+        await row.waitFor();
+        await shot('01-list');
+        await page.locator('#project-card-73 .pp-row-main').click();
+        assert(await page.locator('#project-card-73').evaluate(card => card.classList.contains('pp-row-open')));
+        await page.locator('#project-card-73 .pp-row-main').click();
+        await row.click();
+        await page.locator('.lf-graph').waitFor();
+        await shot('06-active');
+        await page.locator('[data-lf-action="review-queue"]').click();
+        await page.locator('#project-feedback-modal.active').waitFor();
+        await page.evaluate(() => handleAppBack({source:'telegram'}));
+        await page.locator('[data-lf-tab="manage"]').click();
+        await shot('07-manage');
+        await page.locator('[data-lf-action="cooperation"]').click();
+        await page.locator('#project-card-71 [data-live-campaigns]').waitFor();
+        await page.locator('[data-lf-action="exit-detail"]').click();
+        await page.locator('[data-lf-action="publication"]').click();
+        await page.locator('#settings-drawer-71.active').waitFor();
+        await page.locator('[data-lf-action="exit-detail"]').click();
+        await page.locator('[data-lf-tab="tasks"]').click();
+        await page.locator('[data-lf-action="results"]').click();
+        await page.locator('#project-card-71 .pc-results-block-slot').waitFor();
+        await page.locator('[data-lf-action="exit-detail"]').click();
+        await page.locator('[data-lf-tab="overview"]').click();
+        await page.locator('[data-lf-action="widgets"]').click();
+        await page.locator('[data-lf-widget="pulse"]').uncheck();
+        await page.locator('[data-lf-widget="resources"]').uncheck();
+        assert(await page.locator('[data-lf-action="review-queue"]').isVisible());
+        await page.locator('[data-lf-action="widgets"]').focus();
+        await page.keyboard.press('Escape');
+        await row.click({timeout:4000});
+        assert.equal(await page.locator('.lf-graph').count(),0);
+        await page.locator('[data-lf-action="widgets"]').click();
+        await page.locator('[data-lf-action="reset"]').click();
+        await page.locator('.lf-graph').waitFor();
+        await page.keyboard.press('Escape');
+        mode = 'success';
+        await page.locator('#pipeline-header .pp-add:visible').click();
+        await submit();
+        await page.locator('.lf-welcome').waitFor();
+        await shot('04-welcome');
+        await page.locator('[data-lf-action="continue"]').click();
+        await page.locator('[data-lf-action="hide"]').waitFor();
+        await shot('05-new');
+        await page.locator('[data-lf-switch]').selectOption('71');
+        await page.locator('.lf-graph').waitFor();
+        assert.match(await page.locator('.lf-kpis').innerText(),/742/);
+        await page.locator('[data-lf-switch]').selectOption('72');
+        assert.equal(await page.locator('.lf-graph').count(),0);
+        await page.locator('[data-lf-action="settings"]').click();
+        await page.locator('.lf-settings [data-lf-action="intro"]').click();
+        await page.locator('[data-lf-action="skip"]').click();
+        assert.equal(await page.locator('[data-lf-action="hide"]').count(),0);
+        await page.locator('[data-lf-action="back"]').click();
+        await page.locator('#pipeline-track-expanded [data-phase="live"]').click();
+        await row.click();
+        await page.locator('[data-lf-action="back"]').click();
+        assert.equal(await page.locator('#pipeline-track-expanded [data-phase="live"]').getAttribute('aria-pressed'),'true');
+        assert(await page.locator('#project-card-73').isHidden());
+        assert.deepEqual(errors,[]);
+        console.log('LF-UI-01: empty, launch, pending, activation, navigation, results, widgets and project switch passed.');
+    } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode=1; });

@@ -258,6 +258,7 @@ async function handleModerationRequestLive(projectId, event) {
 
             // Full re-render to move card to live section
             if (window.renderProjects) window.renderProjects(true);
+            if (document.querySelector('#tab-projects.active')) window.LFProjectSpace?.openWelcome(projectId);
 
         } else {
             // ❌ 400 / backend error: show inline error

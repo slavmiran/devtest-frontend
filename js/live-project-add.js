@@ -371,7 +371,12 @@
     if (value.app_id) {
       clearTimer();
       body('<p>' + e(t('laVerified')) + '</p>');
-      if (window.loadData) loadData();
+      var completedLayer = layer;
+      var completedMaster = master;
+      if (window.LFProjectSpace && await window.LFProjectSpace.verified(value.app_id)) {
+        if (completedLayer && completedLayer.isConnected) U.close(completedLayer);
+        if (completedMaster && completedMaster.isConnected) U.close(completedMaster);
+      } else if (window.loadData) loadData();
       mount();
       window.dispatchEvent(new CustomEvent('live-market:changed'));
     } else if (value.state === 'admin_pending') {

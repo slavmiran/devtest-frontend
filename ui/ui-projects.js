@@ -5553,6 +5553,17 @@ function ensureAddProjectChooser() {
         if (event.target === overlay) closeAddProjectChooser();
     });
     overlay.querySelector('.add-project-chooser-close').addEventListener('click', closeAddProjectChooser);
+    overlay.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeAddProjectChooser();
+        } else if (event.key === 'Tab') {
+            var controls = overlay.querySelectorAll('button:not(:disabled)');
+            var first = controls[0], last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+    });
     overlay.querySelector('.add-project-chooser-option--mutual').addEventListener('click', function () {
         closeAddProjectChooser(function () { openModal(); });
     });
@@ -5579,9 +5590,13 @@ function openAddProjectChooser() {
     var overlay = ensureAddProjectChooser();
     if (!overlay) return;
     refreshAddProjectChooserTexts(overlay);
+    overlay._lfTrigger = document.activeElement;
     overlay.style.display = 'flex';
     overlay.classList.remove('is-closing');
-    requestAnimationFrame(function () { overlay.classList.add('is-open'); });
+    requestAnimationFrame(function () {
+        overlay.classList.add('is-open');
+        overlay.querySelector('.add-project-chooser-close').focus({preventScroll:true});
+    });
 }
 window.openAddProjectChooser = openAddProjectChooser;
 
@@ -5598,6 +5613,7 @@ function closeAddProjectChooser(afterClose) {
         overlay.style.display = 'none';
         overlay.classList.remove('is-closing');
         if (typeof afterClose === 'function') afterClose();
+        else if (overlay._lfTrigger?.isConnected) overlay._lfTrigger.focus({preventScroll:true});
     }, 180);
 }
 window.closeAddProjectChooser = closeAddProjectChooser;

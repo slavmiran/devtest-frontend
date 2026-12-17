@@ -70,7 +70,8 @@
     }
     function statusText(project) {
         const status = window.LiveProjectControl?.status(project, project.live_pace, project.live_campaign_rows);
-        if (status && !status.skeleton) return t(status.key, status.vars);
+        if (status && !status.skeleton) return t(status.key === 'lpcStatusOpen' ? 'lwsIntakeOpen' : status.key, status.vars)
+            .replace(/^[\p{Extended_Pictographic}\p{Variation_Selector}\s]+/u, '');
         return project.is_accepting_new_testers === true ? t('lwsIntakeEnabled') : t('lwsIntakeUnknown');
     }
     function row(title, description, glyph, action, disabled = false) {
@@ -85,11 +86,89 @@
             menus[tab].map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, future.has(key))).join('') +
             '</section>';
     }
-    function overview(project) {
-        return '<section class="lf-section">' + row(t('lf_pulse'), t('lf_pulse_desc'), 'activity', 'pulse') +
-            row(t('lf_search'), t('lfNoMeasurements'), 'search', 'search') + '</section>';
+    const widgetsDefault = ['pulse','resources','search'];
+
+    function storageKey() {
+        return 'dth.live.overview.v1:' + selected.actor + ':' + selected.id;
     }
-    function ensureShell(tab) {
+    function preferences() {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(storageKey())) || {}; } catch (_) {}
+        return {
+            steps: saved.steps === true,
+            widgets: Array.isArray(saved.widgets) ? [...new Set(saved.widgets.filter(key => widgetsDefault.includes(key)))] : widgetsDefault.slice()
+        };
+    }
+    function save() {
+        if (selected.actor !== 'guest') {
+            try { localStorage.setItem(storageKey(), JSON.stringify(selected.prefs)); } catch (_) {}
+        }
+    }
+    function welcome() {
+        const items = [['chart','Growth'],['users','Cooperation'],['tasks','Scenario'],['activity','Analytics'],['spark','Intelligence']];
+        return '<section class="lf-section lf-welcome"><div class="lf-welcome-status">' + icon('check') +
+            '<h3>' + e(t('lfPassportReady')) + '</h3><p>' + e(t('lfPassportIntro')) + '</p></div><h2>' +
+            e(t('lfDevelop')) + '</h2>' + items.map(([glyph,key]) => '<div class="lf-row">' + icon(glyph) +
+                '<span><strong>' + e(t('lfWelcome'+key)) + '</strong><small>' + e(t('lfWelcome'+key+'Desc')) +
+                '</small></span></div>').join('') + '<button type="button" class="lf-empty-cta" data-lf-action="continue">' +
+            e(t('lfOpenLive')) + ' →</button><button type="button" class="lf-skip" data-lf-action="skip">' + e(t('lfSkip')) + '</button></section>';
+    }
+    function pulse(project) {
+        const values = project.live_metrics?.installs?.daily_7d;
+        const title = '<div class="lf-between"><button class="lf-link lf-widget-heading" data-lf-action="pulse" type="button">' +
+            e(t('lf_pulse')) + '</button><small>' + e(t('lfSevenDays')) + '</small></div>';
+        if (!Array.isArray(values) || values.length !== 7 || !values.every(n => Number.isInteger(n) && n >= 0)) {
+            return '<section class="lf-section">' + title + '<p>' + e(t('lfCollecting')) + '</p></section>';
+        }
+        const max = Math.max(1,...values);
+        const points = values.map((n,i) => (i*60) + ',' + (95-78*n/max)).join(' ');
+        return '<section class="lf-section">' + title + '<p>' + e(t('lfObserved',{n:number(values.reduce((a,b) => a+b,0))})) +
+            '</p><svg class="lf-graph" viewBox="0 0 360 105" preserveAspectRatio="none" role="img" aria-label="' +
+            e(t('lwsGraph',{values:values.join(', ')})) + '"><path d="M0 96H360 M0 48H360"/><polygon points="0,105 ' +
+            points + ' 360,105"/><polyline points="' + points + '"/></svg></section>';
+    }
+    function widgetSettings(widgets) {
+        const labels = {pulse:'lf_pulse',resources:'lfResources',search:'lf_search'};
+        return '<div class="lf-widget-settings"><p>' + e(t('lfWidgetHint')) + '</p>' +
+            widgetsDefault.map(key => '<label><input type="checkbox" data-lf-widget="' + key + '"' +
+                (widgets.includes(key) ? ' checked' : '') + '> ' + e(t(labels[key])) + '</label>').join('') +
+            widgets.map((key,i) => '<div class="lf-between">' + e(t(labels[key])) + '<span>' +
+                '<button type="button" class="lf-icon-button" data-lf-action="up-' + key + '" aria-label="' +
+                e(t('lfMoveUp',{name:t(labels[key])})) + '"' + (i===0 ? ' disabled' : '') + '>↑</button>' +
+                '<button type="button" class="lf-icon-button" data-lf-action="down-' + key + '" aria-label="' +
+                e(t('lfMoveDown',{name:t(labels[key])})) + '"' + (i===widgets.length-1 ? ' disabled' : '') + '>↓</button></span></div>').join('') +
+            '<button type="button" class="lf-link" data-lf-action="reset">' + e(t('lfResetWidgets')) + '</button></div>';
+    }
+    function overview(project) {
+        const {steps,widgets} = selected.prefs;
+        const pool = project.live_project_control?.pool_available;
+        const first = steps ? '<section class="lf-section"><div class="lf-between"><h3>' + e(t('lfFirstSteps')) +
+            '</h3><button type="button" class="lf-link" data-lf-action="hide">' + e(t('lfHide')) + '</button></div>' +
+            row(t('lfFirstCooperation'),'','repeat','cooperation') + row(t('lfFirstSearch'),'','search','search') +
+            row(t('lfFirstTask'),'','tasks','create-task') + row(t('lfFirstGrowth'),'','spark','growth') +
+            '<button type="button" class="lf-link" data-lf-action="intro">' + e(t('lfHow')) + '</button></section>' : '';
+        const blocks = {
+            pulse: () => pulse(project),
+            resources: () => '<section class="lf-section lf-resources"><div><small>' + e(t('lfNewPeople')) +
+                '</small><strong>—</strong></div><div><small>' + e(t('lfPool')) + '</small><strong>' +
+                number(pool) + (pool == null ? '' : ' <small>BUST</small>') + '</strong></div></section>',
+            search: () => '<section class="lf-section">' + row(t('lf_search'),t('lfNoMeasurements'),'search','search') + '</section>'
+        };
+        // The dashboard counts app_feedback rows in actionable statuses; photo views and unread badges are separate.
+        const count = Number(project.feedback_new_count);
+        const plural = new Intl.PluralRules(window.lang === 'en' ? 'en' : 'ru').select(count);
+        const queue = count > 0
+            ? row(t('lfReviewQueue_' + plural,{n:number(count)}),'','inbox','review-queue') : '';
+        const queueIndex = widgets.includes('resources') ? widgets.indexOf('resources') + 1 :
+            widgets.includes('search') ? widgets.indexOf('search') : widgets.length;
+        const blocksWithQueue = widgets.map(key => blocks[key]());
+        blocksWithQueue.splice(queueIndex,0,queue);
+        return first + '<div class="lf-between lf-overview-title"><h3>' + e(t('lfMyOverview')) +
+            '</h3><button type="button" class="lf-link" data-lf-action="widgets" aria-expanded="' + !!selected.editing + '">' +
+            icon('sliders') + e(t(selected.editing?'lfDone':'lfWidgets')) + '</button></div>' +
+            (selected.editing ? widgetSettings(widgets) : '') + blocksWithQueue.join('');
+    }
+    function ensureShell() {
         if (shell?.isConnected) return;
         shell = document.createElement('section');
         shell.className = 'lf-space';
@@ -98,17 +177,22 @@
         document.getElementById('projects-list').before(shell);
         shell.addEventListener('click', clicked);
         shell.addEventListener('change', changed);
+        shell.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.defaultPrevented && back()) event.preventDefault();
+        });
     }
     function projectHeader(project) {
         const projects = live();
         const options = projects.map(p => '<option value="' + idOf(p) + '"' +
             (idOf(p) === selected.id ? ' selected' : '') + '>' + e(nameOf(p)) + '</option>').join('');
+        const status = window.LiveProjectControl?.status(project,project.live_pace,project.live_campaign_rows);
+        const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
         return '<header class="lf-project-head"><button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button>' + avatar(project) + '<div class="lf-title">' +
             (projects.length > 1 ? '<label class="lf-picker"><span>' + e(nameOf(project)) + '</span>' + icon('down') +
                 '<select data-lf-switch aria-label="' + e(t('lfSwitch')) + '">' + options + '</select></label>' :
                 '<strong>' + e(nameOf(project)) + '</strong>') +
-            '<small>LIVE · Google Play</small><small class="lf-status" data-lf-status>' + e(statusText(project)) + '</small></div>' +
+            '<small>LIVE · Google Play</small><small class="lf-status' + tone + '" data-lf-status>' + e(statusText(project)) + '</small></div>' +
             '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + icon('settings') + '</button></header>';
     }
     function projectNav(project) {
@@ -128,16 +212,19 @@
         const project = live().find(p => idOf(p) === selected.id);
         if (!project) return;
         const tab = document.getElementById('tab-projects');
-        ensureShell(tab);
+        ensureShell();
         const settings = selected.settings ? '<div class="lf-settings">' +
-            row(t('lfProjectSettings'), '', 'settings', 'publication') + '</div>' : '';
+            row(t('lfProjectSettings'), '', 'settings', 'publication') +
+            row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</div>' : '';
         const content = selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
-            icon('back') + e(t('lfBackSection')) + '</button>' :
+            icon('back') + e(t('lfBackSection')) + '</button>' +
+            (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
+                '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
             selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab);
-        const markup = projectHeader(project) + settings + projectNav(project) + content;
+        const markup = projectHeader(project) + settings + (selected.welcome ? welcome() : projectNav(project) + content);
         if (shell._lfMarkup !== markup) {
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
-            const target = focused && ['lfAction', 'lfTab', 'lfSwitch'].find(key => key in focused.dataset);
+            const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);
             const priorValue = target == null ? null : focused.dataset[target];
             shell.innerHTML = markup;
             shell._lfMarkup = markup;
@@ -146,7 +233,8 @@
         }
         shell.hidden = false;
         tab.classList.add('lf-open');
-        tab.classList.toggle('lf-legacy', !!selected.legacy);
+        tab.classList.toggle('lf-legacy', !!selected.legacy && selected.legacy !== 'search');
+        tab.classList.toggle('lf-old-dashboard', selected.legacy === 'dashboard');
         const card = cardOf(selected.id);
         tab.querySelectorAll('.lf-selected').forEach(node => { if (node !== card) node.classList.remove('lf-selected'); });
         card?.classList.toggle('lf-selected', !!selected.legacy);
@@ -154,14 +242,15 @@
     function schedule() {
         if (!paintFrame) paintFrame = requestAnimationFrame(paint);
     }
-    function open(value, trigger) {
+    function open(value, trigger, welcome = false) {
         const id = Number(value);
         if (!document.querySelector('#tab-projects #projects-list') || !live().some(p => idOf(p) === id)) return false;
         if (!selected || account() !== selected.actor) {
             origin = trigger;
             restoreScroll = window.scrollY;
         }
-        selected = {actor:account(), id, tab:'overview', legacy:''};
+        selected = {actor:account(), id, tab:'overview', legacy:'', welcome};
+        selected.prefs = preferences();
         paint();
         window.scrollTo(0, 0);
         shell.querySelector('[data-lf-action="back"]')?.focus({preventScroll:true});
@@ -170,7 +259,9 @@
     }
     function exitDetail() {
         if (!selected?.legacy) return false;
+        const area = selected.legacy;
         selected.legacy = '';
+        if (area !== 'search') window.LiveProjectWorkspace?.open(selected.id, '');
         paint();
         window.scrollTo(0, 0);
         shell.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
@@ -179,10 +270,12 @@
     function back() {
         if (!selected || !document.querySelector('#tab-projects.active')) return false;
         if (exitDetail()) return true;
+        if (selected.welcome) { finish(false); return true; }
         const id = selected.id;
+        window.LiveProjectWorkspace?.open(id, '');
         selected = null;
         shell.hidden = true;
-        document.getElementById('tab-projects').classList.remove('lf-open','lf-legacy');
+        document.getElementById('tab-projects').classList.remove('lf-open','lf-legacy','lf-old-dashboard');
         document.querySelectorAll('#tab-projects .lf-selected').forEach(node => node.classList.remove('lf-selected'));
         const trigger = origin?.isConnected ? origin : cardOf(id)?.querySelector('.pp-row-main');
         trigger?.focus({preventScroll:true});
@@ -201,11 +294,11 @@
         selected.legacy = area;
         paint();
         if (!window.LiveProjectWorkspace?.open(id, area)) return;
-        if (key === 'history') window.pcSelectSpecialTabAndExpand?.(id, 'history');
+        if (key === 'history') window.pcSetActivityMode?.(id, 'history');
         if (key === 'bridge') window.LiveCampaigns?.activate(id).then(() => {
             if (selected?.id !== id || selected.legacy !== area) return;
-            const target = cardOf(id)?.querySelector('.lc-bridge');
-            if (target?.tagName === 'DETAILS') target.open = true;
+            const target = cardOf(id)?.querySelector('.is-bridge-card details');
+            if (target) target.open = true;
         });
     }
     function clicked(event) {
@@ -222,6 +315,31 @@
         const id = selected.id;
         if (action === 'back') { if (selected.legacy) exitDetail(); back(); }
         else if (action === 'exit-detail') exitDetail();
+        else if (action === 'continue' || action === 'skip') finish(action === 'continue');
+        else if (action === 'intro') { selected.settings = false; selected.welcome = true; paint(); }
+        else if (action === 'hide') { selected.prefs.steps = false; save(); paint(); }
+        else if (action === 'widgets') { selected.editing = !selected.editing; paint(); }
+        else if (action === 'reset') { selected.prefs.widgets = widgetsDefault.slice(); save(); paint(); }
+        else if (action?.startsWith('up-') || action?.startsWith('down-')) {
+            const [direction, widget] = action.split('-');
+            const items = selected.prefs.widgets;
+            const index = items.indexOf(widget);
+            const other = index + (direction === 'up' ? -1 : 1);
+            if (index >= 0 && other >= 0 && other < items.length) {
+                [items[index],items[other]] = [items[other],items[index]];
+                save(); paint();
+            }
+        }
+        else if (action === 'legacy') {
+            selected.settings = false;
+            selected.legacy = 'dashboard';
+            paint();
+            const card = cardOf(id);
+            if (card?.classList.contains('card-collapsed')) card.querySelector('[data-lws-analytics-toggle],[data-lws-fold]')?.click();
+        }
+        else if (action === 'search') { selected.tab = 'analytics'; selected.legacy = 'search'; paint(); }
+        else if (action === 'create-task') window.LiveGuidance?.run(id, 'scenario');
+        else if (action === 'growth') { selected.tab = 'intelligence'; paint(); }
         else if (action === 'settings') { selected.settings = !selected.settings; paint(); }
         else if (action === 'publication') {
             selected.settings = false;
@@ -230,13 +348,28 @@
         } else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);
         else if (action === 'feedback') window.openProjectResultsFeedback?.(id);
+        else if (action === 'review-queue') window.openProjectFeedback?.(id, false, {preferUnprocessed:true});
         else if (action === 'flow') window.LiveCampaigns?.openPace(id, button);
         else if (['partners','contractors','history'].includes(action)) detail('team', action);
         else if (action === 'results') detail('results', action);
         else if (['cooperation','bridge','contracts','campaigns','assignments'].includes(action)) detail('campaigns', action);
     }
+    function finish(steps) {
+        selected.welcome = false;
+        selected.tab = 'overview';
+        selected.prefs.steps = steps;
+        save(); paint();
+        window.scrollTo(0,0);
+        shell.querySelector('[data-lf-tab="overview"]')?.focus({preventScroll:true});
+    }
     function changed(event) {
         if (event.target.matches('[data-lf-switch]')) open(event.target.value);
+        const key = event.target.dataset.lfWidget;
+        if (widgetsDefault.includes(key)) {
+            const widgets = selected.prefs.widgets;
+            selected.prefs.widgets = event.target.checked ? [...new Set([...widgets,key])] : widgets.filter(widget => widget !== key);
+            save(); paint();
+        }
     }
     function decorateRow(card, rowNode, project, phase) {
         const label = rowNode.querySelector('.pp-row-copy small');
@@ -266,7 +399,7 @@
         if (selected && selected.actor !== account()) {
             selected = null;
             shell.hidden = true;
-            tab.classList.remove('lf-open','lf-legacy');
+            tab.classList.remove('lf-open','lf-legacy','lf-old-dashboard');
         }
         if (selected && !live().some(p => idOf(p) === selected.id)) back();
         if (selected) schedule();
@@ -277,5 +410,12 @@
     window.addEventListener('live-campaigns:data', event => {
         if (selected?.id === event.detail.appId) schedule();
     });
-    window.LFProjectSpace = {open, back, reveal, decorateRow, sync, projectUpdated, icon};
+    async function verified(id) {
+        const actor = account();
+        if (typeof window.loadProjects === 'function') await window.loadProjects(false, true);
+        if (actor !== account() || !live().some(project => idOf(project) === Number(id))) return false;
+        if (!document.querySelector('#tab-projects.active')) window.switchTab?.('projects');
+        return open(id, null, true);
+    }
+    window.LFProjectSpace = {verified, openWelcome:id => open(id, null, true), open, back, reveal, decorateRow, sync, projectUpdated, icon};
 })();

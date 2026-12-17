@@ -3805,7 +3805,7 @@
 
             // Private testing chooser and project cards
             addProjectChooserClose: "Закрыть",
-            addProjectChooserTitle: "Формат Запуска",
+            addProjectChooserTitle: "Формат запуска",
             addProjectChooserSubtitle: "Оба формата ведут к доступу в production. Выберите тот, что подходит по времени.",
             addProjectChooserMutualTitle: "Взаимный обмен",
             addProjectChooserMutualTag: "Бесплатно",
@@ -6629,3 +6629,44 @@ Object.assign(window.I18NRU, {
   "lf_brief": "Персональное ТЗ для AI",
   "lf_brief_desc": "Готовый план изменений приложения"
 });
+Object.assign(window.I18NRU, {
+  "lfPassportReady": "Паспорт приложения подготовлен",
+  "lfPassportIntro": "Основные сведения получены. Можно начать работу с проектом.",
+  "lfDevelop": "Развивайте своё приложение",
+  "lfOpenLive": "Открыть LIVE-проект",
+  "lfSkip": "Пропустить знакомство",
+  "lfSevenDays": "7 дней",
+  "lfCollecting": "Данные ещё не накоплены.",
+  "lfObserved": "Наблюдаемые установки DevTestHub · {n}",
+  "lfFirstSteps": "С чего начнём?",
+  "lfHide": "Скрыть",
+  "lfFirstCooperation": "Настроить сотрудничество",
+  "lfFirstSearch": "Исследовать ключевые слова",
+  "lfFirstTask": "Создать задание",
+  "lfFirstGrowth": "Найти точки роста",
+  "lfHow": "Как устроен LIVE?",
+  "lfMyOverview": "Мой обзор",
+  "lfWidgets": "Виджеты",
+  "lfDone": "Готово",
+  "lfNewPeople": "Новые участники",
+  "lfPool": "Доступный пул",
+  "lfResources": "Краткая сводка ресурсов и участников",
+  "lfWidgetHint": "Соберите важное для себя. Все данные остаются в соответствующих разделах.",
+  "lfMoveUp": "{name} выше",
+  "lfMoveDown": "{name} ниже",
+  "lfResetWidgets": "Восстановить базовый набор",
+  "lfLegacy": "Существующая панель проекта",
+  "lfRouteKeywords": "Ключи кампаний",
+  "lfRouteKeywordsDesc": "Фразы маршрутов и подтверждённые установки DevTestHub",
+  "lfWelcomeGrowth": "Рост и поисковая видимость",
+  "lfWelcomeGrowthDesc": "Изучайте ключевые слова, позиции и возможности продвижения.",
+  "lfWelcomeCooperation": "Сотрудничество с разработчиками",
+  "lfWelcomeCooperationDesc": "Находите партнёров и взаимодействуйте с сообществом.",
+  "lfWelcomeScenario": "Сценарии и задания",
+  "lfWelcomeScenarioDesc": "Получайте результаты работы участников под конкретные цели.",
+  "lfWelcomeAnalytics": "Аналитика проекта",
+  "lfWelcomeAnalyticsDesc": "Наблюдайте за динамикой, удержанием и результатами.",
+  "lfWelcomeIntelligence": "Intelligence",
+  "lfWelcomeIntelligenceDesc": "Находите точки роста и получайте персональные решения."
+});
+Object.assign(window.I18NRU, {"lfReviewQueue_one": "{n} результат ожидает проверки", "lfReviewQueue_few": "{n} результата ожидают проверки", "lfReviewQueue_many": "{n} результатов ожидают проверки", "lfReviewQueue_other": "{n} результата ожидают проверки"});
