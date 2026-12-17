@@ -5462,7 +5462,16 @@ function refreshAddProjectChooserTexts(overlay) {
         var boostDesc = boostOpt.querySelector('.add-project-chooser-option-desc');
         if (boostTitle) boostTitle.textContent = getProjectUiText('promo_card_title', 'Продвижение в Google Play');
         if (boostBadge) boostBadge.hidden = true;
-        if (boostDesc) boostDesc.textContent = getProjectUiText('lfLaunchGrowth', 'Привлекайте пользователей, улучшайте позиции и развивайте опубликованный проект.');
+        if (boostDesc) {
+            boostDesc.removeAttribute('data-i18n');
+            var growthLead = document.createElement('span');
+            growthLead.className = 'lf-launch-kicker';
+            growthLead.textContent = getProjectUiText('lfLaunchGrowthLead', 'LIVE · Published app.');
+            var growthCopy = document.createElement('span');
+            growthCopy.className = 'lf-launch-copy';
+            growthCopy.textContent = getProjectUiText('lfLaunchGrowth', 'Reach more users, develop search visibility, analyze performance and use community features.');
+            boostDesc.replaceChildren(growthLead, growthCopy);
+        }
     }
 }
 
@@ -5541,6 +5550,16 @@ function ensureAddProjectChooser() {
     if (!overlay) return null;
 
     refreshAddProjectChooserTexts(overlay);
+    if (!window._lfChooserLangHooked && typeof window.updateTranslations === 'function') {
+        window._lfChooserLangHooked = true;
+        var previousUpdateTranslations = window.updateTranslations;
+        window.updateTranslations = function () {
+            var result = previousUpdateTranslations.apply(this, arguments);
+            var openChooser = document.getElementById('add-project-chooser-overlay');
+            if (openChooser) refreshAddProjectChooserTexts(openChooser);
+            return result;
+        };
+    }
     if (!window._privateChooserPriceListenerBound) {
         window._privateChooserPriceListenerBound = true;
         window.addEventListener('private-test-price-updated', function () {

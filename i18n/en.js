@@ -2,9 +2,10 @@
     window.I18NEN = {
   "lfLaunchClosed": "Closed testing",
   "lfLaunchHint": "Choose the current stage of your app",
-  "lfLaunchMutual": "Free participation. Test other developers’ apps and receive testing in return.",
-  "lfLaunchPrivate": "Closed testing organized without your daily involvement.",
-  "lfLaunchGrowth": "LIVE · Published app. Reach more users, develop search visibility, analyze performance and use community features.",
+  "lfLaunchMutual": "Test other developers’ apps and receive testing in return.",
+  "lfLaunchPrivate": "Closed testing organized without your daily involvement, with a result guarantee.",
+  "lfLaunchGrowthLead": "LIVE · Published app.",
+  "lfLaunchGrowth": "Reach more users, develop search visibility, analyze performance and use community features.",
 
             qaReplayHint: "Replay starts a new attempt for the selected participation. Other projects and history are kept. Refresh fixture dates separately; hiding Market projects does not stop timers.",
             qaAction_tier: "🏅 Tier change · VLC",
