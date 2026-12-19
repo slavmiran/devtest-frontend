@@ -107,6 +107,7 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 await page.locator('.lf-management [data-lf-action="settings"]').click();
                 const drawer = page.locator('#settings-drawer-71.active');
                 await drawer.waitFor();
+                await shot('management-project-settings');
                 await drawer.locator('[data-pp-pin]').click();
                 await page.locator('.lf-header-pin').waitFor();
                 await drawer.locator('.pc-quick-tile--visibility').click();

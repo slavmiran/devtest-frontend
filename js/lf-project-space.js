@@ -237,7 +237,7 @@
             (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
                 '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
             selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab, project);
-        const markup = projectHeader(project) + settings + (selected.settings ? '' : selected.welcome ? welcome() : projectNav(project) + content);
+        const markup = projectHeader(project) + settings + (selected.settings ? '' : selected.welcome ? welcome() : (management ? '' : projectNav(project)) + content);
         if (shell._lfMarkup !== markup) {
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
             const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);
