@@ -25,6 +25,12 @@
         "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6v6l4 3\"/>",
         "message": "<path d=\"M4 4h16v12H9l-5 4zM8 9h8m-8 3h5\"/>"
     };
+    Object.assign(paths, {
+        eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
+        eyeOff:'<path d="m3 3 18 18M10 6l2 0c6.5 0 10 6 10 6a17 17 0 0 1-3 3M6 7.5A16 16 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 4-1"/>',
+        lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        pin:'<path d="m16 3 5 5-4 1-3 5 1 3-3 1-3-3-6 6m6-6-3-3 1-3 3 1 5-3z"/>'
+    });
     const tabs = [
         ['overview', 'lfOverview', 'grid'], ['manage', 'lfManage', 'sliders'],
         ['people', 'lfPeople', 'users'], ['tasks', 'lfTasks', 'tasks'],
@@ -81,7 +87,10 @@
             (disabled ? '<small>' + e(t('lfUnavailable')) + '</small>' : '') + '</span>' +
             (disabled ? '' : icon('chev')) + '</button>';
     }
-    function sectionRows(tab) {
+    function sectionRows(tab, project) {
+        if (tab === 'manage' && window.LFManagement) {
+            return window.LFManagement.menu(project, menus.manage, row, t, e, number);
+        }
         return '<section class="lf-section"><h3>' + e(t(tabs.find(item => item[0] === tab)[1])) + '</h3>' +
             menus[tab].map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, future.has(key))).join('') +
             '</section>';
@@ -186,14 +195,20 @@
         const options = projects.map(p => '<option value="' + idOf(p) + '"' +
             (idOf(p) === selected.id ? ' selected' : '') + '>' + e(nameOf(p)) + '</option>').join('');
         const status = window.LiveProjectControl?.status(project,project.live_pace,project.live_campaign_rows);
+        const visibility = window.getProjectVisibilityMeta?.(project);
+        const pinned = cardOf(selected.id)?.querySelector('[data-pp-pin][aria-pressed="true"]');
+        const indicator = visibility ? '<span class="lf-visibility-mark is-' + e(visibility.mode) + '" role="img" aria-label="' +
+            e(visibility.label) + '" title="' + e(visibility.label) + '">' +
+            icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</span>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
         return '<header class="lf-project-head"><button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
-            icon('back') + '</button>' + avatar(project) + '<div class="lf-title">' +
+            icon('back') + '</button><span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
             (projects.length > 1 ? '<label class="lf-picker"><span>' + e(nameOf(project)) + '</span>' + icon('down') +
                 '<select data-lf-switch aria-label="' + e(t('lfSwitch')) + '">' + options + '</select></label>' :
                 '<strong>' + e(nameOf(project)) + '</strong>') +
             '<small>LIVE · Google Play</small><small class="lf-status' + tone + '" data-lf-status>' + e(statusText(project)) + '</small></div>' +
-            '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + icon('settings') + '</button></header>';
+            '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + icon('settings') + (pinned ? '<span class="lf-header-pin" role="img" aria-label="' + e(t('ppUnpin')) + '">' +
+                icon('pin') + '</span>' : '') + '</button></header>';
     }
     function projectNav(project) {
         const metrics = project.live_metrics || {};
@@ -213,16 +228,16 @@
         if (!project) return;
         const tab = document.getElementById('tab-projects');
         ensureShell();
-        const settings = selected.settings ? '<div class="lf-settings">' +
-            row(t('lfProjectSettings'), '', 'settings', 'quick-settings') +
-            row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</div>' : '';
+        const settings = selected.settings ? '<section class="lf-settings" aria-label="' + e(t('lfProjectSettings')) + '">' +
+            '<h3>' + e(t('lfProjectSettings')) + '</h3>' +
+            row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</section>' : '';
         const management = selected.management && window.LFManagement;
         const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
             icon('back') + e(t('lfBackSection')) + '</button>' +
             (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
                 '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
-            selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab);
-        const markup = projectHeader(project) + settings + (selected.welcome ? welcome() : projectNav(project) + content);
+            selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab, project);
+        const markup = projectHeader(project) + settings + (selected.settings ? '' : selected.welcome ? welcome() : projectNav(project) + content);
         if (shell._lfMarkup !== markup) {
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
             const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);
@@ -235,7 +250,7 @@
         shell.hidden = false;
         tab.classList.add('lf-open');
         tab.classList.toggle('lf-legacy', !!selected.legacy && selected.legacy !== 'search');
-        tab.dataset.lfManagement = selected.management || '';
+        tab.dataset.lfManagement = selected.settings ? 'settings' : selected.management || '';
         tab.classList.toggle('lf-old-dashboard', selected.legacy === 'dashboard');
         const card = cardOf(selected.id);
         tab.querySelectorAll('.lf-selected').forEach(node => { if (node !== card) node.classList.remove('lf-selected'); });
@@ -260,6 +275,14 @@
         return true;
     }
     function exitDetail() {
+        if (selected?.settings) {
+            window.closeAllSettingsDrawers?.();
+            Object.assign(selected, selected.settingsReturn, {settings:false, settingsReturn:null});
+            window.LiveProjectWorkspace?.open(selected.id, ['campaigns','team','results','parameters'].includes(selected.legacy) ? selected.legacy : '');
+            paint();
+            shell.querySelector('[data-lf-action="settings"]')?.focus({preventScroll:true});
+            return true;
+        }
         if (!selected?.legacy && !selected?.management) return false;
         selected.management = '';
         const area = selected.legacy;
@@ -331,7 +354,7 @@
         }
         else if (action === 'exit-detail') exitDetail();
         else if (action === 'continue' || action === 'skip') finish(action === 'continue');
-        else if (action === 'intro') { selected.settings = false; selected.welcome = true; paint(); }
+        else if (action === 'intro') { window.closeAllSettingsDrawers?.(); Object.assign(selected, {settings:false, settingsReturn:null, legacy:'', management:'', welcome:true}); paint(); }
         else if (action === 'hide') { selected.prefs.steps = false; save(); paint(); }
         else if (action === 'widgets') { selected.editing = !selected.editing; paint(); }
         else if (action === 'reset') { selected.prefs.widgets = widgetsDefault.slice(); save(); paint(); }
@@ -346,8 +369,8 @@
             }
         }
         else if (action === 'legacy') {
-            selected.settings = false;
-            selected.legacy = 'dashboard';
+            window.closeAllSettingsDrawers?.();
+            Object.assign(selected, {settings:false, settingsReturn:null, management:'', legacy:'dashboard'});
             paint();
             const card = cardOf(id);
             if (card?.classList.contains('card-collapsed')) card.querySelector('[data-lws-analytics-toggle],[data-lws-fold]')?.click();
@@ -355,12 +378,13 @@
         else if (action === 'search') { selected.tab = 'analytics'; selected.legacy = 'search'; paint(); }
         else if (action === 'create-task') window.LiveGuidance?.run(id, 'scenario');
         else if (action === 'growth') { selected.tab = 'intelligence'; paint(); }
-        else if (action === 'settings') { selected.settings = !selected.settings; paint(); }
-        else if (action === 'quick-settings') {
-            selected.settings = false;
-            selected.management = '';
+        else if (action === 'settings') {
+            if (selected.settings) { exitDetail(); return; }
+            selected.settingsReturn = {management:selected.management, legacy:selected.legacy};
+            selected.settings = true;
             detail('parameters', action);
-            window.toggleProjectSettingsDrawer?.(id, event);
+            const drawer = cardOf(id)?.querySelector('.project-settings-drawer');
+            if (!drawer?.classList.contains('active')) window.toggleProjectSettingsDrawer?.(id, event);
         }
         else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);

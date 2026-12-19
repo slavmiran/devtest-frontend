@@ -101,9 +101,16 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 await page.locator('#project-card-71 [data-project-param="target_lang"]').waitFor();
             }
             if (section === 'publication') {
-                await page.locator('[data-lf-action="mg-visibility"]').click();
+                await page.locator('.lf-management [data-lf-action="settings"]').click();
+                const drawer = page.locator('#settings-drawer-71.active');
+                await drawer.waitFor();
+                await drawer.locator('[data-pp-pin]').click();
+                await page.locator('.lf-header-pin').waitFor();
+                await drawer.locator('.pc-quick-tile--visibility').click();
                 await page.locator('#visibility-mode-modal.active').waitFor();
                 await page.evaluate(() => handleAppBack({source:'telegram'}));
+                await page.locator('.lf-project-head [data-lf-action="settings"]').click();
+                await page.locator('#tab-projects[data-lf-management="publication"]').waitFor();
             }
             await shot('management-' + section);
             await page.locator('[data-lf-action="exit-detail"]').click();

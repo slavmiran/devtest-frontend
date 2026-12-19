@@ -8,15 +8,38 @@
         'mg-queue': id => window.LiveQueueUI?.ownerQueue(id),
         'mg-profile-filters': () => window.AutoAcceptFilters?.open(),
         'mg-pool': (id, button) => window.LiveCampaigns?.openPool(id, button),
-        'mg-visibility': (id, button, event) => window.openVisibilityModeModal?.(id, event),
         'mg-passport': (id, button, event) => window.openPlayStorePassport?.(id, event),
-        'mg-topic': (id, button, event, card) => card?.querySelector('[data-mtp-open]')?.click(),
-        'mg-notifications': (id, button, event, card) => card?.querySelector('[data-pf-route]')?.click()
+        'mg-topic': id => window.LiveTopic?.open(id)
     };
 
     function fields(items, e) {
         return '<dl class="lf-mg-values">' + items.map(([label, value]) =>
             '<div><dt>' + e(label) + '</dt><dd>' + e(value ?? '—') + '</dd></div>').join('') + '</dl>';
+    }
+
+    function menu(project, entries, row, t, e, number) {
+        const groups = [
+            ['mgGroupCooperation', ['cooperation','bridge','contracts','flow']],
+            ['mgGroupPresentation', ['publication']],
+            ['mgGroupAdvanced', ['campaigns']]
+        ];
+        const control = project.live_project_control;
+        const configured = project.live_campaign_rows;
+        const bridge = configured?.find(item => item.kind === 'closed_bridge');
+        const summaries = {
+            bridge:bridge ? t(bridge.status === 'active' ? 'mgEnabled' : 'mgDisabled') : null,
+            contracts:control?.pool_available == null ? null : t('mgPool') + ' · ' + number(control.pool_available) + ' BUST',
+            flow:control?.queue_count == null ? null : t('mgQueue') + ' · ' + number(control.queue_count),
+            publication:visibilityLabel(project,t)
+        };
+        return groups.map(([label, keys]) => '<section class="lf-section lf-mg-group"><h3>' + e(t(label)) + '</h3>' +
+            keys.map(key => row(t('lf_' + key), summaries[key] ?? t('lf_' + key + '_desc'),
+                entries.find(entry => entry[0] === key)[1], key)).join('') + '</section>').join('');
+    }
+
+    function visibilityLabel(project,t) {
+        const key = {public:'mgPublic',hidden_manual:'mgHidden',isolated:'mgIsolated'}[window.getProjectVisibilityMode?.(project)];
+        return key ? t(key) : null;
     }
 
     function render(section, project, row, t, e, number) {
@@ -26,21 +49,20 @@
         const openState = setting => setting == null ? '—' : t(setting ? 'mgEnabled' : 'mgDisabled');
         let body = '';
         if (section === 'publication') {
-            const visibility = window.getProjectVisibilityMode?.(project);
-            const listing = {public:'mgPublic',hidden_manual:'mgHidden',isolated:'mgIsolated'}[visibility];
-            body = fields([[t('mgVisibility'), listing && t(listing)],
+            body = fields([[t('mgVisibility'), visibilityLabel(project,t)],
                 [t('mgMutual'), openState(routes?.some(route => route.status === 'active'))],
                 [t('lf_contracts'), openState(campaignRows?.some(route => route.contracts_enabled || route.contracts?.enabled))],
                 ['Bridge', openState(bridge ? bridge.status === 'active' : campaignRows ? false : null)]], e) +
                 '<p>' + e(t('mgConfigured')) + '</p>' +
-                row(t('mgVisibility'), '', 'store', 'mg-visibility') +
+                row(t('mgVisibility'), '', 'settings', 'settings') +
                 row(t('mgPassport'), t('mgPassportSource'), 'phone', 'mg-passport') +
-                row(t('pcLiveTopic'), '', 'message', 'mg-topic') +
-                row(t('lcardTelegramTopics'), '', 'sliders', 'mg-notifications');
+                row(t('mgAnnouncement'), '', 'message', 'mg-topic');
         }
         if (section === 'cooperation') {
             body = '<p>' + e(t('mgCooperation')) + '</p>' +
-                row(t('mgRoute'), t('mgRouteDesc'), 'repeat', 'mg-route');
+                row(t('mgRoute'), t('mgRouteDesc'), 'repeat', 'mg-route') +
+                (mainRoute(project) ? row(t('mgRetention'), '', 'activity', 'mg-retention') +
+                    row(t('mgScenario'), '', 'chart', 'mg-scenario') : '');
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
@@ -64,6 +86,7 @@
             }
             body += '<p>' + e(t('mgAccounting')) + '</p>' +
                 row(t('mgPoolAction'), '', 'wallet', 'mg-pool') +
+                (mainRoute(project) ? row(t('mgContractRoute'), '', 'sliders', 'mg-contract-route') : '') +
                 '<p>' + e(t('mgHiring')) + '</p>';
         }
         if (section === 'flow') {
@@ -77,19 +100,28 @@
                 row(t('mgQueue'), control?.queue_count == null ? '' : number(control.queue_count), 'inbox', 'mg-queue') +
                 '<p>' + e(t('mgContractAdmission')) + '</p>';
         }
-        if (section === 'campaigns') body = '<p>' + e(t('mgExtraRoutes')) + '</p>';
+        if (section === 'campaigns') {
+            const primary = mainRoute(project);
+            body = '<p>' + e(t('mgExtraRoutes')) + '</p>' + (primary ? row(t('mgPrimaryRoute'), primary.title || primary.name || '', 'repeat', 'mg-route') : '');
+        }
         return '<button class="lf-return" data-lf-action="exit-detail" type="button">‹ ' + e(t('lfManage')) +
             '</button><section class="lf-section lf-management"><h3 tabindex="-1">' + e(t('lf_' + section)) + '</h3>' + body + '</section>';
     }
 
-    settingActions['mg-route'] = id => {
-        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+    function mainRoute(project) {
         const routes = project?.live_campaign_rows?.filter(route => route.definition && !route.parent_campaign_id && !route.scenario_deleted_at) || [];
-        const route = routes.find(item => item.route_priority) || routes.find(item => item.status === 'active' || item.contracts_enabled) || routes[0];
-        if (route) window.LiveCampaignWizard?.editAt(id, route, 1);
-        else if (project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
-    };
+        return routes.find(item => item.route_priority) || routes.find(item => item.status === 'active' || item.contracts_enabled) || routes[0];
+    }
 
-    window.LFManagement = {sections:areas, area:key => areas.get(key), render,
+    for (const [action, step] of [['mg-route', 1], ['mg-retention', 2], ['mg-scenario', 3], ['mg-contract-route', 4]]) {
+        settingActions[action] = id => {
+            const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+            const route = mainRoute(project);
+            if (route) window.LiveCampaignWizard?.editAt(id, route, step);
+            else if (step === 1 && project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
+        };
+    }
+
+    window.LFManagement = {sections:areas, area:key => areas.get(key), render, menu,
         act:(action, id, button, event, card) => settingActions[action]?.(id, button, event, card)};
 })();
