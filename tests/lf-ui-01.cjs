@@ -37,8 +37,9 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
             if (url.origin !== origin) return route.fulfill({contentType:'application/javascript',body:''});
             if (p === '/api/users/me/profile/sync') return route.fulfill({json:{status:'success',user_id:880,username:'test_user',interface_language:'ru'}});
             if (p === '/api/projects/880') return route.fulfill({json:{status:'success',projects}});
-            if (p.endsWith('/campaigns')) return route.fulfill({json:{status:'success',campaigns:[],
-                project_control:{pool_available:2450, parameters:{},policy:{mode:'free'}},pace:{mode:'free',accepting:true}}});
+            if (p.endsWith('/campaigns')) return route.fulfill({json:{status:'success',campaigns:[{id:90,app_id:71,kind:'closed_bridge',status:'active',revision:1,
+                    total_slots:14,free_occupied:7,overlimit_cost:10,control_days:[1,4,7,10,14],additional_reports:[]}],
+                project_control:{pool_available:2450, reserved_bust:180, reserves:{total:180,bridge:40,checkpoints:20,contracts:90,scenarios:30,reviews:0,extensions:0}, admission_mode:'request_only',queue_count:2, parameters:{},policy:{mode:'free'}},pace:{mode:'free',accepting:true}}});
             if (p.endsWith('/live-ownership/preview')) return route.fulfill({json:{status:'success',result:preview}});
             if (p.endsWith('/live-ownership/test-request/confirm')) {
                 if (mode==='pending') {pending=true;return route.fulfill({json:{status:'success',result:{state:'admin_pending'}}});}
@@ -93,12 +94,20 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.evaluate(() => handleAppBack({source:'telegram'}));
         await page.locator('[data-lf-tab="manage"]').click();
         await shot('07-manage');
-        await page.locator('[data-lf-action="cooperation"]').click();
-        await page.locator('#project-card-71 [data-live-campaigns]').waitFor();
-        await page.locator('[data-lf-action="exit-detail"]').click();
-        await page.locator('[data-lf-action="publication"]').click();
-        await page.locator('#settings-drawer-71.active').waitFor();
-        await page.locator('[data-lf-action="exit-detail"]').click();
+        for (const section of ['publication','cooperation','bridge','contracts','flow','campaigns']) {
+            await page.locator('[data-lf-action="' + section + '"]').click();
+            await page.locator('#tab-projects[data-lf-management="' + section + '"] .lf-management h3').waitFor();
+            if (section === 'cooperation') {
+                await page.locator('#project-card-71 [data-project-param="target_lang"]').waitFor();
+            }
+            if (section === 'publication') {
+                await page.locator('[data-lf-action="mg-visibility"]').click();
+                await page.locator('#visibility-mode-modal.active').waitFor();
+                await page.evaluate(() => handleAppBack({source:'telegram'}));
+            }
+            await shot('management-' + section);
+            await page.locator('[data-lf-action="exit-detail"]').click();
+        }
         await page.locator('[data-lf-tab="tasks"]').click();
         await page.locator('[data-lf-action="results"]').click();
         await page.locator('#project-card-71 .pc-results-block-slot').waitFor();

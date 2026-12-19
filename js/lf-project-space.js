@@ -214,7 +214,7 @@
         const tab = document.getElementById('tab-projects');
         ensureShell();
         const settings = selected.settings ? '<div class="lf-settings">' +
-            row(t('lfProjectSettings'), '', 'settings', 'publication') +
+            row(t('lfProjectSettings'), '', 'settings', 'quick-settings') +
             row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</div>' : '';
         const management = selected.management && window.LFManagement;
         const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
@@ -356,18 +356,19 @@
         else if (action === 'create-task') window.LiveGuidance?.run(id, 'scenario');
         else if (action === 'growth') { selected.tab = 'intelligence'; paint(); }
         else if (action === 'settings') { selected.settings = !selected.settings; paint(); }
-        else if (action === 'publication') {
+        else if (action === 'quick-settings') {
             selected.settings = false;
+            selected.management = '';
             detail('parameters', action);
             window.toggleProjectSettingsDrawer?.(id, event);
-        } else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
+        }
+        else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);
         else if (action === 'feedback') window.openProjectResultsFeedback?.(id);
         else if (action === 'review-queue') window.openProjectFeedback?.(id, false, {preferUnprocessed:true});
-        else if (action === 'flow') window.LiveCampaigns?.openPace(id, button);
         else if (['partners','contractors','history'].includes(action)) detail('team', action);
         else if (action === 'results') detail('results', action);
-        else if (['cooperation','bridge','contracts','campaigns','assignments'].includes(action)) detail('campaigns', action);
+        else if (action === 'assignments') detail('campaigns', action);
     }
     function finish(steps) {
         selected.welcome = false;

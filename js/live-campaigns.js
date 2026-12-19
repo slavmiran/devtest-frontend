@@ -83,7 +83,11 @@
     }
     function campaign(c,s) {
         var allocation=s.control&&(s.control.allocations||[]).find(function(a){return a.campaign_id===c.id;});c=Object.assign({},c,{cycle_used:allocation&&allocation.used||0,project_paced:!!(s.control&&s.control.policy.paced&&s.control.policy.mode!=='auto'),project_reviews:s.control&&s.control.parameters.request_reviews});
-        if(c.definition)return LiveCampaignGrowthCard.build(c,s.pending.has(c.id)||s.pending.has(-1));
+        if(c.definition){
+            var eligible=(s.rows||[]).filter(function(row){return row.definition&&!row.parent_campaign_id&&!row.scenario_deleted_at&&(row.status==='active'||row.contracts_enabled);});
+            c.show_route_priority=eligible.length>1&&eligible.some(function(row){return row.id===c.id;});
+            return LiveCampaignGrowthCard.build(c,s.pending.has(c.id)||s.pending.has(-1));
+        }
         var busy=s.pending.has(c.id)||s.pending.has(-1), cost=Number(c.overlimit_cost || 0);
         var bridgeIco='<span class="lc-head-ico-wrap is-bridge"><svg class="lc-head-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/><path d="M2 16h20"/><path d="M8 16v-3M16 16v-3"/></svg></span>';
         var trashIco='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';

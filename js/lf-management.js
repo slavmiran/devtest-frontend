@@ -1,8 +1,12 @@
 /* Owner navigation over the existing project editors and signed API. */
 (function () {
     'use strict';
-    const areas = new Map([['publication',''], ['cooperation','parameters'], ['bridge','campaigns'], ['contracts','campaigns']]);
+    const areas = new Map([['publication',''], ['cooperation','parameters'], ['bridge','campaigns'], ['contracts','campaigns'], ['flow',''], ['campaigns','campaigns']]);
     const settingActions = {
+        'mg-admission': id => window.LiveCampaigns?.openAdmission(id),
+        'mg-pace': (id, button) => window.LiveCampaigns?.openPace(id, button),
+        'mg-queue': id => window.LiveQueueUI?.ownerQueue(id),
+        'mg-profile-filters': () => window.AutoAcceptFilters?.open(),
         'mg-pool': (id, button) => window.LiveCampaigns?.openPool(id, button),
         'mg-visibility': (id, button, event) => window.openVisibilityModeModal?.(id, event),
         'mg-passport': (id, button, event) => window.openPlayStorePassport?.(id, event),
@@ -42,6 +46,7 @@
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
             body = bridge ? fields([[t('mgChannel'), openState(bridge.status === 'active')],
                 [t('mgSlots'), capacity == null || occupied == null ? null : number(occupied) + ' / ' + number(capacity)],
+                [t('mgFreeSlots'), capacity == null || occupied == null ? null : number(Math.max(0, capacity - occupied))],
                 [t('mgDuration'), '14 ' + t('mgDays')],
                 [t('mgCheckpoints'), bridge.control_days?.map(day => 'D' + day).join(' · ')],
                 [t('mgOverlimit'), bridge.overlimit_cost == null ? null : number(bridge.overlimit_cost) + ' BUST'],
@@ -61,6 +66,18 @@
                 row(t('mgPoolAction'), '', 'wallet', 'mg-pool') +
                 '<p>' + e(t('mgHiring')) + '</p>';
         }
+        if (section === 'flow') {
+            const control = project.live_project_control;
+            const mode = control?.admission_mode;
+            const modeLabel = mode === 'instant_install' ? t('mgInstant') : mode === 'request_only' ? t('mgManual') : null;
+            body = '<p>' + e(t('mgQueueMeaning')) + '</p>' +
+                row(t('mgMutualAdmission'), modeLabel, 'users', 'mg-admission') +
+                row(t('mgProfileFilters'), t('mgProfileScope'), 'sliders', 'mg-profile-filters') +
+                row(t('mgPace'), '', 'activity', 'mg-pace') +
+                row(t('mgQueue'), control?.queue_count == null ? '' : number(control.queue_count), 'inbox', 'mg-queue') +
+                '<p>' + e(t('mgContractAdmission')) + '</p>';
+        }
+        if (section === 'campaigns') body = '<p>' + e(t('mgExtraRoutes')) + '</p>';
         return '<button class="lf-return" data-lf-action="exit-detail" type="button">‹ ' + e(t('lfManage')) +
             '</button><section class="lf-section lf-management"><h3 tabindex="-1">' + e(t('lf_' + section)) + '</h3>' + body + '</section>';
     }

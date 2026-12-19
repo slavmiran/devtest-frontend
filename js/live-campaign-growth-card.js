@@ -4,7 +4,7 @@
  var chevron='<svg class="lc-card-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
  var pin='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m16 3 5 5-3 1-4 5v4l-2 2-3-7-6-3 2-2h4l5-4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9 15-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
  var trash='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
- function priority(c,busy){var label=t(c.route_priority?'ldxPriorityUnset':'ldxPrioritySet');
+ function priority(c,busy){if(c.show_route_priority===false)return '';var label=t(c.route_priority?'ldxPriorityUnset':'ldxPrioritySet');
   return '<button type="button" class="lc-priority'+(c.route_priority?' is-priority':'')+'" data-lrs-priority="'+c.id+
    '" data-lrs-app="'+c.app_id+'" data-lrs-priority-on="'+!c.route_priority+'" title="'+e(label)+'" aria-label="'+e(label)+
    '" aria-pressed="'+!!c.route_priority+'"'+(busy?' disabled':'')+'>'+pin+'</button>';}
