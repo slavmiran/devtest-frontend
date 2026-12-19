@@ -7,3 +7,6 @@
 #tab-projects[data-lf-management=cooperation] .lf-selected :is([data-project-param=pace],[data-project-param=admission],.lc-queue-summary) { display:none; }
 #tab-projects[data-lf-management=cooperation] .lf-selected .pc-project-params { border:0; box-shadow:none; }
 .lf-management, .lf-mg-values { color:var(--text-primary,#e2e6ed); }
+.lf-mg-details summary { cursor:pointer; padding:10px 0; color:var(--lf-accent); }
+#tab-projects[data-lf-management=bridge] .lf-selected .lc-full :is(.lc-section-head,.lc-buy-active,.lr-family,.lc-paused),
+#tab-projects[data-lf-management=contracts] .lf-selected .lc-full :is(.lc-section-head,.lc-buy-active) { display:none; }

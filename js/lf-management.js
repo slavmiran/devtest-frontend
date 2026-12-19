@@ -1,8 +1,9 @@
 /* Owner navigation over the existing project editors and signed API. */
 (function () {
     'use strict';
-    const areas = new Map([['publication',''], ['cooperation','parameters']]);
+    const areas = new Map([['publication',''], ['cooperation','parameters'], ['bridge','campaigns'], ['contracts','campaigns']]);
     const settingActions = {
+        'mg-pool': (id, button) => window.LiveCampaigns?.openPool(id, button),
         'mg-visibility': (id, button, event) => window.openVisibilityModeModal?.(id, event),
         'mg-passport': (id, button, event) => window.openPlayStorePassport?.(id, event),
         'mg-topic': (id, button, event, card) => card?.querySelector('[data-mtp-open]')?.click(),
@@ -36,6 +37,29 @@
         if (section === 'cooperation') {
             body = '<p>' + e(t('mgCooperation')) + '</p>' +
                 row(t('mgRoute'), t('mgRouteDesc'), 'repeat', 'mg-route');
+        }
+        if (section === 'bridge') {
+            const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
+            body = bridge ? fields([[t('mgChannel'), openState(bridge.status === 'active')],
+                [t('mgSlots'), capacity == null || occupied == null ? null : number(occupied) + ' / ' + number(capacity)],
+                [t('mgDuration'), '14 ' + t('mgDays')],
+                [t('mgCheckpoints'), bridge.control_days?.map(day => 'D' + day).join(' · ')],
+                [t('mgOverlimit'), bridge.overlimit_cost == null ? null : number(bridge.overlimit_cost) + ' BUST'],
+                [t('mgReports'), bridge.additional_reports?.length]], e) : '<p>' + e(t('mgBridgeMissing')) + '</p>';
+        }
+        if (section === 'contracts') {
+            const control = project.live_project_control;
+            const bust = amount => amount == null ? null : number(amount) + ' BUST';
+            const reserves = control?.reserves;
+            body = fields([[t('mgPool'), bust(control?.pool_available)], [t('mgReserved'), bust(reserves?.total ?? control?.reserved_bust)]], e);
+            if (reserves) {
+                body += '<details class="lf-mg-details"><summary>' + e(t('mgReserveBreakdown')) + '</summary>' +
+                    fields(['checkpoints','bridge','contracts','scenarios','reviews','extensions']
+                        .map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>';
+            }
+            body += '<p>' + e(t('mgAccounting')) + '</p>' +
+                row(t('mgPoolAction'), '', 'wallet', 'mg-pool') +
+                '<p>' + e(t('mgHiring')) + '</p>';
         }
         return '<button class="lf-return" data-lf-action="exit-detail" type="button">‹ ' + e(t('lfManage')) +
             '</button><section class="lf-section lf-management"><h3 tabindex="-1">' + e(t('lf_' + section)) + '</h3>' + body + '</section>';
