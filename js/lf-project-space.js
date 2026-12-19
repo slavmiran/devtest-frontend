@@ -216,7 +216,8 @@
         const settings = selected.settings ? '<div class="lf-settings">' +
             row(t('lfProjectSettings'), '', 'settings', 'publication') +
             row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</div>' : '';
-        const content = selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
+        const management = selected.management && window.LFManagement;
+        const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
             icon('back') + e(t('lfBackSection')) + '</button>' +
             (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
                 '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
@@ -234,6 +235,7 @@
         shell.hidden = false;
         tab.classList.add('lf-open');
         tab.classList.toggle('lf-legacy', !!selected.legacy && selected.legacy !== 'search');
+        tab.dataset.lfManagement = selected.management || '';
         tab.classList.toggle('lf-old-dashboard', selected.legacy === 'dashboard');
         const card = cardOf(selected.id);
         tab.querySelectorAll('.lf-selected').forEach(node => { if (node !== card) node.classList.remove('lf-selected'); });
@@ -258,7 +260,8 @@
         return true;
     }
     function exitDetail() {
-        if (!selected?.legacy) return false;
+        if (!selected?.legacy && !selected?.management) return false;
+        selected.management = '';
         const area = selected.legacy;
         selected.legacy = '';
         if (area !== 'search') window.LiveProjectWorkspace?.open(selected.id, '');
@@ -286,6 +289,7 @@
         if (!document.querySelector('#tab-projects.active #projects-list')) return;
         if (selected?.id === id && selected.legacy === area) return;
         if (selected?.id !== id && !open(id, cardOf(id)?.querySelector('.pp-row-main'))) return;
+        selected.management = '';
         selected.legacy = area;
         paint();
     }
@@ -306,6 +310,7 @@
         if (!button || !selected) return;
         if (button.dataset.lfTab) {
             selected.tab = button.dataset.lfTab;
+            selected.management = '';
             selected.legacy = '';
             selected.settings = false;
             paint();
@@ -313,7 +318,17 @@
         }
         const action = button.dataset.lfAction;
         const id = selected.id;
-        if (action === 'back') { if (selected.legacy) exitDetail(); back(); }
+        if (action === 'back') back();
+        else if (action?.startsWith('mg-')) window.LFManagement?.act(action, id, button, event, cardOf(id));
+        else if (window.LFManagement?.sections.has(action)) {
+            selected.tab = 'manage';
+            selected.settings = false;
+            selected.management = action;
+            const area = window.LFManagement.area(action);
+            if (area) detail(area, action);
+            else { selected.legacy = ''; paint(); }
+            shell.querySelector('[data-lf-action="exit-detail"]')?.focus({preventScroll:true});
+        }
         else if (action === 'exit-detail') exitDetail();
         else if (action === 'continue' || action === 'skip') finish(action === 'continue');
         else if (action === 'intro') { selected.settings = false; selected.welcome = true; paint(); }

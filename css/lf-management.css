@@ -1,0 +1,9 @@
+.lf-management h3 { padding-bottom:8px; }
+.lf-management>p { padding-bottom:8px; }
+.lf-mg-values { display:grid; gap:0; margin:0 0 8px; }
+.lf-mg-values div { display:grid; grid-template-columns:1fr auto; gap:10px; padding:8px 0; border-bottom:1px solid var(--lf-line); }
+.lf-mg-values dt { color:var(--lf-muted); }
+.lf-mg-values dd { margin:0; text-align:end; font-weight:600; }
+#tab-projects[data-lf-management=cooperation] .lf-selected :is([data-project-param=pace],[data-project-param=admission],.lc-queue-summary) { display:none; }
+#tab-projects[data-lf-management=cooperation] .lf-selected .pc-project-params { border:0; box-shadow:none; }
+.lf-management, .lf-mg-values { color:var(--text-primary,#e2e6ed); }

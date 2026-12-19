@@ -6656,3 +6656,4 @@ Object.assign(window.I18NEN, {
   "lfWelcomeIntelligenceDesc": "Find growth opportunities and get personalized solutions."
 });
 Object.assign(window.I18NEN, {"lfReviewQueue_one": "{n} result awaits review", "lfReviewQueue_few": "{n} results await review", "lfReviewQueue_many": "{n} results await review", "lfReviewQueue_other": "{n} results await review"});
+Object.assign(window.I18NEN,{mgVisibility:'Visibility and intake',mgPublic:'Visible in Market',mgHidden:'Hidden from Market',mgIsolated:'Full isolation',mgMutual:'Mutual testing',mgEnabled:'On',mgDisabled:'Off',mgConfigured:'These are channel settings. Admission depends on visibility, compatibility and capacity.',mgPassport:'Google Play passport',mgPassportSource:'Rating, downloads, version and compatibility',mgCooperation:'Experience ratings and Google Play test reviews have separate settings.',mgRoute:'Primary route',mgRouteDesc:'Sources, participation, duration and scenario'});

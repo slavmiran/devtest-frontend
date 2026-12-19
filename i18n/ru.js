@@ -6671,3 +6671,4 @@ Object.assign(window.I18NRU, {
   "lfWelcomeIntelligenceDesc": "Находите точки роста и получайте персональные решения."
 });
 Object.assign(window.I18NRU, {"lfReviewQueue_one": "{n} результат ожидает проверки", "lfReviewQueue_few": "{n} результата ожидают проверки", "lfReviewQueue_many": "{n} результатов ожидают проверки", "lfReviewQueue_other": "{n} результата ожидают проверки"});
+Object.assign(window.I18NRU,{mgVisibility:'Видимость и набор',mgPublic:'Виден в Маркете',mgHidden:'Скрыт из Маркета',mgIsolated:'Полная изоляция',mgMutual:'Взаимки',mgEnabled:'Включено',mgDisabled:'Выключено',mgConfigured:'Показаны настройки каналов. Допуск зависит от видимости, совместимости и доступного объёма.',mgPassport:'Паспорт Google Play',mgPassportSource:'Рейтинг, скачивания, версия и совместимость',mgCooperation:'Оценка опыта и тест-отзывы Google Play настраиваются отдельно.',mgRoute:'Основной маршрут',mgRouteDesc:'Источники, активность, срок и сценарий'});
