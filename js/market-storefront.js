@@ -606,11 +606,11 @@
         });
     }
 
-    function openClosedUnifiedSheet(row, mode, initialTab) {
+    function openClosedUnifiedSheet(row, mode, initialTab, liveOffer) {
         var W = window.MarketWorkspace, appId = id(row), ownOwner = reputationOwner(row);
         var activeTab = initialTab || 'terms', contract = mode === 'contracts';
         var rawLimit = Number(row.limit_mutual || 12) || 12, occ = Number(row.mutual_testers_count != null ? row.mutual_testers_count : row.current_testers || 0);
-        var left = Math.max(0, rawLimit - occ), info = Object.assign({}, row, {tier:null, live:false, icon:row.icon_url || row.passport?.icon_url, slotsLeft:left, slotsLimit:rawLimit, category:metadata(row)});
+        var left = Math.max(0, rawLimit - occ), info = Object.assign({}, row, {tier:liveOffer ? row.scoring?.tier : null, live:!!liveOffer, icon:row.icon_url || row.passport?.icon_url, slotsLeft:liveOffer ? null : left, slotsLimit:liveOffer ? null : rawLimit, category:metadata(row)});
         var eligibleList = !contract && typeof window.getMutualOfferEligibleProjects === 'function' ? window.getMutualOfferEligibleProjects(row) : projectOptions();
         var pickedOwn = Number(projectId) || Number((eligibleList[0] && (eligibleList[0].id || eligibleList[0].app_id)) || 0);
         var sheet = U.sheet(row.name || t('mwTerms'), '<div data-ld-body></div>', {
@@ -638,6 +638,13 @@
             if (activeTab === 'owner') {
                 body.innerHTML = renderOwnerTab(ownOwner, row);
                 foot.innerHTML = '<div class="mw-foot-actions"><button type="button" class="mwx-go" data-mw-back-terms>' + e(t('mwTerms')) + '</button></div>';
+                return;
+            }
+            if (liveOffer) {
+                const restriction = W.offerRestriction(liveOffer) || t('lmNoProject');
+                body.innerHTML = '<section class="mwx-card">' + (window.LiveRouteUI?.offer(liveOffer) || '') +
+                    '<p class="lm-caption">' + e(restriction) + '</p></section>';
+                foot.innerHTML = '';
                 return;
             }
             var closedSynced = Boolean(row.last_sync_date) && Number(row.google_sync_day) >= 1;
@@ -689,7 +696,7 @@
             if (event.target.closest('[data-mw-back-terms]')) { activeTab = 'terms'; paintSheet(); return; }
             var ownBtn = event.target.closest('[data-mw-pick-own]');
             if (ownBtn) { pickedOwn = Number(ownBtn.dataset.mwPickOwn); paintSheet(); return; }
-            if (event.target.closest('[data-mw-closed-submit]')) {
+            if (!liveOffer && event.target.closest('[data-mw-closed-submit]')) {
                 U.close(sheet);
                 if (contract && typeof window.joinBounty === 'function') window.joinBounty(appId);
                 else if (typeof window.createMutualOffer === 'function') window.createMutualOffer(appId, Number(row.owner_id || ownOwner.user_id), null, {projectId:pickedOwn || projectId, market:true});
@@ -724,7 +731,7 @@
             return openClosedUnifiedSheet(row, contract ? 'contracts' : 'mutual', initialTab || 'terms');
         }
         if (model.offer.available === false || (!contract && !scope.length)) {
-            return openClosedUnifiedSheet(row, contract ? 'contracts' : 'mutual', initialTab || 'owner');
+            return openClosedUnifiedSheet(row, contract ? 'contracts' : 'mutual', initialTab || 'terms', model.offer);
         }
         var infoProfile = {
             app_id:id(row), ownerId:Number(row.owner_id || row.owner_public?.user_id) || 0, name:row.name,

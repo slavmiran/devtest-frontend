@@ -270,6 +270,23 @@
         return {status: a.status, text: text};
     }
 
+    function offerRestriction(offer) {
+        if (offer.available !== false) return '';
+        const reason = offer.disabled_reason;
+        if (reason === 'growth_quota_insufficient') return t('growthQuotaLow');
+        if (reason === 'scenario_capacity_reached') return t('lrScenarioFull');
+        if (reason === 'campaign_reliability_mismatch' && offer.required_reliability != null) {
+            return offer.viewer_reliability == null
+                ? t('mwReliabilityNoHistory', {required:n(offer.required_reliability, 1)})
+                : t('mwReliabilityRequirement', {current:n(offer.viewer_reliability, 1), required:n(offer.required_reliability, 1)});
+        }
+        const keys = [offer.offer_type === 'contract' ? 'ctErr_' + reason : '', 'ldErr_' + reason];
+        for (const key of keys) {
+            if (key && t(key) !== key) return t(key);
+        }
+        return t('ctUnavailable');
+    }
+
     function appCard(row, model, context) {
         const {mode, owner} = context;
         const contract = mode === 'contracts', live = phase(row) === 'live';
@@ -466,6 +483,7 @@
         const scheduled = live && o.scheduled_cooldown;
         const action = contract ? 'mwTakeContract' : instant ? 'mwJoin' : 'mwPropose';
         const canAct = usable(o) && (contract || context.projects.length) && context.available;
+        const restriction = live ? offerRestriction(o) : '';
         const statuses = !contract && canAct ? [...(instant ? ['auto'] : []), ...(scheduled ? ['schedule'] : [])] : [];
         const statusIcons = {auto: 'bolt', approval: 'approval', schedule: 'schedule', queue: 'clock'};
         const statusKeys = {auto: 'mwAuto', approval: 'mwByApproval', schedule: 'mwSchedule', queue: 'mwQueueStatus'};
@@ -517,7 +535,7 @@
             trust + '</header>' +
             accessIssueRow(row, owner) +
             '<div class="mw-kpi-well">' + wellBody + featFooter + '</div>' +
-            actionsHtml + '</article>';
+            (restriction ? '<small class="lm-caption">' + e(restriction) + '</small>' : '') + actionsHtml + '</article>';
     }
 
     function compactCard(row, context) {
@@ -585,7 +603,7 @@
     }
 
     window.MarketWorkspace = {
-        icon, recommendation, matching, appCard, compactCard, showReputation, loadSprint,
+        icon, recommendation, matching, appCard, offerRestriction, compactCard, showReputation, loadSprint,
         interleave, dayLabel, reportLabel, stepLabel, campaignLabel, sourceCountLabel,
         ratingCountLabel, rememberTab, restoreTab, sprintRank, accessModeForRow
     };
