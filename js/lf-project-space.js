@@ -277,20 +277,24 @@
     function exitDetail() {
         if (selected?.settings) {
             window.closeAllSettingsDrawers?.();
-            Object.assign(selected, selected.settingsReturn, {settings:false, settingsReturn:null});
+            const returnTo = selected.settingsReturn;
+            Object.assign(selected, {management:returnTo.management, legacy:returnTo.legacy, settings:false, settingsReturn:null});
             window.LiveProjectWorkspace?.open(selected.id, ['campaigns','team','results','parameters'].includes(selected.legacy) ? selected.legacy : '');
             paint();
+            window.scrollTo(0, returnTo.scrollY);
             shell.querySelector('[data-lf-action="settings"]')?.focus({preventScroll:true});
             return true;
         }
         if (!selected?.legacy && !selected?.management) return false;
+        const section = selected.management;
+        const scrollY = section ? selected.managementScroll || 0 : 0;
         selected.management = '';
         const area = selected.legacy;
         selected.legacy = '';
         if (area !== 'search') window.LiveProjectWorkspace?.open(selected.id, '');
         paint();
-        window.scrollTo(0, 0);
-        shell.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+        window.scrollTo(0, scrollY);
+        shell.querySelector(section ? '[data-lf-action="' + section + '"]' : '[aria-pressed="true"]')?.focus({preventScroll:true});
         return true;
     }
     function back() {
@@ -346,10 +350,12 @@
         else if (window.LFManagement?.sections.has(action)) {
             selected.tab = 'manage';
             selected.settings = false;
+            selected.managementScroll = window.scrollY;
             selected.management = action;
             const area = window.LFManagement.area(action);
             if (area) detail(area, action);
             else { selected.legacy = ''; paint(); }
+            window.scrollTo(0, 0);
             shell.querySelector('[data-lf-action="exit-detail"]')?.focus({preventScroll:true});
         }
         else if (action === 'exit-detail') exitDetail();
@@ -380,9 +386,10 @@
         else if (action === 'growth') { selected.tab = 'intelligence'; paint(); }
         else if (action === 'settings') {
             if (selected.settings) { exitDetail(); return; }
-            selected.settingsReturn = {management:selected.management, legacy:selected.legacy};
+            selected.settingsReturn = {management:selected.management, legacy:selected.legacy, scrollY:window.scrollY};
             selected.settings = true;
             detail('parameters', action);
+            window.scrollTo(0, 0);
             const drawer = cardOf(id)?.querySelector('.project-settings-drawer');
             if (!drawer?.classList.contains('active')) window.toggleProjectSettingsDrawer?.(id, event);
         }

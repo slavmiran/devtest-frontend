@@ -1563,6 +1563,7 @@ function renderProjects(force) {
 
     if (localStorage.getItem('hideDeleteReminder') !== 'true') {
         const reminder = document.createElement('div');
+        reminder.className = 'projects-completion-reminder';
         reminder.style.cssText = 'background-color: rgba(52, 199, 89, 0.15); color: var(--text-color); padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 13px; line-height: 1.4; display: flex; align-items: flex-start; gap: 8px;';
         reminder.innerHTML = `<span style="flex: 1;">${t.deleteReminderPositive}</span><button onclick="this.parentElement.remove(); localStorage.setItem('hideDeleteReminder','true');" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--hint-color); flex-shrink: 0; padding: 0; line-height: 1;">✕</button>`;
         container.appendChild(reminder);
