@@ -5,6 +5,9 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'C:/Users/moska/.cac
 const root = path.resolve(__dirname,'..');
 const origin = 'http://fixture.local';
 const shots = process.env.LF_TEST_ARTIFACTS;
+const language = process.env.LF_TEST_LANGUAGE || 'ru';
+const width = Number(process.env.LF_TEST_WIDTH || 390);
+const theme = process.env.LF_TEST_THEME || 'dark';
 if (shots) fs.mkdirSync(shots,{recursive:true});
 const live = id => ({app_id:id, name:id===71?'Habit Flow':'AI Assistant', phase:'live', status:'completed',
     is_visible:true, feedback_new_count:id===71?3:0, testers:[], live_metrics:{source:'devtesthub_live', as_of:new Date().toISOString(), boundary_available:true,
@@ -16,26 +19,26 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
 (async () => {
     const browser = await chromium.launch({channel:'chrome'});
     try {
-        const page = await browser.newPage({viewport:{width:390,height:860},reducedMotion:'reduce'});
+        const page = await browser.newPage({viewport:{width,height:860},colorScheme:theme,reducedMotion:'reduce'});
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         let projects = [];
         let mode = 'pending';
         let pending = false;
         const preview = {id:'test-request', state:'preview', package_name:'test.app',passport:{title:'AI Assistant',summary:'An app for notes'}};
-        await page.addInitScript(base => {
+        await page.addInitScript(({base, language, theme}) => {
             localStorage.setItem('hideDeleteReminder','true');
             window.__API_BASE__ = base + '/api';
             window.Telegram = {WebApp:{initData:'signed-fixture',
-                initDataUnsafe:{user:{id:880,language_code:'ru',username:'test_user',first_name:'Developer'}},
-                themeParams:{},colorScheme:'dark',expand(){},ready(){},onEvent(){},offEvent(){},
+                initDataUnsafe:{user:{id:880,language_code:language,username:'test_user',first_name:'Developer'}},
+                themeParams:{},colorScheme:theme,expand(){},ready(){},onEvent(){},offEvent(){},
                 HapticFeedback:{selectionChanged(){},impactOccurred(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};
-        },origin);
+        },{base:origin, language, theme});
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
             const p = url.pathname;
             if (url.origin !== origin) return route.fulfill({contentType:'application/javascript',body:''});
-            if (p === '/api/users/me/profile/sync') return route.fulfill({json:{status:'success',user_id:880,username:'test_user',interface_language:'ru'}});
+            if (p === '/api/users/me/profile/sync') return route.fulfill({json:{status:'success',user_id:880,username:'test_user',interface_language:language}});
             if (p === '/api/projects/880') return route.fulfill({json:{status:'success',projects}});
             if (p.endsWith('/campaigns')) return route.fulfill({json:{status:'success',campaigns:[{id:90,app_id:71,kind:'closed_bridge',status:'active',revision:1,
                     total_slots:14,free_occupied:7,overlimit_cost:10,control_days:[1,4,7,10,14],additional_reports:[]}],
@@ -59,7 +62,7 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.goto(origin);
         await page.waitForFunction(() => window.currentUser?.username==='test_user');
         await page.locator('.lf-bottom [data-i18n="mwProjectsNav"]').click();
-        assert.match(await page.locator('.lf-bottom [data-i18n="mwTasksNav"]').innerText(),/Активность/);
+        assert.match(await page.locator('.lf-bottom [data-i18n="mwTasksNav"]').innerText(),language === 'ru' ? /Активность/ : /Activity/);
         await page.locator('.lf-empty-cta').waitFor();
         await shot('02-empty');
         await page.locator('.lf-empty-cta').click();
