@@ -61,55 +61,55 @@
         }
         if (section === 'cooperation') {
             const route = mainRoute(project);
+            const loaded = Array.isArray(campaignRows);
             const definition = route?.definition || {};
             const sources = definition.allowed_sources || (definition.source ? [definition.source] : []);
             const sourceLabels = {link:t('lcwLink'), web:t('lcwWeb'), keywords:t('lcwKeywords')};
             const retention = definition.retention || {};
-            const duration = retention.min_days && retention.max_days ?
-                retention.min_days + '–' + retention.max_days + ' ' + t('mgDays') : '';
             const scenario = definition.activity || {};
             const preferredDays = definition.preferred_track?.days || retention.days;
-            const count = preferredDays && retention.checkpoint_mode &&
-                ['count','interval'].includes(retention.checkpoint_mode) ?
-                window.LiveCampaignDraft?.checkpoints(preferredDays, retention.checkpoint_count,
-                    retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null)?.length :
-                retention.checkpoints?.length;
-            const routeDuration = [duration, preferredDays ? t('mgPreferredDays', {n:preferredDays}) : '',
-                count ? t('mgReportCount', {n:count}) : ''].filter(Boolean).join(' · ');
+            const checkpoints = preferredDays && window.LiveCampaignDraft && ['count','interval'].includes(retention.checkpoint_mode) ?
+                window.LiveCampaignDraft.checkpoints(preferredDays, retention.checkpoint_count,
+                    retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null) :
+                retention.checkpoints;
+            const count = Array.isArray(checkpoints) ? checkpoints.length : null;
+            const durationText = preferredDays ? preferredDays + ' ' + t('mgDays') + (count ? ' · ' + t('mgReportCount', {n:count}) : '') :
+                (retention.min_days && retention.max_days ? retention.min_days + '–' + retention.max_days + ' ' + t('mgDays') : '—');
+            const geo = definition.country || t('mgAllCountries');
+            const sourceText = [sources.map(source => sourceLabels[source] || source).join(' · '), geo].filter(Boolean).join(' · ') || '—';
             const volume = definition.volume || {};
-            const limit = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ?
-                number(volume.totalInstalls) : null;
-            const volumeText = limit && route.confirmed_installs != null ?
-                number(route.confirmed_installs) + ' / ' + limit : '';
+            const limit = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ? number(volume.totalInstalls) : null;
+            const volumeText = volume.limit_mode === 'budget' ? t('mgByBudget') :
+                (limit && route?.confirmed_installs != null ? number(route.confirmed_installs) + ' / ' + limit : limit || '—');
             const scenarioText = scenario.enabled && Array.isArray(scenario.steps) ?
                 t('mgScenarioSteps', {n:scenario.steps.length}) : t(scenario.enabled ? 'mgEnabled' : 'mgDisabled');
             let timeline = '';
-            if (route && preferredDays && count && window.LiveCampaignWizardView && window.LiveCampaignDraft) {
-                const checkpoints = ['count','interval'].includes(retention.checkpoint_mode) ?
-                    window.LiveCampaignDraft.checkpoints(preferredDays, retention.checkpoint_count,
-                        retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null) : retention.checkpoints;
-                if (Array.isArray(checkpoints) && checkpoints.length >= 2) {
-                    timeline = window.LiveCampaignWizardView.timeline({
-                        appId:Number(project.id || project.app_id),
-                        retention:{...retention, days:preferredDays, checkpoints},
-                        activity:scenario
-                    }, true);
-                }
+            if (route && preferredDays && Array.isArray(checkpoints) && checkpoints.length >= 2 && window.LiveCampaignWizardView) {
+                timeline = '<div class="lf-route-timeline">' + window.LiveCampaignWizardView.timeline({
+                    appId:Number(project.id || project.app_id),
+                    retention:{...retention, days:preferredDays, checkpoints},
+                    activity:scenario
+                }, true) + '</div>';
             }
-            body = '<p>' + e(t('mgTermsNewOnly')) + '</p>' +
-                row(t('mgSourcesGeo'), sources.map(source => sourceLabels[source] || source).join(' · '), 'repeat', 'mg-route') +
-                row(t('mgRetention'), routeDuration, 'activity', 'mg-retention', !route) + timeline +
-                row(t('mgScenario'), route ? scenarioText : '', 'chart', 'mg-scenario', !route) +
-                row(t('mgVolume'), volumeText, 'grid', 'mg-volume', !route) +
-                row(t('mgWizard'), '', 'sliders', 'mg-wizard') +
-                '<h4>' + e(t('mgRequirements')) + '</h4>' +
+            const step = (index, title, value, action) => '<button type="button" class="lf-route-step" data-lf-action="' + action + '"><b>' +
+                index + '</b><span><strong>' + e(title) + '</strong><small>' + e(value) + '</small></span></button>';
+            const requirements = '<section class="lf-quiet"><h4>' + e(t('mgRequirements')) + '</h4>' +
                 row(t('pcParamsLanguage'), project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage'), 'message', 'mg-language') +
                 row(t('pcParamsAndroid'), project.min_android_version ? 'Android ' + project.min_android_version + '+' : '', 'phone', 'mg-android') +
                 row(t('lseBrandFilter'), '', 'shield', 'mg-brands') +
                 row(t('pcParamsBoost'), '', 'tasks', 'mg-reports') +
                 row(t('pcParamsInstructions'), '', 'message', 'mg-instructions') +
-                row(t('pfModule'), '', 'activity', 'mg-feedback') +
-                row(t('lf_contracts'), '', 'wallet', 'contracts');
+                row(t('pfModule'), '', 'activity', 'mg-feedback') + '</section>';
+            if (!loaded) body = '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
+            else if (!route) body = '<section class="lf-route-card is-empty"><h4>' + e(t('mgPrimaryRoute')) + '</h4><p>' +
+                e(t('mgNoRoute')) + '</p><button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button></section>' + requirements;
+            else body = '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p><section class="lf-route-card"><header><div><h4>' +
+                e(route.name || t('mgPrimaryRoute')) + '</h4><small class="is-on">' + e(t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled')) + '</small></div></header>' +
+                step('01', t('mgSourcesGeo'), sourceText, 'mg-route') +
+                step('02', t('mgRetention'), durationText, 'mg-retention') + timeline +
+                step('03', t('mgScenario'), scenarioText, 'mg-scenario') +
+                step('04', t('mgVolume'), volumeText, 'mg-volume') +
+                '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgWizard')) + '</button></section>' + requirements;
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
@@ -133,17 +133,23 @@
             const control = project.live_project_control;
             const bust = amount => amount == null ? null : number(amount) + ' BUST';
             const reserves = control?.reserves;
-            body = '<div class="lf-finance-summary"><div><span>' + e(t('mgPool')) + '</span><strong>' +
-                e(bust(control?.pool_available) ?? '—') + '</strong></div><div><span>' + e(t('mgReserved')) +
-                '</span><b>' + e(bust(reserves?.total ?? control?.reserved_bust) ?? '—') + '</b></div></div>';
+            const money = amount => amount == null ? null : number(amount);
+            const unit = amount => amount == null ? '' : '$BUST';
+            body = '<section class="lf-finance-card"><div class="lf-finance-summary"><div><span>' + e(t('mgPool')) +
+                '</span><strong>' + e(money(control?.pool_available) ?? '—') + '</strong><small>' + e(unit(control?.pool_available)) +
+                '</small></div><div><span>' + e(t('mgReserved')) + '</span><b>' +
+                e(money(reserves?.total ?? control?.reserved_bust) ?? '—') + '</b><small>' +
+                e(unit(reserves?.total ?? control?.reserved_bust)) + '</small></div></div>';
             if (reserves) {
-                body += '<details class="lf-mg-details"><summary>' + e(t('mgReserveBreakdown')) + '</summary>' +
+                body += '<details class="lf-mg-details"><summary><span>' + e(t('mgReserveBreakdown')) +
+                    '</span><svg class="lf-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>' +
                     fields(['checkpoints','bridge','contracts','scenarios','reviews','extensions']
                         .map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>';
             }
-            body += '<p>' + e(t('mgAccounting')) + '</p>' +
-                row(t('mgPoolAction'), '', 'wallet', 'mg-pool') +
-                row(t('walletTitle'), '', 'wallet', 'mg-wallet') +
+            body += '<div class="lf-finance-actions"><button type="button" data-lf-action="mg-pool">' + e(t('mgTopUp')) +
+                '</button><button type="button" data-lf-action="mg-pool">' + e(t('mgPoolAction')) + '</button></div></section><p class="lf-note">' +
+                e(t('mgAccounting')) + '</p>' +
+                row(t('walletTitle'), t('mgPersonalWallet'), 'wallet', 'mg-wallet') +
                 '<h4>' + e(t('mgContractRoutes')) + '</h4>' +
                 (routes?.filter(route => route.definition && !route.parent_campaign_id && !route.scenario_deleted_at)
                     .map(route => row(route.name || t('mgPrimaryRoute'),
@@ -155,12 +161,15 @@
             const control = project.live_project_control;
             const mode = control?.admission_mode;
             const modeLabel = mode === 'instant_install' ? t('mgInstant') : mode === 'request_only' ? t('mgManual') : null;
-            body = '<p>' + e(t('mgQueueMeaning')) + '</p>' +
-                row(t('mgMutualAdmission'), modeLabel, 'users', 'mg-admission') +
-                row(t('mgProfileFilters'), t('mgProfileScope'), 'sliders', 'mg-profile-filters') +
-                row(t('mgPace'), '', 'activity', 'mg-pace') +
+            body = '<section class="lf-quiet"><h4>' + e(t('mgMutualAdmission')) + '</h4>' +
+                row(t('mgMutualAdmission'), modeLabel, 'users', 'mg-admission') + '</section>' +
+                '<section class="lf-quiet"><h4>' + e(t('mgProfileFilters')) + '</h4>' +
+                row(t('mgProfileFilters'), t('mgProfileScope'), 'sliders', 'mg-profile-filters') + '</section>' +
+                '<section class="lf-quiet"><h4>' + e(t('mgPace')) + '</h4>' +
+                row(t('mgPace'), '', 'activity', 'mg-pace') + '</section>' +
+                '<section class="lf-quiet"><h4>' + e(t('mgQueue')) + '</h4><p class="lf-note">' + e(t('mgQueueMeaning')) + '</p>' +
                 row(t('mgQueue'), control?.queue_count == null ? '' : number(control.queue_count), 'inbox', 'mg-queue') +
-                '<p>' + e(t('mgContractAdmission')) + '</p>';
+                '<p class="lf-note">' + e(t('mgContractAdmission')) + '</p></section>';
         }
         if (section === 'campaigns') {
             const primary = mainRoute(project);
