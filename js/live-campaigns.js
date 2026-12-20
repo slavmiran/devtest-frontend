@@ -200,7 +200,7 @@
             if(!Array.isArray(data.campaigns))throw new Error('invalid_campaigns');
             s.control=data.project_control||null;s.pace=data.pace||null;s.rows=data.campaigns;s.capacity=data.capacity||s.capacity;s.hud=data.hud||null;
             s.error=false;s.loaded=true;s.readAt=Date.now();
-            project(s).live_campaign_hud=s.hud;project(s).live_project_control=s.control;project(s).live_campaign_pace=s.pace;project(s).live_tier_event=s.control&&s.control.tier_event||null;project(s).live_campaigns_stale=false;LiveProjectControl.updateStatus(project(s),s.pace,s.rows);if(window.LiveProjectMetrics&&LiveProjectMetrics.repaint)LiveProjectMetrics.repaint(s.id);
+            project(s).live_campaign_hud=s.hud;project(s).live_campaign_capacity=s.capacity;project(s).live_project_control=s.control;project(s).live_campaign_pace=s.pace;project(s).live_tier_event=s.control&&s.control.tier_event||null;project(s).live_campaigns_stale=false;LiveProjectControl.updateStatus(project(s),s.pace,s.rows);if(window.LiveProjectMetrics&&LiveProjectMetrics.repaint)LiveProjectMetrics.repaint(s.id);
             window.dispatchEvent(new CustomEvent('live-campaigns:data',{detail:{appId:s.id,control:s.control}}));
             clearTimeout(s.paceTimer);if(s.pace&&(s.pace.pause_until||s.pace.policies&&s.pace.policies.length))queueRead(s,Math.max(1000,Math.min(60000,Date.parse(s.pace.pause_until||'')-Date.now()||60000)));
         } catch(error) {
@@ -408,5 +408,42 @@
  }
  function collapse(card){var panel=card.querySelector('[data-live-campaigns]');if(!panel)return;var s=state(panel.dataset.liveCampaigns);s.compactExpanded=false;repaint(s,true);}
  window.addEventListener('blur',function(){states.forEach(function(s){if(!s.keyboardAction)return;s.keyboardAction=false;if(s.repaintAfterKey){s.repaintAfterKey=false;repaint(s,true);}});});
- window.LiveCampaigns={activate:activate,workspaceCount:function(id){if(!id)return null;var s=state(id);return s.rows?s.rows.filter(function(c){return c.status==='active'||(c.kind!=='closed_bridge'&&c.contracts_enabled);}).length:null;},workspace:async function(id){var s=await ready(id,true);return s?{control:s.control,rows:s.rows||[]}:null;},openPool:openPool,openPace:openPace,openParameters:openParameters,openAdmission:openAdmission,openFeedback:openFeedback,requestKey:uuid,build:build,mount:mount,collapse:collapse,toastCode:toastCode,marketBadges:marketBadges,normalActions:normalActions,reports:reports,isControl:function(test,day){return !!(test&&test.live_bridge&&(test.live_bridge.control_days||[]).includes(Number(day)));}};
+ async function ownerCampaignAction(id, campaignId, action, trigger) {
+     var s=await ready(id), c=s&&current(s,campaignId);
+     if(!s||!c||c.kind==='closed_bridge'||!c.definition)return false;
+     if(action==='edit')return window.LiveCampaignWizard?.edit(id,c);
+     if(action==='remove')return removeCampaign(s,c);
+     if(action==='status')return LiveCampaignWallet.openStatus({
+         get:function(){return current(s,c.id);},
+         change:function(value){var row=current(s,c.id);return row&&mutate(s,row,'growth-status','PATCH',{revision:row.revision,status:value});}
+     },trigger);
+ }
+ async function ownerBridgeAction(id,action,trigger,day){
+     var s=await ready(id), c=s&&s.rows?.find(function(row){return row.kind==='closed_bridge';});
+     if(!s||!c||s.pending.has(c.id))return false;
+     if(action==='status')return LiveCampaignWallet.openStatus({
+         get:function(){return current(s,c.id);},
+         change:function(value){var row=current(s,c.id);return row&&mutate(s,row,'status','PATCH',{revision:row.revision,status:value});}
+     },trigger);
+     if(action==='buy'){
+         if(!c.next_slot||s.confirmingSlot)return false;
+         s.confirmingSlot=true;
+         var accepted;
+         try{accepted=await confirmSlot({current:c.total_slots,cost:c.next_slot_price,balance:walletBalance(s)});}
+         finally{s.confirmingSlot=false;}
+         if(!accepted||s.actor!==actor())return false;
+         return mutate(s,c,'buy-slot','POST',{expected_slot:c.next_slot,expected_price:c.next_slot_price},true);
+     }
+     if(action==='day'&&[4,7,10,14].includes(day)){
+         var days=new Set(c.control_days);
+         if(days.has(day)&&Array.from(days).filter(function(value){return value!==1;}).length===1){
+             if(window.showToast)window.showToast(tr('lcMinimumCheckpoint'));return false;
+         }
+         if(days.has(day))days.delete(day);else days.add(day);
+         var payload=settings(c);payload.control_days=Array.from(days).sort(function(a,b){return a-b;});
+         return mutate(s,c,'settings','PATCH',payload);
+     }
+ }
+ async function ownerBuySlot(id){var s=await ready(id);if(s)return buyActive(s);}
+ window.LiveCampaigns={ownerBridgeAction:ownerBridgeAction,ownerCampaignAction:ownerCampaignAction,ownerBuySlot:ownerBuySlot,activate:activate,workspaceCount:function(id){if(!id)return null;var s=state(id);return s.rows?s.rows.filter(function(c){return c.status==='active'||(c.kind!=='closed_bridge'&&c.contracts_enabled);}).length:null;},workspace:async function(id){var s=await ready(id,true);return s?{control:s.control,rows:s.rows||[]}:null;},openPool:openPool,openPace:openPace,openParameters:openParameters,openAdmission:openAdmission,openFeedback:openFeedback,requestKey:uuid,build:build,mount:mount,collapse:collapse,toastCode:toastCode,marketBadges:marketBadges,normalActions:normalActions,reports:reports,isControl:function(test,day){return !!(test&&test.live_bridge&&(test.live_bridge.control_days||[]).includes(Number(day)));}};
 })();

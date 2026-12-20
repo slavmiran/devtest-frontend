@@ -107,6 +107,13 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 await page.locator('#project-language-modal.active').waitFor();
                 await page.evaluate(() => handleAppBack({source:'telegram'}));
             }
+            if (section === 'bridge') {
+                assert.equal(await page.locator('#tab-projects.lf-legacy').count(), 0);
+                await page.locator('[data-lf-action="mg-bridge-status"]').click();
+                await page.locator('#live-campaign-wallet-modal.active [data-lc-status="active"]').waitFor();
+                await page.locator('#live-campaign-wallet-modal').press('Escape');
+                await page.locator('#live-campaign-wallet-modal.active').waitFor({state:'hidden'});
+            }
             if (section === 'publication') {
                 await page.locator('.lf-management [data-lf-action="settings"]').click();
                 await page.locator('.lf-settings').waitFor();

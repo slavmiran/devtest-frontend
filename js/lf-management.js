@@ -1,7 +1,7 @@
 /* Owner navigation over the existing project editors and signed API. */
 (function () {
     'use strict';
-    const areas = new Map([['publication',''], ['cooperation',''], ['bridge','campaigns'], ['contracts',''], ['flow',''], ['campaigns','campaigns']]);
+    const areas = new Map([['publication',''], ['cooperation',''], ['bridge',''], ['contracts',''], ['flow',''], ['campaigns','']]);
     const settingActions = {
         'mg-admission': id => window.LiveCampaigns?.openAdmission(id),
         'mg-pace': (id, button) => window.LiveCampaigns?.openPace(id, button),
@@ -119,7 +119,15 @@
                 [t('mgDuration'), '14 ' + t('mgDays')],
                 [t('mgCheckpoints'), bridge.control_days?.map(day => 'D' + day).join(' · ')],
                 [t('mgOverlimit'), bridge.overlimit_cost == null ? null : number(bridge.overlimit_cost) + ' BUST'],
-                [t('mgReports'), bridge.additional_reports?.length]], e) : '<p>' + e(t('mgBridgeMissing')) + '</p>';
+                [t('mgReports'), bridge.additional_reports?.length]], e) +
+                row(t('lcStatusTitle'), openState(bridge.status === 'active'), 'sliders', 'mg-bridge-status') +
+                (bridge.next_slot ? row(t('lcBuy', {n:bridge.next_slot,price:number(bridge.next_slot_price)}), '', 'wallet', 'mg-bridge-buy') : '') +
+                '<h4>' + e(t('lcControlTitle')) + '</h4><div class="lf-bridge-days">' +
+                [1,4,7,10,14].map(day => '<button type="button" data-lf-action="mg-bridge-day-' + day +
+                    '" aria-pressed="' + (bridge.control_days || []).includes(day) + '"' + (day === 1 ? ' disabled' : '') + '>D' + day + '</button>').join('') +
+                '</div><p>' + e(t('lcControlCost')) + '</p>' +
+                row(t('lcBridgeReviews'), '', 'message', 'mg-bridge-reviews') +
+                row(t('lfLegacy'), t('lfSettingsFallback'), 'chart', 'legacy') : '<p>' + e(t('mgBridgeMissing')) + '</p>';
         }
         if (section === 'contracts') {
             const control = project.live_project_control;
@@ -156,7 +164,25 @@
         }
         if (section === 'campaigns') {
             const primary = mainRoute(project);
-            body = '<p>' + e(t('mgExtraRoutes')) + '</p>' + (primary ? row(t('mgPrimaryRoute'), primary.title || primary.name || '', 'repeat', 'mg-route') : '');
+            const capacity = project.live_campaign_capacity;
+            const additional = routes?.filter(route => route.definition && Number(route.id) !== Number(primary?.id)) || [];
+            body = '<p>' + e(t('mgExtraRoutes')) + '</p>' +
+                (primary ? row(t('mgPrimaryRoute'), primary.name || '', 'repeat', 'cooperation') : '') +
+                (capacity?.limit != null ? '<p>' + e(t('lcgActiveCapacity', {n:capacity.active ?? '—', limit:capacity.limit})) + '</p>' : '') +
+                row(t('lcCreate'), '', 'layers', 'mg-campaign-create') +
+                (capacity?.next_slot ? row(t('lcgExpandSlots', {price:capacity.next_price}), '', 'wallet', 'mg-campaign-slot') : '') +
+                additional.map(route => '<section class="lf-campaign-item"><h4>' + e(route.name || t('lcCampaign')) + '</h4>' +
+                    row(t('lceEdit'), route.parent_campaign_id ? t('lrScenario') : '', 'sliders', 'mg-campaign-edit-' + Number(route.id)) +
+                    row(t('lcStatusTitle'), t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled'), 'activity', 'mg-campaign-status-' + Number(route.id)) +
+                    (!route.parent_campaign_id && routes.filter(candidate => candidate.definition && !candidate.parent_campaign_id && (candidate.status === 'active' || candidate.contracts_enabled)).length > 1 ?
+                        '<button type="button" class="lf-row" data-lrs-priority="' + Number(route.id) + '" data-lrs-app="' + Number(project.id || project.app_id) + '" data-lrs-priority-on="' + !route.route_priority + '">' +
+                        e(t(route.route_priority ? 'ldxPriorityUnset' : 'ldxPrioritySet')) + '</button>' : '') +
+                    (!route.parent_campaign_id ? '<button type="button" class="lf-row" data-lrs-add="' + Number(route.id) +
+                        '" data-lrs-app="' + Number(project.id || project.app_id) + '" data-lrs-max-day="' + Number(route.definition.retention?.min_days || route.definition.retention?.days || 14) + '">' + e(t('lrAddScenario')) + '</button>' : '') +
+                    (route.parent_campaign_id ? '<button type="button" class="lf-row" data-lrs-remove="' + Number(route.id) +
+                        '" data-lrs-app="' + Number(project.id || project.app_id) + '">' + e(t('lcDelete')) + '</button>' :
+                        row(t('lcDelete'), '', 'inbox', 'mg-campaign-remove-' + Number(route.id))) + '</section>').join('') +
+                row(t('lfLegacy'), t('lfSettingsFallback'), 'chart', 'legacy');
         }
         return '<button class="lf-return" data-lf-action="exit-detail" type="button">‹ ' + e(t('lfManage')) +
             '</button><section class="lf-section lf-management"><h3 tabindex="-1">' + e(t('lf_' + section)) + '</h3>' + body + '</section>';
@@ -189,8 +215,17 @@
     settingActions['mg-brands'] = id => window.LiveScenarioUI?.brandSettings(id);
     settingActions['mg-feedback'] = id => window.ProjectFeedback?.openSettings(id);
 
+    settingActions['mg-bridge-status'] = (id, button) => window.LiveCampaigns?.ownerBridgeAction(id,'status',button);
+    settingActions['mg-bridge-buy'] = (id, button) => window.LiveCampaigns?.ownerBridgeAction(id,'buy',button);
+    settingActions['mg-bridge-reviews'] = id => window.LiveCampaigns?.openFeedback(id);
+    settingActions['mg-campaign-create'] = id => window.LiveCampaignWizard?.open(id);
+    settingActions['mg-campaign-slot'] = id => window.LiveCampaigns?.ownerBuySlot(id);
     window.LFManagement = {sections:areas, area:key => areas.get(key), render, menu,
         act:(action, id, button, event, card) => {
+            const bridgeDay = /^mg-bridge-day-(4|7|10|14)$/.exec(action);
+            if (bridgeDay) return window.LiveCampaigns?.ownerBridgeAction(id,'day',button,Number(bridgeDay[1]));
+            const campaignAction = /^mg-campaign-(edit|status|remove)-(\d+)$/.exec(action);
+            if (campaignAction) return window.LiveCampaigns?.ownerCampaignAction(id, Number(campaignAction[2]), campaignAction[1], button);
             const match = /^mg-contract-edit-(\d+)$/.exec(action);
             if (match) {
                 const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);

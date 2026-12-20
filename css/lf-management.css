@@ -46,3 +46,7 @@
 .lf-finance-summary span { color:var(--lf-muted); font:400 13px/18px Commissioner,sans-serif; }
 .lf-finance-summary strong,.lf-finance-summary b { overflow-wrap:anywhere; font:600 18px/24px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; }
 .lf-finance-summary b { font-size:15px; line-height:22px; }
+
+.lf-bridge-days { display:flex; gap:8px; flex-wrap:wrap; padding:10px 0; }
+.lf-bridge-days button { min-width:44px; min-height:40px; border:1px solid var(--lf-line); border-radius:8px; background:var(--lf-surface); color:var(--lf-text); font:600 12px/16px "Source Code Pro",monospace; }
+.lf-bridge-days button[aria-pressed=true] { border-color:var(--lf-accent); color:var(--lf-accent); }
