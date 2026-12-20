@@ -102,7 +102,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   assert.ok(iconChecks[0].svg > 0);
   assert.equal(iconChecks[0].image, 0);
   assert.ok(iconChecks[1].svg > 0);
-  assert.equal(iconChecks[2].svg, 0);
+  assert.ok(iconChecks[2].svg > 0);
   assert.ok(iconChecks[3].text.includes('Safe name'));
   await fit();await screenshot('blueprint_initial');
   await layer.locator('.lcw-learn-btn').click();

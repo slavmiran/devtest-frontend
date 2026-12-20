@@ -149,7 +149,7 @@
   var quota=d.volume.limit_mode==='budget'?t('lbBudget'):'🎯 '+t('lcwInstalls',{n:d.volume.totalInstalls});
   var geo=window.LiveCampaignGeo?LiveCampaignGeo.label(d.country):d.country||t('lcGeoAny');
   var sourceDetail=allowed.map(function(src){return (allowed.length>1&&src===d.source?'⭐ ':'')+sourceLabel(d,src);}).join(' · ');
-  var displayIcon=Object.prototype.hasOwnProperty.call(LiveCampaignGrowthCard.icons,d.icon)?LiveCampaignGrowthCard.icons[d.icon]:'';
+  var displayIcon=d.icon ? (Object.prototype.hasOwnProperty.call(LiveCampaignGrowthCard.icons,d.icon) ? LiveCampaignGrowthCard.icons[d.icon] : LiveCampaignGrowthCard.icons.rocket) : '';
   var display=d.name.trim();
   return (c.editing?'':templateStrip(d))+'<div class="bp-route">'+
    '<section class="bp-node'+(missingKey||missingWeb?' is-warn':'')+'">'+nodeHead(1,'bpSource','',null,missingKey||missingWeb)+'<div class="bp-experience">'+
