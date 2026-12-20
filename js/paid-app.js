@@ -44,13 +44,32 @@
         return !standard || standard.classList.contains('active');
     }
     function payload(scope) {
+        var extraWrap = field(scope, 'test-credentials-note-wrap');
+        var extraEl = field(scope, 'test-credentials-note');
+        var extraVal = (!extraWrap || !extraWrap.hidden) && extraEl ? clip(extraEl.value, 300) : '';
         return {
             app_type: appType(scope),
             test_login: clip(field(scope, 'test-login') && field(scope, 'test-login').value, 150),
             test_password: clip(field(scope, 'test-password') && field(scope, 'test-password').value, 150),
-            test_credentials_note: clip(field(scope, 'test-credentials-note') && field(scope, 'test-credentials-note').value, 300),
+            test_credentials_note: extraVal,
             owner_comment_visible: commentVisible(scope)
         };
+    }
+    function syncExtra(scope, visible) {
+        var wrap = field(scope, 'test-credentials-note-wrap');
+        var addBtn = field(scope, 'test-credentials-note-add');
+        if (wrap) wrap.hidden = !visible;
+        if (addBtn) addBtn.hidden = !!visible;
+    }
+    function showExtra(scope) {
+        syncExtra(scope, true);
+        var node = field(scope, 'test-credentials-note');
+        if (node && typeof node.focus === 'function') node.focus();
+    }
+    function removeExtra(scope) {
+        var node = field(scope, 'test-credentials-note');
+        if (node) node.value = '';
+        syncExtra(scope, false);
     }
     var licenseScope = 'add';
     var LICENSE_GUIDE_URL = 'https://t.me/googleplay_console_12testers/31/82651';
@@ -100,6 +119,7 @@
         var box = field(scope, 'check-license');
         if (box) box.checked = data.app_type === 'paid';
         paintType(scope);
+        syncExtra(scope, !!clip(data.test_credentials_note, 300));
         foldCredentials(scope, !hasScopeCredentials(scope));
     }
     function hasScopeCredentials(scope) {
@@ -304,6 +324,8 @@
         keyMarkHtml: keyMarkHtml,
         chips: chips,
         toggleCredentials: toggleCredentials,
+        showExtra: showExtra,
+        removeExtra: removeExtra,
         openLicenseGuide: openLicenseGuide,
         confirmLicense: confirmLicense,
         cancelLicense: cancelLicense,

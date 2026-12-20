@@ -502,11 +502,36 @@
     padding: 0 3px 8px;
 }
 
+.pc-results-feedback-link--header {
+    min-height: 24px;
+    padding: 0;
+    flex: 0 0 auto;
+}
+
+.pc-results-overview-link {
+    min-height: 29px;
+    margin-left: auto;
+    padding: 2px 0 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 580;
+    cursor: pointer;
+}
+
+.pc-results-overview-link:focus-visible {
+    outline: 1px solid #7188a7;
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+
 .pc-results-header__copy {
     display: flex;
     min-width: 0;
     flex-direction: column;
     gap: 2px;
+    cursor: pointer;
 }
 
 .pc-results-title {

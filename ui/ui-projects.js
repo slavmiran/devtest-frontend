@@ -3026,7 +3026,9 @@ function _ppcUpdateCalculations() {
     if (legendMain) legendMain.textContent = preview.main;
 
     let state = 'A';
-    if (gap > 2) {
+    if (platformDay > 0 && googleDay > platformDay) {
+        state = 'AHEAD';
+    } else if (gap > 2) {
         state = 'C';
     } else if (gap === 2) {
         state = 'B';
@@ -3034,14 +3036,20 @@ function _ppcUpdateCalculations() {
 
     const legendRow = legendMain && legendMain.closest('.ppc-slider-buffer-legend-row');
     if (legendRow) {
-        legendRow.classList.toggle('is-tight', !!(preview.tight || state === 'B'));
+        legendRow.classList.toggle('is-tight', !!(preview.tight || state === 'B' || state === 'AHEAD'));
     }
 
     // Update Smart Status Block
     const statusBlock = document.getElementById('ppc-status-block');
     if (statusBlock) {
         let html = '';
-        if (state === 'A') {
+        if (state === 'AHEAD') {
+            statusBlock.className = 'ppc-status-block state-warning';
+            html = `
+                <div class="ppc-status-title">${window.escapeHTML(T('ppcAheadWarningTitle'))}</div>
+                <div class="ppc-status-text">${window.escapeHTML(T('ppcAheadWarningText'))}</div>
+            `;
+        } else if (state === 'A') {
             statusBlock.className = 'ppc-status-block state-safe';
             const fillPct = Math.round((preview.modeledHours / 48) * 100);
             html = `

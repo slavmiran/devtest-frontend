@@ -1662,6 +1662,9 @@ function refreshLanguageUi() {
     if (typeof syncDeviceProfileUi === 'function') {
         syncDeviceProfileUi();
     }
+    if (window.ProofPing && typeof window.ProofPing.syncSettingsRow === 'function') {
+        window.ProofPing.syncSettingsRow();
+    }
     if (typeof updateOwnerAccessIssueBanner === 'function') {
         updateOwnerAccessIssueBanner();
     }

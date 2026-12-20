@@ -97,16 +97,37 @@
         starsConfirming: ['Confirming payment…', 'Подтверждаем оплату…'],
         starsReceived: ['Payment received', 'Оплата получена'],
         starsPay: ['⭐️ Pay {stars} Stars', '⭐️ Оплатить {stars} Stars'],
-        reviewToggle: ['Add a detailed review', 'Добавить детальный разбор'],
+        reviewToggle: ['Deep testing report', 'Детальный отчёт о тестировании'],
+        reviewPill: ['SELECT IF YOU WANT TEST REPORT', 'ВЫБЕРИТЕ, ЕСЛИ НУЖЕН ОТЧЁТ'],
+        reviewSubtitle: ['Expert manual testing PDF report within three days', 'Экспертный ручной PDF-отчёт в течение трёх дней'],
+        reviewExpand: ['What\'s included', 'Что входит в отчёт'],
+        reviewCollapse: ['Hide details', 'Скрыть детали'],
+        reviewItem1: ['Crash Report Analysis', 'Анализ отчётов о сбоях (Crash Report)'],
+        reviewItem2: ['App Usability testing report', 'Отчёт о юзабилити приложения'],
+        reviewItem3: ['Security & Compliance Report', 'Отчёт по безопасности и соответствию правилам'],
+        reviewItem4: ['ASO / Play Store Optimization Report', 'ASO / отчёт по оптимизации в Play Store'],
+        reviewItem5: ['App Feedback Report', 'Отчёт с обратной связью по приложению'],
+        reviewItem6: ['Mock Redesign', 'Макет редизайна (Mock Redesign)'],
+        reviewItem7: ['Store Listing Improvement Tips', 'Советы по улучшению страницы в магазине'],
+        reviewSwapWant: ['WAIT, I WANT THE DEEP TESTING REPORT INSTEAD', 'ПОДОЖДИТЕ, Я ХОЧУ ДОБАВИТЬ ДЕТАЛЬНЫЙ ОТЧЁТ'],
+        reviewSwapSkip: ['I DON\'T NEED A REPORT, JUST TESTING SUPPORT', 'МНЕ НЕ НУЖЕН ОТЧЁТ, ТОЛЬКО ТЕСТИРОВАНИЕ'],
+        reviewFootnoteOff: [
+            'By continuing without the report, you opt for Closed Testing Only | Production Access Support.',
+            'Продолжая без отчёта, вы выбираете только закрытое тестирование и поддержку допуска в production.'
+        ],
+        reviewFootnoteOn: [
+            'The Deep testing report PDF add-on is included in your order total.',
+            'Дополнительный PDF-отчёт (Deep testing report) включён в стоимость заказа.'
+        ],
         reviewDetails: [
-            'A combined technical and UX audit: we check stability, interface usability, security and Google Play policy compliance, and prepare recommendations for product optimization and ASO. The result is a structured report with a clear plan for the fixes.',
-            'Комплексный технический и UX-аудит: проверяем стабильность, удобство интерфейса, безопасность и соответствие правилам Google Play, а также готовим рекомендации по оптимизации продукта и ASO. На выходе — структурированный отчёт с понятным планом для доработок.'
+            'Expert manual testing PDF report within three days.',
+            'Экспертный ручной PDF-отчёт в течение трёх дней.'
         ],
         reviewFeature: [
-            'Detailed app review',
-            'Детальный разбор приложения'
+            'Deep testing report (PDF)',
+            'Детальный отчёт о тестировании (PDF)'
         ],
-        sampleReport: ['Sample report →', '📄 Пример отчёта →'],
+        sampleReport: ['SAMPLE REPORT', 'ПРИМЕР ОТЧЁТА'],
         starsRule: ['Inside the bot, we accept payments in Stars, in line with Telegram rules.', 'Внутри бота мы принимаем оплату в Stars — по правилам Telegram.'],
         starsManager: ['💬 Contact manager', '💬 Написать менеджеру'],
         starsManagerHint: ['Questions about Play Console setup or ordering?', 'Есть вопросы по настройке Play Console или оформлению?'],
@@ -1126,9 +1147,16 @@
        FINAL STEP HTML (Payment Screen)
        ========================================================= */
 
+    var reviewPreviewExpanded = false;
+
     function createWizardPaymentHTML() {
+        var samplePdfIcon = '<svg class="gtw-plan-sample__icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>';
+        var reportItems = ['reviewItem1', 'reviewItem2', 'reviewItem3', 'reviewItem4', 'reviewItem5', 'reviewItem6', 'reviewItem7']
+            .map(function (key) {
+                return '<li class="gtw-report-item"><span class="gtw-report-item__check" aria-hidden="true"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"></polyline></svg></span><span>' + L(key) + '</span></li>';
+            }).join('');
         return `
-        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" data-gtw-payment="toggle-v5" style="display:none;">
+        <div id="guaranteed-test-wizard-payment-overlay" class="gtw-overlay gtw-stars-payment" data-gtw-payment="toggle-v6" style="display:none;">
             <div class="gtw-header">
                 <button type="button" class="gtw-back-btn" id="gtw-payment-back-btn" aria-label="${L('back')}">‹</button>
                 <h1 class="gtw-header-title">${L('headerTitle')}</h1>
@@ -1140,17 +1168,6 @@
                     <h2 class="gtw-plan-title">${L('headerTitle')}</h2>
                     <p id="gtw-stars-app-name" class="gtw-stars-app-name"></p>
                     <p class="gtw-plan-total" id="gtw-plan-total"></p>
-                    <label class="gtw-review-toggle" for="gtw-review-toggle">
-                        <span class="gtw-review-toggle__copy">${L('reviewToggle')}</span>
-                        <input type="checkbox" id="gtw-review-toggle" role="switch" aria-controls="gtw-review-details gtw-feature-review">
-                        <span class="gtw-switch" aria-hidden="true"></span>
-                    </label>
-                    <div class="gtw-review-details" id="gtw-review-details">
-                        <div class="gtw-review-details__inner">
-                            <p class="gtw-review-details__text">${L('reviewDetails')}</p>
-                            <a class="gtw-plan-sample" id="gtw-plan-sample" href="https://devtesthub.app/sample-report.html">${L('sampleReport')}</a>
-                        </div>
-                    </div>
                     <div class="gtw-plan-features">
                         <div class="gtw-feature-item">✓ <span>${L('planFeature1')}</span></div>
                         <div class="gtw-feature-item">✓ <span>${L('planFeature2')}</span></div>
@@ -1161,6 +1178,27 @@
                             </div>
                         </div>
                     </div>
+                    <section class="gtw-report-card" id="gtw-report-card">
+                        <span class="gtw-report-pill">${L('reviewPill')}</span>
+                        <label class="gtw-review-toggle gtw-report-card__head" for="gtw-review-toggle">
+                            <span class="gtw-report-card__copy">
+                                <strong class="gtw-review-toggle__copy">${L('reviewToggle')}</strong>
+                                <small class="gtw-report-card__sub">${L('reviewSubtitle')}</small>
+                            </span>
+                            <input type="checkbox" id="gtw-review-toggle" role="switch" aria-controls="gtw-review-details gtw-feature-review">
+                            <span class="gtw-report-check" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"></polyline></svg></span>
+                        </label>
+                        <button type="button" class="gtw-report-expand" id="gtw-review-expand-btn" aria-expanded="false" aria-controls="gtw-review-details">
+                            <span id="gtw-review-expand-label">${L('reviewExpand')}</span>
+                            <span class="gtw-report-expand__chev" aria-hidden="true">▾</span>
+                        </button>
+                        <div class="gtw-review-details" id="gtw-review-details">
+                            <div class="gtw-review-details__inner">
+                                <a class="gtw-plan-sample" id="gtw-plan-sample" href="https://devtesthub.app/sample-report.html">${samplePdfIcon}<span>${L('sampleReport')}</span></a>
+                                <ul class="gtw-report-list">${reportItems}</ul>
+                            </div>
+                        </div>
+                    </section>
                     <div class="gtw-guarantee-box">
                         <svg class="gtw-guarantee-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-2.8 7.6-7 9-4.2-1.4-7-4.5-7-9V6l7-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
                         <div>
@@ -1171,6 +1209,10 @@
                 </div>
                 <p class="gtw-stars-rule">${L('starsRule')}</p>
                 <button type="button" class="gtw-continue-btn" id="gtw-pay-btn">${L('starsPay', {stars: window.GuaranteedStars.formatCount(window.GuaranteedStars.prices().stars)})}</button>
+                <div class="gtw-report-swap-box">
+                    <p class="gtw-report-footnote" id="gtw-report-footnote">${L('reviewFootnoteOff')}</p>
+                    <button type="button" class="gtw-report-swap" id="gtw-review-swap-btn">${L('reviewSwapWant')}</button>
+                </div>
                 ${window.GuaranteedStars.topupHint()}
                 <button type="button" class="gtw-stars-manager" id="gtw-manager-btn">${L('starsManager')}</button>
                 <p class="gtw-stars-manager-hint">${L('starsManagerHint')}</p>
@@ -1197,11 +1239,25 @@
         }
         var toggle = document.getElementById('gtw-review-toggle');
         if (toggle && toggle.checked !== reviewOn) toggle.checked = reviewOn;
+        var reportCard = document.getElementById('gtw-report-card');
+        if (reportCard) reportCard.classList.toggle('is-selected', reviewOn);
+        var isExpanded = reviewOn || reviewPreviewExpanded;
         var details = document.getElementById('gtw-review-details');
         if (details) {
-            details.classList.toggle('is-open', reviewOn);
-            if (toggle) toggle.setAttribute('aria-expanded', reviewOn ? 'true' : 'false');
+            details.classList.toggle('is-open', isExpanded);
+            if (toggle) toggle.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
         }
+        var expandBtn = document.getElementById('gtw-review-expand-btn');
+        var expandLabel = document.getElementById('gtw-review-expand-label');
+        if (expandBtn) {
+            expandBtn.hidden = reviewOn;
+            expandBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        }
+        if (expandLabel) expandLabel.textContent = L(isExpanded ? 'reviewCollapse' : 'reviewExpand');
+        var swapBtn = document.getElementById('gtw-review-swap-btn');
+        if (swapBtn) swapBtn.textContent = L(reviewOn ? 'reviewSwapSkip' : 'reviewSwapWant');
+        var footnote = document.getElementById('gtw-report-footnote');
+        if (footnote) footnote.textContent = L(reviewOn ? 'reviewFootnoteOn' : 'reviewFootnoteOff');
         var extra = document.getElementById('gtw-feature-review');
         if (extra) extra.classList.toggle('is-open', reviewOn);
         var button = document.getElementById('gtw-pay-btn');
@@ -1246,7 +1302,7 @@
         }
 
         var overlayPay = document.getElementById('guaranteed-test-wizard-payment-overlay');
-        if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'toggle-v5') {
+        if (!overlayPay || overlayPay.getAttribute('data-gtw-payment') !== 'toggle-v6') {
             try {
                 if (overlayPay && overlayPay.parentNode) overlayPay.parentNode.removeChild(overlayPay);
                 var divPay = document.createElement('div');
@@ -1773,8 +1829,27 @@
         var reviewToggle = document.getElementById('gtw-review-toggle');
         if (reviewToggle) reviewToggle.addEventListener('change', function () {
             wizardState.plan = reviewToggle.checked ? 'full_review' : 'basic';
+            reviewPreviewExpanded = reviewToggle.checked;
             persistGuaranteedTestWizardDraft();
             refreshStarsPayment();
+        });
+        var expandBtn = document.getElementById('gtw-review-expand-btn');
+        if (expandBtn) expandBtn.addEventListener('click', function () {
+            if (wizardState.plan === 'full_review') return;
+            reviewPreviewExpanded = !reviewPreviewExpanded;
+            refreshStarsPayment();
+        });
+        var swapBtn = document.getElementById('gtw-review-swap-btn');
+        if (swapBtn) swapBtn.addEventListener('click', function () {
+            var nextOn = wizardState.plan !== 'full_review';
+            wizardState.plan = nextOn ? 'full_review' : 'basic';
+            reviewPreviewExpanded = nextOn;
+            persistGuaranteedTestWizardDraft();
+            refreshStarsPayment();
+            var tg = window.Telegram && window.Telegram.WebApp;
+            if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.selectionChanged === 'function') {
+                tg.HapticFeedback.selectionChanged();
+            }
         });
         var sampleLink = document.getElementById('gtw-plan-sample');
         if (sampleLink) sampleLink.addEventListener('click', function (event) {

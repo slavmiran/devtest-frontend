@@ -192,29 +192,38 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        loadTasks().catch(function(e) { console.error('Bootstrap loadTasks error:', e); });
-        if (typeof syncPendingFeedbackCheckinsFromServer === 'function') {
-            syncPendingFeedbackCheckinsFromServer().catch(function() {});
+        var startBackgroundBootstrap = function() {
+            loadTasks().catch(function(e) { console.error('Bootstrap loadTasks error:', e); });
+            if (typeof syncPendingFeedbackCheckinsFromServer === 'function') {
+                syncPendingFeedbackCheckinsFromServer().catch(function() {});
+            }
+            loadReliabilitySummary().catch(function(e) { console.error('Bootstrap loadReliabilitySummary error:', e); });
+            loadReliabilityBreakdown(true).catch(function(e) { console.error('Bootstrap loadReliabilityBreakdown error:', e); });
+            loadIncomingOffers().catch(function(e) { console.error('Bootstrap loadIncomingOffers error:', e); });
+            if (typeof loadBountyApplications === 'function') {
+                loadBountyApplications().catch(function(e) { console.error('Bootstrap loadBountyApplications error:', e); });
+            }
+            try { startOffersPolling(); } catch (e) { console.error('Bootstrap startOffersPolling error:', e); }
+            try {
+                if (typeof startBountyApplicationsPolling === 'function') startBountyApplicationsPolling();
+            } catch (e) { console.error('Bootstrap startBountyApplicationsPolling error:', e); }
+            try { startMarketPolling(); } catch (e) { console.error('Bootstrap startMarketPolling error:', e); }
+            loadEvents().catch(function(e) { console.error('Bootstrap loadEvents error:', e); });
+            loadExternalCounts().catch(function(e) { console.error('Bootstrap loadExternalCounts error:', e); });
+            if (typeof loadGuestApps === 'function') {
+                loadGuestApps().catch(function(e) { console.error('Bootstrap loadGuestApps error:', e); });
+            }
+            try { scheduleDeferredBootstrap(); } catch (e) { console.error('Bootstrap deferred error:', e); }
+        };
+        if (window.__tgDeeplinkLoaderKind === 'contribution') {
+            console.log('[DEBUG] bootstrap: fast-tracking contribution deep-link before background fetches');
+            await _handleInitialRoute();
+            startBackgroundBootstrap();
+        } else {
+            startBackgroundBootstrap();
+            console.log('[DEBUG] bootstrap: all fire-and-forget launched, calling _handleInitialRoute');
+            await _handleInitialRoute();
         }
-        loadReliabilitySummary().catch(function(e) { console.error('Bootstrap loadReliabilitySummary error:', e); });
-        loadReliabilityBreakdown(true).catch(function(e) { console.error('Bootstrap loadReliabilityBreakdown error:', e); });
-        loadIncomingOffers().catch(function(e) { console.error('Bootstrap loadIncomingOffers error:', e); });
-        if (typeof loadBountyApplications === 'function') {
-            loadBountyApplications().catch(function(e) { console.error('Bootstrap loadBountyApplications error:', e); });
-        }
-        try { startOffersPolling(); } catch (e) { console.error('Bootstrap startOffersPolling error:', e); }
-        try {
-            if (typeof startBountyApplicationsPolling === 'function') startBountyApplicationsPolling();
-        } catch (e) { console.error('Bootstrap startBountyApplicationsPolling error:', e); }
-        try { startMarketPolling(); } catch (e) { console.error('Bootstrap startMarketPolling error:', e); }
-        loadEvents().catch(function(e) { console.error('Bootstrap loadEvents error:', e); });
-        loadExternalCounts().catch(function(e) { console.error('Bootstrap loadExternalCounts error:', e); });
-        if (typeof loadGuestApps === 'function') {
-            loadGuestApps().catch(function(e) { console.error('Bootstrap loadGuestApps error:', e); });
-        }
-        try { scheduleDeferredBootstrap(); } catch (e) { console.error('Bootstrap deferred error:', e); }
-        console.log('[DEBUG] bootstrap: all fire-and-forget launched, calling _handleInitialRoute');
-        await _handleInitialRoute();
         _resumeMassInviteSafely();
         if (typeof initBrowserBackFallback === 'function') {
             initBrowserBackFallback();
