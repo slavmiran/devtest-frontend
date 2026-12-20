@@ -1,13 +1,14 @@
 /* Owner navigation over the existing project editors and signed API. */
 (function () {
     'use strict';
-    const areas = new Map([['publication',''], ['cooperation',''], ['bridge','campaigns'], ['contracts','campaigns'], ['flow',''], ['campaigns','campaigns']]);
+    const areas = new Map([['publication',''], ['cooperation',''], ['bridge','campaigns'], ['contracts',''], ['flow',''], ['campaigns','campaigns']]);
     const settingActions = {
         'mg-admission': id => window.LiveCampaigns?.openAdmission(id),
         'mg-pace': (id, button) => window.LiveCampaigns?.openPace(id, button),
         'mg-queue': id => window.LiveQueueUI?.ownerQueue(id),
         'mg-profile-filters': () => window.AutoAcceptFilters?.open(),
         'mg-pool': (id, button) => window.LiveCampaigns?.openPool(id, button),
+        'mg-wallet': () => window.openEarnBustModal?.(),
         'mg-passport': (id, button, event) => window.openPlayStorePassport?.(id, event),
         'mg-topic': id => window.LiveTopic?.open(id)
     };
@@ -124,7 +125,9 @@
             const control = project.live_project_control;
             const bust = amount => amount == null ? null : number(amount) + ' BUST';
             const reserves = control?.reserves;
-            body = fields([[t('mgPool'), bust(control?.pool_available)], [t('mgReserved'), bust(reserves?.total ?? control?.reserved_bust)]], e);
+            body = '<div class="lf-finance-summary"><div><span>' + e(t('mgPool')) + '</span><strong>' +
+                e(bust(control?.pool_available) ?? '—') + '</strong></div><div><span>' + e(t('mgReserved')) +
+                '</span><b>' + e(bust(reserves?.total ?? control?.reserved_bust) ?? '—') + '</b></div></div>';
             if (reserves) {
                 body += '<details class="lf-mg-details"><summary>' + e(t('mgReserveBreakdown')) + '</summary>' +
                     fields(['checkpoints','bridge','contracts','scenarios','reviews','extensions']
@@ -132,7 +135,12 @@
             }
             body += '<p>' + e(t('mgAccounting')) + '</p>' +
                 row(t('mgPoolAction'), '', 'wallet', 'mg-pool') +
-                (mainRoute(project) ? row(t('mgContractRoute'), '', 'sliders', 'mg-contract-route') : '') +
+                row(t('walletTitle'), '', 'wallet', 'mg-wallet') +
+                '<h4>' + e(t('mgContractRoutes')) + '</h4>' +
+                (routes?.filter(route => route.definition && !route.parent_campaign_id && !route.scenario_deleted_at)
+                    .map(route => row(route.name || t('mgPrimaryRoute'),
+                        t(route.contracts_enabled ? 'mgEnabled' : 'mgDisabled'), 'sliders',
+                        'mg-contract-edit-' + Number(route.id))).join('') || '<p>' + e(t('mgNoContractRoutes')) + '</p>') +
                 '<p>' + e(t('mgHiring')) + '</p>';
         }
         if (section === 'flow') {
@@ -182,5 +190,13 @@
     settingActions['mg-feedback'] = id => window.ProjectFeedback?.openSettings(id);
 
     window.LFManagement = {sections:areas, area:key => areas.get(key), render, menu,
-        act:(action, id, button, event, card) => settingActions[action]?.(id, button, event, card)};
+        act:(action, id, button, event, card) => {
+            const match = /^mg-contract-edit-(\d+)$/.exec(action);
+            if (match) {
+                const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+                const route = project?.live_campaign_rows?.find(item => Number(item.id) === Number(match[1]));
+                if (route?.definition) return window.LiveCampaignWizard?.editAt(id, route, 4);
+            }
+            return settingActions[action]?.(id, button, event, card);
+        }};
 })();
