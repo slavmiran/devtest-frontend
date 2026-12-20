@@ -17,7 +17,8 @@
 .lf-management { padding-top:3px; }
 .lf-project-avatar { position:relative; flex:none; }
 .lf-visibility-mark,.lf-header-pin { position:absolute; display:grid; place-items:center; width:19px;height:19px; border-radius:50%; border:2px solid var(--bg-primary,#10161e); background:var(--bg-card,#222d3a); color:var(--text-secondary,#a3aebe); }
-.lf-visibility-mark { right:-4px;bottom:-3px; }
+.lf-visibility-mark { right:-14px;bottom:-13px; width:40px; height:40px; border:0; background:transparent; cursor:pointer; }
+.lf-visibility-mark .lf-icon { box-sizing:content-box; padding:3px; border:2px solid var(--bg-primary,#10161e); border-radius:50%; background:var(--bg-card,#222d3a); }
 .lf-visibility-mark.is-public { color:var(--success,#60c599); }
 .lf-visibility-mark .lf-icon,.lf-header-pin .lf-icon { width:11px;height:11px; }
 .lf-project-head [data-lf-action=settings] { position:relative; }

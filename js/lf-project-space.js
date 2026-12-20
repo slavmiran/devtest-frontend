@@ -3,7 +3,7 @@
     'use strict';
     const paths = {
         "phone": "<rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"3\"/><path d=\"M11 18h2\"/>",
-        "settings": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/>",
+        "settings": "<path d=\"M4 7h16M4 17h16\"/><circle cx=\"8\" cy=\"7\" r=\"2\" fill=\"var(--bg)\"/><circle cx=\"16\" cy=\"17\" r=\"2\" fill=\"var(--bg)\"/>",
         "back": "<path d=\"m14 5-7 7 7 7M7 12h13\"/>",
         "chev": "<path d=\"m9 6 6 6-6 6\"/>",
         "down": "<path d=\"m6 9 6 6 6-6\"/>",
@@ -197,9 +197,9 @@
         const status = window.LiveProjectControl?.status(project,project.live_pace,project.live_campaign_rows);
         const visibility = window.getProjectVisibilityMeta?.(project);
         const pinned = cardOf(selected.id)?.querySelector('[data-pp-pin][aria-pressed="true"]');
-        const indicator = visibility ? '<span class="lf-visibility-mark is-' + e(visibility.mode) + '" role="img" aria-label="' +
+        const indicator = visibility ? '<button type="button" data-lf-action="visibility" class="lf-visibility-mark is-' + e(visibility.mode) + '" aria-label="' +
             e(visibility.label) + '" title="' + e(visibility.label) + '">' +
-            icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</span>' : '';
+            icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</button>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
         return '<header class="lf-project-head"><button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button><span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
@@ -346,6 +346,7 @@
         const action = button.dataset.lfAction;
         const id = selected.id;
         if (action === 'back') back();
+        else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
         else if (action?.startsWith('mg-')) window.LFManagement?.act(action, id, button, event, cardOf(id));
         else if (window.LFManagement?.sections.has(action)) {
             selected.tab = 'manage';

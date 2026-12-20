@@ -137,8 +137,8 @@
   return '<button type="button" class="bp-subcard'+(warn?' is-warn':'')+'" data-lcw-action="step" data-step="'+step+'"><span class="bp-subcard-top"><strong>'+e(label)+'</strong><span class="bp-chev" aria-hidden="true">›</span></span><span>'+e(detail)+'</span>'+
    (preview?'<small>'+e(preview)+'</small>':'')+'</button>';
  }
- function nodeHead(num,titleKey,summary,step,warn){
-  var inner='<b class="bp-num">'+num+'</b><span class="bp-node-title"><strong>'+e(t(titleKey))+'</strong>'+(summary?'<small>'+e(summary)+'</small>':'')+'</span>'+(warn==null?'':status(warn));
+ function nodeHead(num,titleKey,summary,step,warn,summaryIcon){
+  var inner='<b class="bp-num">'+num+'</b><span class="bp-node-title"><strong>'+e(t(titleKey))+'</strong>'+(summary||summaryIcon?'<small>'+(summaryIcon||'')+e(summary||'')+'</small>':'')+'</span>'+(warn==null?'':status(warn));
   return step?'<button type="button" class="bp-node-head" data-lcw-action="step" data-step="'+step+'">'+inner+'<span class="bp-chev" aria-hidden="true">›</span></button>':'<div class="bp-node-head">'+inner+'</div>';
  }
  function blueprint(d,c){
@@ -149,7 +149,8 @@
   var quota=d.volume.limit_mode==='budget'?t('lbBudget'):'🎯 '+t('lcwInstalls',{n:d.volume.totalInstalls});
   var geo=window.LiveCampaignGeo?LiveCampaignGeo.label(d.country):d.country||t('lcGeoAny');
   var sourceDetail=allowed.map(function(src){return (allowed.length>1&&src===d.source?'⭐ ':'')+sourceLabel(d,src);}).join(' · ');
-  var display=((LiveCampaignGrowthCard.icons[d.icon]||'')+' '+d.name).trim();
+  var displayIcon=Object.prototype.hasOwnProperty.call(LiveCampaignGrowthCard.icons,d.icon)?LiveCampaignGrowthCard.icons[d.icon]:'';
+  var display=d.name.trim();
   return (c.editing?'':templateStrip(d))+'<div class="bp-route">'+
    '<section class="bp-node'+(missingKey||missingWeb?' is-warn':'')+'">'+nodeHead(1,'bpSource','',null,missingKey||missingWeb)+'<div class="bp-experience">'+
     subcard(1,t('bpSourcesCard'),sourceDetail,missingKey||missingWeb?t(missingKey?'bpMissingKey':'bpMissingWeb'):allowed.map(function(src){return sourcePrice(d,src);}).join(' · '),missingKey||missingWeb)+
@@ -159,7 +160,7 @@
    '<section class="bp-node">'+nodeHead(3,'bpExperience','',null,null)+'<div class="bp-experience">'+
     subcard('3',t('growthScenario'),a.enabled?t('bpScenarioSummary',{n:steps.length,day:a.open_day||1})+' · '+LiveScenarioEditor.feeLabel(a):t('pcParamsOff'),a.enabled?steps.map(function(s){return s.text;}).filter(Boolean).slice(0,2).join(' · '):'')+
     subcard('feedback','⭐ '+t('pfModule'),feedbackSummary(d))+'</div></section>'+
-   '<section class="bp-node">'+nodeHead(4,'bpLaunch',display||t('bpSetup'),4,!d.icon&&!d.name.trim())+
+   '<section class="bp-node">'+nodeHead(4,'bpLaunch',display||(!displayIcon?t('bpSetup'):''),4,!d.icon&&!d.name.trim(),displayIcon)+
     '<div class="bp-node-body"><ul class="bp-facts"><li>'+e(quota)+'</li><li>'+e(price?t('bpContractOn',{rate:d.contracts.daily_rate_bust,price:price.min===price.max?price.min:price.min+'–'+price.max}):t('bpContractOff'))+'</li></ul>'+
     toggle('routePriority','bpRoutePriority',!!d.routePriority)+'</div></section></div>';
  }
