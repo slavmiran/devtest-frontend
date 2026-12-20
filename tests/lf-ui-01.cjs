@@ -115,7 +115,10 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 await page.locator('#live-campaign-wallet-modal.active').waitFor({state:'hidden'});
             }
             if (section === 'publication') {
-                await page.locator('.lf-management [data-lf-action="settings"]').click();
+                await page.locator('.lf-management [data-lf-action="visibility"]').click();
+                await page.locator('#visibility-mode-modal.active').waitFor();
+                await page.evaluate(() => handleAppBack({source:'telegram'}));
+                await page.locator('.lf-project-head [data-lf-action="settings"]').click();
                 await page.locator('.lf-settings').waitFor();
                 assert.equal(await page.locator('#settings-drawer-71.active').count(), 0);
                 await shot('management-project-settings');

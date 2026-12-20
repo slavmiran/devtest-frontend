@@ -105,6 +105,16 @@
   var gallery=refs.length?'<details class="lr-scenario-preview"><summary>'+e(t('lseLegacyMedia'))+'</summary>'+Array.from({length:refs.length},function(_,i){return LiveCampaignSourcesView.screenshot('scenario:'+i,refs[i]);}).join('')+'</details>':'';
   return toggle('activity','lcwActivity',d.activity.enabled,false,'bpScenarioHint')+(d.activity.enabled?LiveScenarioEditor.body(d.activity,d.retention.min_days||d.retention.days)+gallery:'');
  }
+ function volumeOnly(d,c){
+  var finite=d.volume.limit_mode!=='budget';
+  return section(e(t('lbVolume')),
+   segGroup(t('lbVolume'),[seg('limit_mode','budget',t('lbBudget'),!finite),seg('limit_mode','installs',t('lbFinite'),finite)])+
+   (finite?'<div class="bp-target"><span class="gtw-label">'+e(t('lcgTarget'))+'</span>'+counter('target',d.volume.totalInstalls,1,100000)+'</div><div class="lcw-chips bp-quick">'+[50,100,250,500,1000].map(function(v){return chip('target',v,n(v,0),d.volume.totalInstalls===v);}).join('')+'</div>':'<p class="bp-sec-note">'+e(t('lbBudgetHint'))+'</p>'))+
+   '<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+ }
+ function contractsOnly(d,c){
+  return (window.LiveContracts?LiveContracts.ownerSettings(d):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+ }
  function campaignVolume(d,c){
   var icons=Object.keys(LiveCampaignGrowthCard.icons).map(function(k){return '<button class="bp-icon-tile" type="button" data-lcw-icon="'+k+'" aria-pressed="'+(d.icon===k)+'">'+LiveCampaignGrowthCard.icons[k]+'</button>';}).join('')+
    '<button class="bp-icon-tile is-none" type="button" data-lcw-icon="none" aria-pressed="'+(!d.icon)+'">'+e(t('lpcNoIcon'))+'</button>';
@@ -112,11 +122,7 @@
    '<label class="gtw-label" for="lcw-campaign-name">'+e(t('lcgCampaignName'))+'</label><div class="gtw-input-wrapper"><input class="gtw-input" id="lcw-campaign-name" maxlength="80" data-lcw-input="name" value="'+e(d.name)+'" placeholder="'+e(t('lcgOptional'))+'"></div>'+
    '<span class="gtw-label">'+e(t('lpcIcon'))+'</span><div class="bp-icon-grid" role="group" aria-label="'+e(t('lpcIcon'))+'">'+icons+'</div>'+
    '<p class="lcw-input-error" data-lpc-display-error>'+e(!d.icon&&!d.name.trim()?t('lpcDisplayRequired'):'')+'</p>');
-  var finite=d.volume.limit_mode!=='budget';
-  var volume=section(e(t('lbVolume')),
-   segGroup(t('lbVolume'),[seg('limit_mode','budget',t('lbBudget'),!finite),seg('limit_mode','installs',t('lbFinite'),finite)])+
-   (finite?'<div class="bp-target"><span class="gtw-label">'+e(t('lcgTarget'))+'</span>'+counter('target',d.volume.totalInstalls,1,100000)+'</div><div class="lcw-chips bp-quick">'+[50,100,250,500,1000].map(function(v){return chip('target',v,n(v,0),d.volume.totalInstalls===v);}).join('')+'</div>':'<p class="bp-sec-note">'+e(t('lbBudgetHint'))+'</p>'));
-  return card+volume+toggle('routePriority','bpRoutePriority',!!d.routePriority,false,'bpRoutePriorityHint')+'<p class="bp-sec-note bp-pace-note">'+e(t('lcwPaceNote'))+'</p>'+(window.LiveContracts?LiveContracts.ownerSettings(d):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+  return card+volumeOnly(d,{})+toggle('routePriority','bpRoutePriority',!!d.routePriority,false,'bpRoutePriorityHint')+'<p class="bp-sec-note bp-pace-note">'+e(t('lcwPaceNote'))+'</p>'+contractsOnly(d,c);
  }
  var TEMPLATES={aso:'🔍',retention:'🛡️',deep:'🎯',custom:'↺'};
  function templateStrip(d){
@@ -164,12 +170,14 @@
     '<div class="bp-node-body"><ul class="bp-facts"><li>'+e(quota)+'</li><li>'+e(price?t('bpContractOn',{rate:d.contracts.daily_rate_bust,price:price.min===price.max?price.min:price.min+'–'+price.max}):t('bpContractOff'))+'</li></ul>'+
     toggle('routePriority','bpRoutePriority',!!d.routePriority)+'</div></section></div>';
  }
- var TITLES={1:'bpSourcesCard',geo:'lcGeoTitle',2:'bpTrack',3:'growthScenario',feedback:'pfModule',4:'bpLaunch'};
+ var TITLES={1:'bpSourcesCard',geo:'lcGeoTitle',2:'bpTrack',3:'growthScenario',feedback:'pfModule',4:'bpLaunch',volume:'mgVolume',contracts:'mgContractRoute'};
  function title(step){return t(TITLES[step]||'bpTitle');}
  function body(d,step,c){
   if(d.parentCampaignId&&(step===1||step===2||step==='geo'))return '<section class="lcw-panel"><p>'+e(t('lrInherited'))+'</p>'+LiveRouteUI.route(d)+'</section>';
   if(step==='feedback')return window.ProjectFeedback?ProjectFeedback.campaignFields(d):'';
   if(step==='geo')return LiveCampaignGeo.body(d,c);
+  if(step==='volume')return volumeOnly(d,c);
+  if(step==='contracts')return contractsOnly(d,c);
   return [blueprint,LiveCampaignSourcesView.body,retention,scenarios,campaignVolume][step](d,c);
  }
  function progress(step){

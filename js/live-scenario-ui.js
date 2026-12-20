@@ -83,13 +83,27 @@
    root.innerHTML='<div class="lr-round"><label>'+e(t('lseBrandFilter'))+'<select class="gtw-input">'+
     Object.entries({any:'lseBrandAny',deny:'lseBrandExclude',allow:'lseBrandOnly'}).map(([v,label])=>
      '<option value="'+v+'"'+(state.mode===v?' selected':'')+'>'+e(t(label))+'</option>').join('')+'</select></label>'+
-    '<fieldset><legend>'+e(t('lseBrandFilter'))+'</legend>'+Object.entries(modelBrands).map(([v,label])=>
-     '<label><input type="checkbox" value="'+v+'"'+(state.brands.includes(v)?' checked':'')+'> '+e(label)+'</label>').join('')+
+    '<fieldset><legend>'+e(t('lseBrandFilter'))+'</legend>'+
+    '<input type="search" class="gtw-input" data-lrs-brand-search placeholder="'+e(t('mgBrandsSearch'))+'">'+
+    Object.entries(modelBrands).map(([v,label])=>
+     '<label data-lrs-brand-row="'+e(label.toLowerCase())+'"><input type="checkbox" value="'+v+'"'+(state.brands.includes(v)?' checked':'')+'> '+e(label)+'</label>').join('')+
+    '<small data-lrs-brand-empty hidden>'+e(t('mgBrandsEmpty'))+'</small>'+
     '</fieldset><small>'+e(t('lseBrandHint'))+'</small><button type="button" class="lm-action lm-action-primary">'+e(t('lmSave'))+'</button></div>';
    var select=root.querySelector('select'),fieldset=root.querySelector('fieldset'),save=root.querySelector('button');
+   var search=root.querySelector('[data-lrs-brand-search]'),empty=root.querySelector('[data-lrs-brand-empty]');
    var selected=()=>Array.from(fieldset.querySelectorAll(':checked'),el=>el.value);
-   function sync(){fieldset.hidden=select.value==='any';save.disabled=select.value!=='any'&&!selected().length;}
+   function filterBrands(){
+    var q=(search?.value||'').trim().toLowerCase(),shown=0;
+    fieldset.querySelectorAll('[data-lrs-brand-row]').forEach(row=>{
+     var ok=!q||row.dataset.lrsBrandRow.includes(q);
+     row.hidden=!ok;
+     if(ok)shown++;
+    });
+    if(empty)empty.hidden=shown>0;
+   }
+   function sync(){fieldset.hidden=select.value==='any';save.disabled=select.value!=='any'&&!selected().length;filterBrands();}
    root.addEventListener('change',sync);
+   if(search)search.addEventListener('input',filterBrands);
    sync();
    save.onclick=async function(){
     save.disabled=true;

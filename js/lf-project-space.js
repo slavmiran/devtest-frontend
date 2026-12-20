@@ -29,7 +29,19 @@
         eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
         eyeOff:'<path d="m3 3 18 18M10 6l2 0c6.5 0 10 6 10 6a17 17 0 0 1-3 3M6 7.5A16 16 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 4-1"/>',
         lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
-        pin:'<path d="m16 3 5 5-4 1-3 5 1 3-3 1-3-3-6 6m6-6-3-3 1-3 3 1 5-3z"/>'
+        pin:'<path d="m16 3 5 5-4 1-3 5 1 3-3 1-3-3-6 6m6-6-3-3 1-3 3 1 5-3z"/>',
+        route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h10a4 4 0 0 1 0 8H7a3 3 0 0 0 0 6h10"/>',
+        link:'<path d="m10 13 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 4a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-2 2" transform="translate(1 2) scale(.9)"/>',
+        globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
+        key:'<circle cx="8" cy="9" r="5"/><path d="m12 13 8 8m-3-3 3-3"/>',
+        star:'<path d="m12 2 3 6.5 7 .9-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-.9Z"/>',
+        calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 11h18"/>',
+        camera:'<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="m8 6 2-3h4l2 3"/>',
+        send:'<path d="m2 11 20-8-6 18-5-7-9-3Zm9 3 11-11"/>',
+        plus:'<path d="M12 5v14M5 12h14"/>',
+        target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/>',
+        book:'<path d="M3 4h7a2 2 0 0 1 2 2v15a3 3 0 0 0-3-2H3ZM21 4h-7a2 2 0 0 0-2 2v15a3 3 0 0 1 3-2h6Z"/>'
     });
     const tabs = [
         ['overview', 'lfOverview', 'grid'], ['manage', 'lfManage', 'sliders'],
@@ -38,8 +50,8 @@
     ];
     const menus = {
         manage: [
-            ['publication', 'store'], ['cooperation', 'repeat'], ['bridge', 'layers'],
-            ['contracts', 'wallet'], ['flow', 'sliders'], ['campaigns', 'layers']
+            ['publication', 'send'], ['cooperation', 'route'], ['bridge', 'link'],
+            ['contracts', 'wallet'], ['flow', 'activity'], ['campaigns', 'grid']
         ],
         people: [['partners', 'users'], ['contractors', 'tasks'], ['history', 'clock']],
         tasks: [['assignments', 'tasks'], ['catalog', 'grid'], ['results', 'inbox']],
@@ -202,7 +214,7 @@
             e(visibility.label) + '" title="' + e(visibility.label) + '">' +
             icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</button>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
-        const nested = !!(selected.management || selected.settings || selected.legacy || selected.welcome);
+        const nested = !!(selected.settings || selected.legacy || selected.welcome);
         return '<header class="lf-project-head">' + (nested ? '<button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button>' : '') + '<span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
             (projects.length > 1 ? '<button type="button" class="lf-picker" data-lf-action="switch-project" aria-haspopup="dialog"><span>' + e(nameOf(project)) + '</span>' + icon('down') + '</button>' :
@@ -257,8 +269,12 @@
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
             const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);
             const priorValue = target == null ? null : focused.dataset[target];
+            const openDetails = Array.from(shell.querySelectorAll('details.lf-preview-details')).map(d => d.open);
             shell.innerHTML = markup;
             shell._lfMarkup = markup;
+            Array.from(shell.querySelectorAll('details.lf-preview-details')).forEach((d, idx) => {
+                if (openDetails[idx]) d.open = true;
+            });
             if (target) Array.from(shell.querySelectorAll('button,select')).find(node =>
                 node.dataset[target] === priorValue)?.focus({preventScroll:true});
         }
@@ -519,5 +535,5 @@
         if (!document.querySelector('#tab-projects.active')) window.switchTab?.('projects');
         return open(id, null, true);
     }
-    window.LFProjectSpace = {verified, openWelcome:id => open(id, null, true), open, back, reveal, decorateRow, sync, projectUpdated, icon};
+    window.LFProjectSpace = {verified, openWelcome:id => open(id, null, true), open, back, reveal, decorateRow, sync, projectUpdated, icon, paint: schedule};
 })();

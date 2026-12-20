@@ -56,7 +56,15 @@
         var current = value || {mode: inherit ? 'inherit' : 'off', day: null, bonus: 0};
         var day = Math.min(maxDay,current.day || Math.max(2, maxDay - 4));
         var jitter = Number(current.jitter_days) || 0;
-        return '<fieldset class="pf-config"><legend>⭐ ' + e(t('pfModule')) + '</legend>' +
+        var bonusVal = Number(current.bonus) || 0;
+        var commentSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H8l-5 4Z"/><path d="M7 9h10M7 13h6"/></svg>';
+        var criteriaCard = '<div class="pf-criteria-card"><h4>' + e(t('pfCriteriaTitle')) + '</h4>' +
+            '<div class="pf-criteria-stars">' + criteria.map(function (k) {
+                return '<div><span>' + e(t(k)) + '</span><span class="pf-stars-glyph" aria-hidden="true">☆☆☆☆☆</span></div>';
+            }).join('') + '</div>' +
+            '<div class="pf-criteria-comment">' + commentSvg + '<div><strong>' + e(t('pfCommentBoxTitle')) + '</strong><small>' + e(t('pfCommentBoxDesc')) + '</small></div></div></div>';
+        return '<fieldset class="pf-config"><legend>' + e(t('pfModule')) + '</legend>' +
+            criteriaCard +
             '<label>' + e(t('pfMode')) + '<select class="gtw-input" data-pf-field="mode">' +
             (inherit ? ['inherit'].concat(modes) : ['off','voluntary']).map(function (mode) {
                 return '<option value="' + mode + '"' + (mode === current.mode ? ' selected' : '') + '>' + e(t('pfMode_' + mode)) + '</option>';
@@ -69,13 +77,19 @@
             '" value="' + day + '"></label>' +
             '<p class="pf-muted">' + e(t('bpBeforeFinish')) + '</p>' +
             '<label>' + e(t('bpJitter')) + '<select class="gtw-input" data-pf-field="jitter">' + [0,1,2,3].map(function (days) {
-                return '<option value="'+days+'"'+(days===jitter?' selected':'')+'>'+(days?'±'+days+' d':'0')+'</option>';
+                return '<option value="'+days+'"'+(days===jitter?' selected':'')+'>'+(days?'±'+days+' '+(window.lang==='en'?'d':'дн.'):t('lseJitterNone'))+'</option>';
             }).join('') + '</select></label><p class="pf-muted" data-pf-window data-pf-generic="'+(!inherit)+'"'+(!inherit&&!current.day?' hidden':'')+'>' + e(t('bpFeedbackWindow', {
                 min:Math.max(2, day-jitter),max:Math.min(maxDay,day+jitter)
             })) + ' · ' + e(t('bpJitterHelp')) + '</p>' +
-            '<label data-pf-bonus-box' + (current.mode === 'voluntary' ? '' : ' hidden') + '>' + e(t('pfBonus')) +
-            '<input class="gtw-input" type="number" inputmode="numeric" data-pf-field="bonus" min="0" max="300" value="' +
-            (Number(current.bonus) || 0) + '"></label>' +
+            '<div data-pf-bonus-box' + (current.mode === 'voluntary' ? '' : ' hidden') + '>' +
+            '<label>' + e(t('pfBonus')) + '</label>' +
+            '<div class="pf-bonus-stepper"><button type="button" data-pf-bonus-step="-5" aria-label="−5">−</button>' +
+            '<input type="number" inputmode="numeric" data-pf-field="bonus" min="0" max="300" value="' + bonusVal + '">' +
+            '<button type="button" data-pf-bonus-step="5" aria-label="+5">+</button></div>' +
+            '<div class="pf-bonus-presets">' + [0,15,35,50,100].map(function (p) {
+                return '<button type="button" data-pf-bonus-preset="' + p + '" aria-pressed="' + (bonusVal===p) + '">' + (p?'+'+p:'0') + '</button>';
+            }).join('') + '</div>' +
+            '<small class="pf-muted">' + e(t('pfBonusStepperHint')) + '</small></div>' +
             '<p data-pf-mirror-hint' + (current.mode === 'mutual' ? '' : ' hidden') + '>' + e(t('pfMirrorHint')) + '</p></div></fieldset>';
     }
 
@@ -184,6 +198,20 @@
             });
             form.addEventListener('change', function (event) {
                 if (event.target.matches('[data-pf-topic]')) normalizeTopic(event.target, true);
+            });
+            form.addEventListener('click', function (event) {
+                var btn = event.target.closest('[data-pf-bonus-step],[data-pf-bonus-preset]');
+                if (!btn) return;
+                var bonusInput = form.querySelector('[data-pf-field="bonus"]');
+                if (!bonusInput) return;
+                var next = btn.dataset.pfBonusPreset !== undefined
+                    ? Number(btn.dataset.pfBonusPreset)
+                    : Math.max(0, Math.min(300, (Number(bonusInput.value) || 0) + Number(btn.dataset.pfBonusStep)));
+                bonusInput.value = next;
+                form.querySelectorAll('[data-pf-bonus-preset]').forEach(function (chip) {
+                    chip.setAttribute('aria-pressed', String(Number(chip.dataset.pfBonusPreset) === next));
+                });
+                configValue(bonusInput);
             });
             form.onsubmit = function (event) { event.preventDefault(); save(false); };
             var disconnect = form.querySelector('[data-pf-disconnect]');

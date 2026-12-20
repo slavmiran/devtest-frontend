@@ -67,17 +67,26 @@
     function settings(activity,maxDay) {
         var day=activity.open_day||1, n=iterations(activity), interval=activity.iterations_interval_days||1, allowed=maxDay||14;
         var lastOpen=Math.max(day,Math.min(14,allowed)), share=activity.scenario_share_pct??100;
-        function setting(key,label,values,current,format){return select(t(label),'data-lse-setting="'+key+'"',opt(values,current,format));}
+        var last=lastDay(activity), curJitter=Number(activity.jitter_days)||0;
+        function setting(key,label,values,current,format,hintKey){return select(t(label),'data-lse-setting="'+key+'"',opt(values,current,format))+(hintKey?'<small class="lse-explain">'+e(t(hintKey))+'</small>':'');}
+        var jitterButtons=[0,1,2,3,4,5].map(function(j){
+            var dbReady=j<=3;
+            var fits=dbReady && (j===0 || (day-j>=1 && last+j<=allowed));
+            var label=j===0?t('lseJitterNone'):'±'+j+' '+(window.lang==='en'?'d':'дн.');
+            var title=!dbReady?(window.lang==='en'?'Requires DB migration':'Требуется обновление БД'):fits?'':t('lseJitterOutOfRange');
+            return '<button type="button" data-lse-jitter="'+j+'" aria-pressed="'+(curJitter===j)+'"'+(fits?'':' disabled title="'+e(title)+'"')+'>'+e(label)+'</button>';
+        }).join('');
         return '<div class="lse-settings">'+
             setting('open_day','growthOpenDay',Array.from({length:lastOpen},(_,i)=>i+1),day,v=>'D'+v)+
-            (day>1?setting('jitter_days','growthJitter',[0,1,2,3],activity.jitter_days||0,v=>v?'±'+v:'0'):'')+
-            setting('iterations_count','lseIterations',[1,2,3,4],n,v=>v===1?t('lseOnce'):t('lseRepeat',{n:v}))+
+            (day>1?'<div class="lse-jitter-field"><span>'+e(t('growthJitter'))+'</span><div class="lse-jitter-pills" role="group" aria-label="'+e(t('growthJitter'))+'">'+jitterButtons+'</div></div>':'')+
+            setting('iterations_count','lseIterations',[1,2,3,4],n,v=>v===1?t('lseOnce'):t('lseRepeat',{n:v}),'lseExplainRounds')+
             (n>1?setting('iterations_interval_days','lseInterval',Array.from({length:Math.max(interval,Math.floor((allowed-day)/(n-1)))},(_,i)=>i+1),
-                interval,v=>t('lseEveryDays',{n:v})):'')+
-            '<small'+(lastDay(activity)>allowed?' class="lse-error"':'')+'>'+e(t(lastDay(activity)>allowed?'lseOutsideRetention':'lseCalendar',
-                {day:lastDay(activity),limit:allowed}))+'</small>'+
-            setting('proof_mode','growthProofMode',['screenshot','video'],activity.proof_mode||'screenshot',v=>t(v==='video'?'growthVideo':'growthScreenshot')+(v==='video'?' · +15 $BUST / +0.25 ⚡':''))+
+                interval,v=>t('lseEveryDays',{n:v}),'lseExplainInterval'):'')+
+            '<small'+(last>allowed?' class="lse-error"':'')+'>'+e(t(last>allowed?'lseOutsideRetention':'lseCalendar',
+                {day:last,limit:allowed}))+'</small>'+
+            setting('proof_mode','growthProofMode',['screenshot','video'],activity.proof_mode||'screenshot',v=>t(v==='video'?'growthVideo':'growthScreenshot')+(v==='video'?' · +15 $BUST / +0.25 ⚡':''),'lseExplainFinalProof')+
             '<label class="lse-checkbox"><input type="checkbox" data-lse-setting="dose"'+(share<100?' checked':'')+'> '+e(t('growthDose'))+'</label>'+
+            '<small class="lse-explain">'+e(t('lseExplainDose'))+'</small>'+
             (share<100?'<div class="lse-dose"><div class="lse-options">'+[10,15,25,35,50].map(v=>'<button type="button" class="meta-chip" data-lse-dose="'+v+'">'+v+'%</button>').join('')+
                 '</div><label>'+e(t('growthShare'))+'<input class="gtw-input" type="number" min="5" max="95" data-lse-setting="scenario_share_pct" value="'+e(share)+'"></label></div>':
                 '<small>'+e(t('growthAllFlow'))+'</small>')+'</div>';
@@ -105,7 +114,8 @@
             '<div class="lse-options">'+chip('description','📝 '+t('lseExplanation'),showDesc)+chip('quick_copy','📋 '+t('lseCopy'),showCopy)+chip('media','🖼️ '+t('lseSample'),showMedia)+
             chip('require_proof','📸 '+t('lseStepProof')+' · +10 $BUST / +0.20 ⚡',step.require_proof,proofCount>=5&&!step.require_proof)+chip('question','❓ '+t('lseQuestion')+' · +10 $BUST / +0.15 ⚡',step.question)+'</div>'+
             (showDesc?'<label>'+e(t('lseDescription'))+'<textarea class="gtw-textarea" maxlength="220"'+field+'description">'+e(step.description)+'</textarea></label>':'')+
-            (showCopy?'<label>'+e(t('growthQuickCopy'))+'<input class="gtw-input" maxlength="100"'+field+'quick_copy" value="'+e(step.quick_copy)+'"></label>':'')+
+            (showCopy?'<label>'+e(t('growthQuickCopy'))+'<input class="gtw-input" maxlength="100"'+field+'quick_copy" value="'+e(step.quick_copy)+'"></label><small class="lse-explain">'+e(t('lseExplainQuickCopy'))+'</small>':'')+
+            (step.require_proof?'<small class="lse-explain">'+e(t('lseExplainStepProof'))+'</small>':'')+
             (showMedia?(media?'<div class="lse-media">'+(step.media.kind==='video'?'<video controls preload="none" src="'+e(media.url)+'"></video>':
                 '<img src="'+e(media.url)+'" alt="'+e(t('lcwReference'))+'">')+'<button type="button" class="meta-chip" data-lse-media-remove="'+key+'">'+e(t('lseRemoveMedia'))+'</button></div>':'')+
                 '<label class="meta-chip lse-upload">🖼️ / 🎬 '+e(t('lseAttach'))+'<input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" data-lcw-file="step:'+key+'"></label>':'')+
@@ -181,7 +191,7 @@
     }
     function click(activity,button,media) {
         var d=button.dataset;
-        if(!['lseAdd','lseImport','lseDose','lseBonus','lseOption','lseChoice','lseRemove','lseMediaRemove'].some(name=>name in d))return false;
+        if(!['lseAdd','lseImport','lseDose','lseBonus','lseJitter','lseOption','lseChoice','lseRemove','lseMediaRemove'].some(name=>name in d))return false;
         var steps=normalize(activity), key=d.lseKey||d.lseRemove||d.lseMediaRemove;
         var step=steps.find(item=>item._key===key);
         if(d.lseAdd!==undefined) { if(steps.length<12)steps.push({text:''}); }
@@ -194,6 +204,7 @@
             }
             activity.steps=existing.concat(imported);
         } else if(d.lseDose)activity.scenario_share_pct=Number(d.lseDose);
+        else if(d.lseJitter!==undefined)activity.jitter_days=Number(d.lseJitter);
         else if(d.lseBonus!==undefined)activity.owner_bonus_bust=Number(d.lseBonus);
         else if(d.lseOption&&step) {
             var option=d.lseOption;
