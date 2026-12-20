@@ -412,7 +412,13 @@
                         '<div id="project-instructions-login-body" hidden>' +
                             '<label class="project-instructions-field"><span id="project-instructions-login-label"></span><input id="project-instructions-login" maxlength="150" autocomplete="off" spellcheck="false"></label>' +
                             '<label class="project-instructions-field"><span id="project-instructions-password-label"></span><input id="project-instructions-password" maxlength="150" autocomplete="off" spellcheck="false"></label>' +
-                            '<label class="project-instructions-field"><span id="project-instructions-extra-label"></span><textarea id="project-instructions-extra" rows="2" maxlength="300"></textarea></label>' +
+                            '<button type="button" class="account-access-extra-add" id="project-instructions-extra-add" onclick="ProjectParameters.showExtra()"></button>' +
+                            '<div class="account-access-extra-wrap" id="project-instructions-extra-wrap" hidden>' +
+                                '<label class="project-instructions-field">' +
+                                    '<span class="account-access-field__head"><span id="project-instructions-extra-label"></span><button type="button" class="account-access-extra-remove" id="project-instructions-extra-remove" onclick="ProjectParameters.removeExtra()"></button></span>' +
+                                    '<textarea id="project-instructions-extra" rows="2" maxlength="300"></textarea>' +
+                                '</label>' +
+                            '</div>' +
                         '</div>' +
                     '</section>' +
                     '<p id="project-instructions-error" class="project-instructions-error" role="alert" hidden></p>' +
@@ -442,14 +448,20 @@
         document.getElementById('project-instructions-login-label').textContent = text('testLoginLabel');
         document.getElementById('project-instructions-password-label').textContent = text('testPasswordLabel');
         document.getElementById('project-instructions-extra-label').textContent = text('testCredentialsNoteLabel');
+        var extraAddBtn = document.getElementById('project-instructions-extra-add');
+        var extraRemoveBtn = document.getElementById('project-instructions-extra-remove');
+        if (extraAddBtn) extraAddBtn.textContent = text('testCredentialsAddBtn');
+        if (extraRemoveBtn) extraRemoveBtn.textContent = text('testCredentialsRemoveBtn');
         document.getElementById('project-instructions-save').textContent = text('pcParamsInstructionsSave');
         input.placeholder = text('instPlaceholder');
         input.value = String(project.instructions || '');
         document.getElementById('project-instructions-login').value = String(project.test_login || '');
         document.getElementById('project-instructions-password').value = String(project.test_password || '');
-        document.getElementById('project-instructions-extra').value = String(project.test_credentials_note || '');
+        var extraVal = String(project.test_credentials_note || '');
+        document.getElementById('project-instructions-extra').value = extraVal;
         document.getElementById('project-instructions-extra').placeholder = text('testCredentialsPlaceholder');
-        var hasLogin = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || String(project.test_credentials_note || '').trim());
+        syncExtra(!!extraVal.trim());
+        var hasLogin = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || extraVal.trim());
         var loginBody = document.getElementById('project-instructions-login-body');
         var loginToggle = document.getElementById('project-instructions-login-toggle');
         if (loginBody) loginBody.hidden = !hasLogin;
@@ -571,11 +583,12 @@
         var visible = document.getElementById('project-instructions-visible');
         if (!project || !input || !button || !visible || pending(project, 'instructions')) return;
         button.disabled = true;
+        var extraWrap = document.getElementById('project-instructions-extra-wrap');
         var saved = await saveMany(project.id || project.app_id, {
             instructions: String(input.value || '').trim(),
             test_login: clipField('project-instructions-login', 150),
             test_password: clipField('project-instructions-password', 150),
-            test_credentials_note: clipField('project-instructions-extra', 300),
+            test_credentials_note: (!extraWrap || !extraWrap.hidden) ? clipField('project-instructions-extra', 300) : '',
             owner_comment_visible: !!visible.checked
         });
         button.disabled = false;
@@ -743,5 +756,21 @@
             }
         }
     });
-    window.ProjectParameters = { build: build, update: update, recordSaved: recordSaved, toggle: toggle, toggleReviews: toggleReviews, toggleComment: toggleComment, toggleLogin: toggleLogin, openAndroid: openAndroid, openLanguage: openLanguage, closeLanguage: closeLanguage, selectLanguage: selectLanguage, openInstructions: openInstructions, closeInstructions: closeInstructions, onInstructionsInput: onInstructionsInput, renderInstructionChips: renderInstructionChips, insertInstructionChip: insertInstructionChip, saveInstructions: saveInstructions, openEmailSettings: openEmailSettings, closeEmailSettings: closeEmailSettings, onEmailSettingsToggle: onEmailSettingsToggle, clearEmailSettingsError: clearEmailSettingsError, saveEmailSettings: saveEmailSettings, reconcile: reconcile };
+    function syncExtra(visible) {
+        var wrap = document.getElementById('project-instructions-extra-wrap');
+        var addBtn = document.getElementById('project-instructions-extra-add');
+        if (wrap) wrap.hidden = !visible;
+        if (addBtn) addBtn.hidden = !!visible;
+    }
+    function showExtra() {
+        syncExtra(true);
+        var node = document.getElementById('project-instructions-extra');
+        if (node && typeof node.focus === 'function') node.focus();
+    }
+    function removeExtra() {
+        var node = document.getElementById('project-instructions-extra');
+        if (node) node.value = '';
+        syncExtra(false);
+    }
+    window.ProjectParameters = { build: build, update: update, recordSaved: recordSaved, toggle: toggle, toggleReviews: toggleReviews, toggleComment: toggleComment, toggleLogin: toggleLogin, showExtra: showExtra, removeExtra: removeExtra, openAndroid: openAndroid, openLanguage: openLanguage, closeLanguage: closeLanguage, selectLanguage: selectLanguage, openInstructions: openInstructions, closeInstructions: closeInstructions, onInstructionsInput: onInstructionsInput, renderInstructionChips: renderInstructionChips, insertInstructionChip: insertInstructionChip, saveInstructions: saveInstructions, openEmailSettings: openEmailSettings, closeEmailSettings: closeEmailSettings, onEmailSettingsToggle: onEmailSettingsToggle, clearEmailSettingsError: clearEmailSettingsError, saveEmailSettings: saveEmailSettings, reconcile: reconcile };
 })();

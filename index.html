@@ -357,11 +357,11 @@
 
         <div class="banner" id="main-banner" style="background-color: var(--secondary-bg-color); padding: 16px; border-radius: 16px; margin-bottom: 16px; position: relative;">
             <button onclick="closeBanner()" style="position: absolute; top: 8px; right: 8px; background: none; border: none; font-size: 16px; color: var(--hint-color); cursor: pointer; padding: 4px;">✖</button>
-            <p id="t-bannerText" data-i18n="bannerText" style="margin: 0; color: var(--text-color); font-size: 14px; line-height: 1.4; padding-right: 20px;">Избавьтесь от хаоса в чатах! Контролируйте ежедневные запуски для 12 тестеров в одном месте и находите новые приложения для взаимного теста.</p>
+            <p id="t-bannerText" data-i18n="bannerText" style="margin: 0; color: var(--text-color); font-size: 14px; line-height: 1.4; padding-right: 20px;">Нужны 12+ тестировщиков без ручного поиска? Подключите приватное тестирование с гарантией допуска в Google Play — или продолжайте бесплатный взаимный тест ниже.</p>
             <p id="t-disclaimerText" data-i18n="disclaimerText" style="margin: 8px 0 0 0; color: var(--hint-color); font-size: 12px; line-height: 1.4; padding-right: 20px;"></p>
             <div style="margin-top: 12px;">
                 <button type="button" onclick="if(typeof showGuaranteedTestOfferModal==='function')showGuaranteedTestOfferModal();" class="btn btn-primary" data-i18n="bannerGuaranteedTestBtn" style="width: 100%; border-radius: 12px; font-weight: 600; background: linear-gradient(135deg, #2563eb, #1d4ed8); border: none; padding: 10px 16px; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px;">
-                    🛡 Гарантированное закрытое тестирование ($20)
+                    🛡 Гарантированное закрытое тестирование
                 </button>
             </div>
         </div>
@@ -924,7 +924,13 @@
                         <div class="account-access-card__body" id="credentials-body" hidden>
                             <label class="account-access-field"><span data-i18n="testLoginLabel">Логин</span><input id="test-login" class="form-input" maxlength="150" autocomplete="off" spellcheck="false"></label>
                             <label class="account-access-field"><span data-i18n="testPasswordLabel">Пароль</span><input id="test-password" class="form-input" maxlength="150" autocomplete="off" spellcheck="false"></label>
-                            <label class="account-access-field"><span data-i18n="testCredentialsNoteLabel">Дополнительно</span><textarea id="test-credentials-note" class="form-input" maxlength="300" rows="2" data-i18n-placeholder="testCredentialsPlaceholder"></textarea></label>
+                            <button type="button" class="account-access-extra-add" id="test-credentials-note-add" onclick="PaidAppSetup.showExtra('add')" data-i18n="testCredentialsAddBtn">+ Добавить кастомное поле</button>
+                            <div class="account-access-extra-wrap" id="test-credentials-note-wrap" hidden>
+                                <label class="account-access-field">
+                                    <span class="account-access-field__head"><span data-i18n="testCredentialsNoteLabel">Дополнительно</span><button type="button" class="account-access-extra-remove" onclick="PaidAppSetup.removeExtra('add')" data-i18n="testCredentialsRemoveBtn">Убрать</button></span>
+                                    <textarea id="test-credentials-note" class="form-input" maxlength="300" rows="2" data-i18n-placeholder="testCredentialsPlaceholder"></textarea>
+                                </label>
+                            </div>
                         </div>
                     </section>
                 </section>
@@ -1689,7 +1695,13 @@
                             <div class="account-access-card__body" id="edit-credentials-body" hidden>
                                 <label class="account-access-field"><span data-i18n="testLoginLabel">Логин</span><input id="edit-test-login" class="form-input" maxlength="150" autocomplete="off" spellcheck="false"></label>
                                 <label class="account-access-field"><span data-i18n="testPasswordLabel">Пароль</span><input id="edit-test-password" class="form-input" maxlength="150" autocomplete="off" spellcheck="false"></label>
-                                <label class="account-access-field"><span data-i18n="testCredentialsNoteLabel">Дополнительно</span><textarea id="edit-test-credentials-note" class="form-input" maxlength="300" rows="2" data-i18n-placeholder="testCredentialsPlaceholder"></textarea></label>
+                                <button type="button" class="account-access-extra-add" id="edit-test-credentials-note-add" onclick="PaidAppSetup.showExtra('edit')" data-i18n="testCredentialsAddBtn">+ Добавить кастомное поле</button>
+                                <div class="account-access-extra-wrap" id="edit-test-credentials-note-wrap" hidden>
+                                    <label class="account-access-field">
+                                        <span class="account-access-field__head"><span data-i18n="testCredentialsNoteLabel">Дополнительно</span><button type="button" class="account-access-extra-remove" onclick="PaidAppSetup.removeExtra('edit')" data-i18n="testCredentialsRemoveBtn">Убрать</button></span>
+                                        <textarea id="edit-test-credentials-note" class="form-input" maxlength="300" rows="2" data-i18n-placeholder="testCredentialsPlaceholder"></textarea>
+                                    </label>
+                                </div>
                             </div>
                         </section>
                     </section>
@@ -2755,17 +2767,9 @@
                     <span style="font-size: 20px;">🙌</span>
                     <span style="font-weight: 700; font-size: 15px;" data-i18n="earnDeveloperRewardsTitle">Награды от разработчиков</span>
                 </div>
-                <p style="font-size: 13px; color: var(--hint-color); margin-bottom: 10px;" data-i18n="earnDeveloperRewardsDesc">Когда разработчик закрывает ваш баг, рекомендацию или идею, он может начислить $BUST. Отдельная выплата приходит за дополнительные отчёты со скриншотом, если в проекте включены бонусы за скриншоты.</p>
+                <p style="font-size: 13px; color: var(--hint-color); margin-bottom: 10px;" data-i18n="earnDeveloperRewardsDesc">Когда разработчик закрывает ваш фидбэк — баг, рекомендацию, идею или тест-отзыв Google Play, он может начислить $BUST. Отдельная выплата приходит за дополнительные отчёты со скриншотом, если в проекте включены бонусы за скриншоты.</p>
                 <div id="earn-developer-rewards-status" class="earn-chip-row"></div>
-            </div>
-
-            <div class="card" style="margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                    <span style="font-size: 20px;">⭐</span>
-                    <span style="font-weight: 700; font-size: 15px;" data-i18n="earnPlayReviewTitle">Google Play отзывы</span>
-                </div>
-                <p style="font-size: 13px; color: var(--hint-color); margin-bottom: 10px;" data-i18n="earnPlayReviewDesc">Подтверждайте отзыв через отправку скриншота владельцу в ЛС. За это начисляется Карма.</p>
-                <div id="earn-play-review-status" class="earn-chip-row"></div>
+                <div id="earn-play-review-status" class="earn-chip-row" style="margin-top: 8px;"></div>
             </div>
 
             <!-- Social Media Section -->

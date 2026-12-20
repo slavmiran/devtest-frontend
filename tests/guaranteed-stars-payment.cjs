@@ -137,7 +137,7 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 assert(await page.locator('#gtw-pay-btn').isEnabled());
                 assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 1 800 Stars');
                 assert.equal(await page.locator('#gtw-plan-total').evaluate(el => getComputedStyle(el).color), 'rgb(251, 191, 36)');
-                const hint = page.locator('#gtw-pay-btn + details.stars-topup-help');
+                const hint = page.locator('#guaranteed-test-wizard-payment-overlay details.stars-topup-help');
                 assert.equal(await hint.getAttribute('open'), null);
                 assert.match(await hint.locator('summary').innerText(), language === 'ru' ? /без наценки сторов/ : /without store fees/);
                 await hint.locator('summary').click();
@@ -153,6 +153,10 @@ const makeOrder = (extra = {}) => ({ id: 51, user_id: 880, public_code: 'GT-2685
                 await page.locator('.gtw-review-toggle').click();
                 assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 5 000 Stars');
                 await noOverflow(page, '#guaranteed-test-wizard-payment-overlay');
+                await page.locator('#gtw-review-swap-btn').click();
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 1 800 Stars');
+                await page.locator('#gtw-review-swap-btn').click();
+                assert.equal(await page.locator('#gtw-plan-total').innerText(), '⭐️ 5 000 Stars');
                 await page.locator('.gtw-review-toggle').click();
                 assert(!/с сопровождением|managed closed testing/.test(await page.locator('.gtw-plan-features').innerText()));
                 assert.equal(await page.locator('#gtw-method-crypto, #gtw-method-paypal, #gtw-method-rub, #gtw-crypto-exit-overlay, #gtw-payment-flow-overlay, #gtw-flow-proof-input').count(), 0);

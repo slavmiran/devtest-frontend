@@ -6859,8 +6859,9 @@ function _cacheContributionSeasonSnapshot(currentPayload) {
     } catch (_) { /* ignore */ }
 }
 
-function switchContributionTab(tabName) {
+function switchContributionTab(tabName, options) {
     const next = tabName === 'history' ? 'history' : 'current';
+    const opts = options || {};
     _contributionModalTab = next;
 
     const currentPanel = document.getElementById('contribution-tab-current');
@@ -6873,7 +6874,7 @@ function switchContributionTab(tabName) {
     if (currentBtn) currentBtn.classList.toggle('active', next === 'current');
     if (historyBtn) historyBtn.classList.toggle('active', next === 'history');
 
-    if (next === 'history' && !_contributionHistoryCache) {
+    if (next === 'history' && !_contributionHistoryCache && !opts.skipHistoryLoad) {
         _loadContributionHistoryTab();
     }
 }
@@ -7532,7 +7533,7 @@ async function showContributionInfo(options) {
     const initialTab = opts.tab === 'history' ? 'history' : 'current';
 
     _contributionHistoryCache = null;
-    switchContributionTab(initialTab);
+    switchContributionTab(initialTab, { skipHistoryLoad: initialTab === 'history' });
     modal.classList.add('active');
 
     try {

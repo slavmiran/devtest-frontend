@@ -253,6 +253,12 @@
 .project-instructions-sheet .project-email-settings-switch { margin-bottom: 12px; }
 .project-instructions-save { width: 100%; min-height: 43px; margin-top: 14px; border: 1px solid rgba(106,163,240,.4); border-radius: 11px; color: #e8f1ff; background: rgba(55,119,211,.7); font: 650 13px/1 inherit; cursor: pointer; }
 .project-instructions-save:disabled { opacity: .58; cursor: wait; }
+.account-access-extra-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 11px; border: 1px dashed rgba(132, 166, 214, .34); border-radius: 9px; background: rgba(55, 119, 211, .08); color: #9bc0f0; font: 600 12px/1.2 inherit; cursor: pointer; }
+.account-access-extra-add:hover { border-color: rgba(132, 166, 214, .58); background: rgba(55, 119, 211, .14); }
+.account-access-extra-wrap { margin-top: 10px; }
+.account-access-extra-wrap .project-instructions-field { margin-top: 0; }
+.account-access-field__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.account-access-extra-remove { padding: 2px 7px; border: 0; border-radius: 6px; background: rgba(233, 138, 141, .12); color: #f0a4a7; font: 600 10.5px/1.2 inherit; cursor: pointer; }
 @media (max-width: 360px) {
     .pc-project-params__title { font-size: 10.5px; }
     .pc-project-params__toggle { gap: 6px; padding-left: 9px; }

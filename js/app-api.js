@@ -1257,6 +1257,8 @@ function handleApiError(code, details = {}, options = {}) {
         app_not_archived: 'err_app_not_archived_early_finish',
         invalid_start_date: 'err_grant_unavailable',
         invalid_google_group_url: 'invalid_google_group_url',
+        google_sync_invalid: 'google_sync_invalid',
+        google_sync_rollback_too_large: 'google_sync_rollback_too_large',
         manual_external_owner_missing: 'manualExternalInvalidOwnerUsername',
         user_already_registered: 'manualExternalOwnerAlreadyRegisteredAlert',
         testing_not_found: 'testing_not_found',
@@ -2811,6 +2813,25 @@ async function saveProjectSync() {
     var protectionCost = 0;
     if (typeof _calcProtectionCost === 'function') {
         protectionCost = _calcProtectionCost(gap, alreadyPaid);
+    }
+
+    var localProjectForConfirm = (myProjects || []).find(function(item) {
+        return Number(item.id) === Number(syncProjectId);
+    }) || null;
+    var currentGoogleDayForConfirm = localProjectForConfirm ? Number(localProjectForConfirm.google_sync_day || 0) : 0;
+    var isTopupPreview = (day === currentGoogleDayForConfirm && tipAmount > 0 && protectionCost === 0);
+    if (!isTopupPreview && platformDay > 0 && day > platformDay) {
+        var aheadConfirmMsg = (typeof window.t === 'function')
+            ? window.t('ppcAheadConfirmText', { day: day, platform_day: platformDay }, lang)
+            : 'Вы указали день больше возраста проекта на платформе — проект завершится раньше срока. Продолжить?';
+        var aheadConfirmed = await new Promise(function(resolve) {
+            if (typeof tg !== 'undefined' && tg && tg.showConfirm) {
+                tg.showConfirm(aheadConfirmMsg, function(ok) { resolve(Boolean(ok)); });
+            } else {
+                resolve(confirm(aheadConfirmMsg));
+            }
+        });
+        if (!aheadConfirmed) return;
     }
 
     _pendingActions.add(actionKey);

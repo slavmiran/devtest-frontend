@@ -532,14 +532,16 @@
 
         return (
             '<section class="pc-results-card" data-app-id="' + appId + '" aria-label="' + window.escapeHTML(resultsTitle) + '">' +
-                '<div class="pc-results-header" onclick="event.stopPropagation(); openProjectCoverage(' + appId + ');" role="button" tabindex="0" title="' + window.escapeHTML(resultsTitle) + '">' +
-                    '<span class="pc-results-header__copy">' +
+                '<div class="pc-results-header">' +
+                    '<span class="pc-results-header__copy" onclick="event.stopPropagation(); openProjectCoverage(' + appId + ');" role="button" tabindex="0" title="' + window.escapeHTML(resultsTitle) + '">' +
                         '<span class="pc-results-title">' + window.escapeHTML(resultsTitle) + '</span>' +
                         '<span class="pc-results-subtitle">' + window.escapeHTML(resultsSubtitle) + '</span>' +
                     '</span>' +
-                    '<span class="pc-results-header__action">' + window.escapeHTML(overviewLabel) +
-                        '<svg class="pc-results-header__chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
-                    '</span>' +
+                    '<button type="button" class="pc-results-feedback-link pc-results-feedback-link--header" onclick="event.stopPropagation(); openProjectFeedback(' + appId + ', false, { preferUnprocessed: false, typeFilter: \'all\' });">' +
+                        '<span>' + window.escapeHTML(allFeedbackLabel) + '</span>' +
+                        (feedbackNew > 0 ? '<span class="pc-results-feedback-link__badge is-new">+' + feedbackNew + '</span>' : (feedbackTotal > 0 ? '<span class="pc-results-feedback-link__badge">' + feedbackTotal + '</span>' : '')) +
+                        '<span class="pc-results-feedback-link__arrow" aria-hidden="true">›</span>' +
+                    '</button>' +
                 '</div>' +
                 '<div class="pc-results-grid' + (visibleIndicators.length ? '' : ' is-empty') + (resultsRow ? ' is-row' : '') + (resultsTrio ? ' is-trio' : '') + (resultsOverflow ? ' is-overflow has-more' : '') + '" style="--pc-result-count:' + Math.max(1, visibleIndicators.length) + '"' + (resultsOverflow ? ' onscroll="pcSyncResultsStripMask(this)"' : '') + '>' +
                     (tilesHtml || '<button type="button" class="pc-results-grid__empty" onclick="event.stopPropagation(); openProjectCoverage(' + appId + ');">' +
@@ -548,10 +550,9 @@
                 '</div>' +
                 '<div class="pc-results-footer">' +
                     evidenceHtml +
-                    '<button type="button" class="pc-results-feedback-link" onclick="event.stopPropagation(); openProjectFeedback(' + appId + ', false, { preferUnprocessed: false, typeFilter: \'all\' });">' +
-                        '<span>' + window.escapeHTML(allFeedbackLabel) + '</span>' +
-                        (feedbackNew > 0 ? '<span class="pc-results-feedback-link__badge is-new">+' + feedbackNew + '</span>' : (feedbackTotal > 0 ? '<span class="pc-results-feedback-link__badge">' + feedbackTotal + '</span>' : '')) +
-                        '<span class="pc-results-feedback-link__arrow" aria-hidden="true">›</span>' +
+                    '<button type="button" class="pc-results-header__action pc-results-overview-link" onclick="event.stopPropagation(); openProjectCoverage(' + appId + ');">' +
+                        '<span>' + window.escapeHTML(overviewLabel) + '</span>' +
+                        '<svg class="pc-results-header__chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
                     '</button>' +
                 '</div>' +
             '</section>'
@@ -3335,6 +3336,9 @@
                         if (resultsQueueShot(shot)) hasQueued = true;
                     });
                 });
+                (Array.isArray(covData.unassigned_screenshots) ? covData.unassigned_screenshots : []).forEach(function (shot) {
+                    if (resultsQueueShot(shot)) hasQueued = true;
+                });
                 if (!hasQueued) options.onlyUnseenReports = false;
             }
 
@@ -3363,7 +3367,27 @@
                     });
                 });
             } else {
-            var models = Array.isArray(covData.models) ? covData.models : [];
+            var models = Array.isArray(covData.models) ? covData.models.slice() : [];
+            var unassignedShots = Array.isArray(covData.unassigned_screenshots) ? covData.unassigned_screenshots : [];
+            if (unassignedShots.length && (options.onlyText || options.onlyVideo || options.initialProofId)) {
+                var includeUnassigned = unassignedShots.some(function (s) {
+                    if (!s) return false;
+                    if (options.initialProofId && Number(s.id) === Number(options.initialProofId)) return true;
+                    return (options.onlyText || options.onlyVideo) && resultsQueueShot(s);
+                });
+                if (includeUnassigned) {
+                    models.push({
+                        model_name: lang === 'ru' ? 'Устройство не указано' : 'Unknown device',
+                        model_key: '__unknown_device__',
+                        android_versions: [],
+                        android_major_versions: [],
+                        screenshots: unassignedShots,
+                        testers: Array.isArray(covData.unassigned_testers) ? covData.unassigned_testers : [],
+                        feedback_items: [],
+                        in_current_iteration: true,
+                    });
+                }
+            }
             var aggregated = aggregateModelStacks(models);
 
             if (options.modelKey) {
@@ -3570,12 +3594,24 @@
         _coverageViewerState.openToken = openToken;
         showCoverageViewerShell();
 
+        function coverageHasProof(data, proofId) {
+            if (!data || !proofId) return true;
+            var targetId = Number(proofId);
+            var inModels = (Array.isArray(data.models) ? data.models : []).some(function (m) {
+                return (m.screenshots || []).some(function (s) { return Number(s && s.id || 0) === targetId; });
+            });
+            if (inModels) return true;
+            return (Array.isArray(data.unassigned_screenshots) ? data.unassigned_screenshots : []).some(function (s) {
+                return Number(s && s.id || 0) === targetId;
+            });
+        }
         var viewerScope = options.scope || (Number(_activeCoverageAppId) === safeAppId ? _activeCoverageScope : 'current') || 'current';
         var cacheKey = String(safeAppId) + ':' + String(viewerScope);
         var cached = _coverageMemoryCache && _coverageMemoryCache[cacheKey];
-        if (_activeCoverageData && Number(_activeCoverageAppId) === safeAppId) {
+        var wantedProofId = Number(options.initialProofId || 0);
+        if (_activeCoverageData && Number(_activeCoverageAppId) === safeAppId && coverageHasProof(_activeCoverageData, wantedProofId)) {
             launchViewerWithData(_activeCoverageData);
-        } else if (cached && cached.data) {
+        } else if (cached && cached.data && coverageHasProof(cached.data, wantedProofId)) {
             launchViewerWithData(cached.data);
         } else {
             fetchProjectCoverage(safeAppId, viewerScope).then(function (data) {
