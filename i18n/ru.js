@@ -6677,7 +6677,7 @@ Object.assign(window.I18NRU,{mgInstant:'Мгновенно при совмест
 Object.assign(window.I18NRU,{mgFreeSlots:'Свободные места Bridge'});
 Object.assign(window.I18NRU,{lf_publication:'Публикации',mwReliabilityRequirement: 'Надёжность {current}%, требуется {required}%.',
     mwReliabilityNoHistory: 'Истории надёжности пока нет. Для участия требуется {required}%.',
-    mgRetention: 'Срок и контрольные дни',
+    lfSettingsProject: 'Проект', lfSettingsHelp: 'Помощь', lfSettingsFallback: 'Предыдущая панель для диагностики', mgAnyLanguage: 'Любой язык', mgTermsNewOnly: 'Изменения применяются к новым соглашениям.', mgSourcesGeo: 'Источники и география', mgVolume: 'Объём маршрута', mgWizard: 'Настроить по шагам', mgRequirements: 'Требования и дополнительные условия', mgRetention: 'Срок и контрольные дни',
     mgScenario: 'Сценарий сотрудничества',
     mgContractRoute: 'Условия контрактов',
     mgPrimaryRoute: 'Основной маршрут',

@@ -1,7 +1,7 @@
 /* Owner navigation over the existing project editors and signed API. */
 (function () {
     'use strict';
-    const areas = new Map([['publication',''], ['cooperation','parameters'], ['bridge','campaigns'], ['contracts','campaigns'], ['flow',''], ['campaigns','campaigns']]);
+    const areas = new Map([['publication',''], ['cooperation',''], ['bridge','campaigns'], ['contracts','campaigns'], ['flow',''], ['campaigns','campaigns']]);
     const settingActions = {
         'mg-admission': id => window.LiveCampaigns?.openAdmission(id),
         'mg-pace': (id, button) => window.LiveCampaigns?.openPace(id, button),
@@ -59,10 +59,28 @@
                 row(t('mgAnnouncement'), '', 'message', 'mg-topic');
         }
         if (section === 'cooperation') {
-            body = '<p>' + e(t('mgCooperation')) + '</p>' +
-                row(t('mgRoute'), t('mgRouteDesc'), 'repeat', 'mg-route') +
-                (mainRoute(project) ? row(t('mgRetention'), '', 'activity', 'mg-retention') +
-                    row(t('mgScenario'), '', 'chart', 'mg-scenario') : '');
+            const route = mainRoute(project);
+            const definition = route?.definition || {};
+            const sources = definition.allowed_sources || (definition.source ? [definition.source] : []);
+            const sourceLabels = {link:t('lcwLink'), web:t('lcwWeb'), keywords:t('lcwKeywords')};
+            const retention = definition.retention || {};
+            const duration = retention.min_days && retention.max_days ?
+                retention.min_days + '–' + retention.max_days + ' ' + t('mgDays') : '';
+            const scenario = definition.activity || {};
+            body = '<p>' + e(t('mgTermsNewOnly')) + '</p>' +
+                row(t('mgSourcesGeo'), sources.map(source => sourceLabels[source] || source).join(' · '), 'repeat', 'mg-route') +
+                row(t('mgRetention'), duration, 'activity', 'mg-retention', !route) +
+                row(t('mgScenario'), route ? t(scenario.enabled ? 'mgEnabled' : 'mgDisabled') : '', 'chart', 'mg-scenario', !route) +
+                row(t('mgVolume'), '', 'grid', 'mg-volume', !route) +
+                row(t('mgWizard'), '', 'sliders', 'mg-wizard') +
+                '<h4>' + e(t('mgRequirements')) + '</h4>' +
+                row(t('pcParamsLanguage'), project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage'), 'message', 'mg-language') +
+                row(t('pcParamsAndroid'), project.min_android_version ? 'Android ' + project.min_android_version + '+' : '', 'phone', 'mg-android') +
+                row(t('lseBrandFilter'), '', 'shield', 'mg-brands') +
+                row(t('pcParamsBoost'), '', 'tasks', 'mg-reports') +
+                row(t('pcParamsInstructions'), '', 'message', 'mg-instructions') +
+                row(t('pfModule'), '', 'activity', 'mg-feedback') +
+                row(t('lf_contracts'), '', 'wallet', 'contracts');
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
@@ -113,7 +131,7 @@
         return routes.find(item => item.route_priority) || routes.find(item => item.status === 'active' || item.contracts_enabled) || routes[0];
     }
 
-    for (const [action, step] of [['mg-route', 1], ['mg-retention', 2], ['mg-scenario', 3], ['mg-contract-route', 4]]) {
+    for (const [action, step] of [['mg-route', 1], ['mg-retention', 2], ['mg-scenario', 3], ['mg-volume', 4], ['mg-contract-route', 4]]) {
         settingActions[action] = id => {
             const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
             const route = mainRoute(project);
@@ -121,6 +139,19 @@
             else if (step === 1 && project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
         };
     }
+
+    settingActions['mg-wizard'] = id => {
+        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        const route = mainRoute(project);
+        if (route) window.LiveCampaignWizard?.edit(id, route);
+        else if (project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
+    };
+    for (const [action, method] of [['mg-language','openLanguage'], ['mg-android','openAndroid'],
+                                    ['mg-reports','openBoost'], ['mg-instructions','openInstructions']]) {
+        settingActions[action] = (id, button, event) => window.ProjectParameters?.[method]('campaign-' + id + '-0', event);
+    }
+    settingActions['mg-brands'] = id => window.LiveScenarioUI?.brandSettings(id);
+    settingActions['mg-feedback'] = id => window.ProjectFeedback?.openSettings(id);
 
     window.LFManagement = {sections:areas, area:key => areas.get(key), render, menu,
         act:(action, id, button, event, card) => settingActions[action]?.(id, button, event, card)};

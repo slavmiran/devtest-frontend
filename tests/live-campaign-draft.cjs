@@ -21,7 +21,7 @@ const project={id:42,name:'Family Budget Planner',live_metrics:{source:'devtesth
  d=model.change(d,'target',53);assert.equal(model.quote(d).totalCommitment,1060);
  d=model.change(d,'checkpointCount',1);assert.equal(model.quote(d).totalCommitment,530);
  assert.equal(model.change(d,'checkpointCount',0),d,'At least one paid checkpoint remains');assert.equal(model.change(d,'checkpoint',1),d);
- d=model.change(d,'retention',35);assert.ok(d.retention.checkpoints.includes(35));assert.equal(model.change(d,'retention',36).retention.days,36);assert.equal(model.change(d,'retention',61),d);
+ d=model.change(d,'maxDays',36);d=model.change(d,'retention',35);assert.ok(d.retention.checkpoints.includes(35));assert.equal(model.change(d,'retention',36).retention.days,36);assert.equal(model.change(d,'retention',61),d);
  assert.equal(model.change(d,'target',0),d);assert.equal(model.change(d,'daily',1.5),d);assert.equal(model.change(d,'daily',Infinity),d);
  d=model.change(d,'source','web');assert.equal(model.valid(d,1),true,'Brand search needs no manual query');
  assert.equal((await model.definition(d,async()=>{})).web.mode,'web_brand');
@@ -51,6 +51,6 @@ const project={id:42,name:'Family Budget Planner',live_metrics:{source:'devtesth
  const monthly=model.create({...project,live_metrics:{...project.live_metrics,installs:{per_day:0,baseline:{available:true,days:28,per_day:.5}}}});assert.equal(monthly.baseline.available,true);assert.equal(monthly.baseline.perDay,.5);assert.equal(monthly.baseline.days,28);
  const inactive=model.create({...project,live_metrics:{...project.live_metrics,installs:{per_day:0,baseline:{available:false,days:null,per_day:null}}}});assert.equal(inactive.baseline.available,false);
  for(const strategy of ['aso','retention','deep','custom']){const preset=model.change(model.applyStrategy(model.create(project),strategy),'limit_mode','installs'),quote=model.quote(preset);assert.equal(quote.channels.reduce((sum,c)=>sum+c.count,0),quote.installs);assert.ok(preset.retention.checkpoints.length>=2);}
- const multi=model.change(model.create(project),'allowedSource','web');assert.equal(model.counts(multi).unknown,14);const payload=await model.definition(model.change(multi,'retention',16),async()=>null);assert.deepEqual(JSON.parse(JSON.stringify(payload.allowed_sources)),['link','web']);assert.equal(payload.preferred_track.days,16);assert.deepEqual(Array.from(model.checkpoints(16,3)),[1,6,11,16]);assert.equal(model.change(multi,'minDays',20).retention.days,20);
+ const multi=model.change(model.create(project),'allowedSource','web');assert.equal(model.counts(multi).unknown,14);const payload=await model.definition(model.change(model.change(multi,'maxDays',16),'retention',16),async()=>null);assert.deepEqual(JSON.parse(JSON.stringify(payload.allowed_sources)),['link','web']);assert.equal(payload.preferred_track.days,16);assert.deepEqual(Array.from(model.checkpoints(16,3)),[1,6,11,16]);assert.equal(model.change(multi,'minDays',20).retention.days,20);
  console.log('Track model: pool without quotas, paced/fixed volume, KD-only budget, source isolation, forecast and bounds passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

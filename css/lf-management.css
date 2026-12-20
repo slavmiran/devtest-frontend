@@ -32,3 +32,11 @@
 .lf-mg-group .lf-row { min-height:48px; padding:8px 0; }
 .lf-space .lf-mg-group h3 { margin-bottom:2px; }
 #tab-projects[data-lf-management]:not([data-lf-management=""]) .projects-completion-reminder { display:none; }
+
+.lf-settings h2,.lf-management h3 { font-family:"Wix Madefor Display",sans-serif; font-weight:600; }
+.lf-settings h2 { font-size:20px; line-height:26px; }
+.lf-settings h3 { margin:20px 0 4px; font-family:Commissioner,sans-serif; font-size:12px; line-height:16px; font-weight:500; color:var(--lf-muted); }
+.lf-settings .lf-row,.lf-management .lf-row { font-family:Commissioner,sans-serif; }
+.lf-settings .lf-row strong,.lf-management .lf-row strong { font-size:15px; line-height:20px; font-weight:600; }
+.lf-settings .lf-row small,.lf-management .lf-row small { font-size:13px; line-height:18px; font-weight:400; }
+.lf-management h3 { font-size:18px; line-height:24px; }

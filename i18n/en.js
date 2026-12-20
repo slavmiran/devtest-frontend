@@ -6662,7 +6662,7 @@ Object.assign(window.I18NEN,{mgInstant:'Instant when terms are compatible',mgMan
 Object.assign(window.I18NEN,{mgFreeSlots:'Available Bridge slots'});
 Object.assign(window.I18NEN,{lf_publication:'Publications',mwReliabilityRequirement: 'Reliability {current}%. This project requires {required}%.',
     mwReliabilityNoHistory: 'No reliability history yet. This project requires {required}%.',
-    mgRetention: 'Duration and checkpoints',
+    lfSettingsProject: 'Project', lfSettingsHelp: 'Help', lfSettingsFallback: 'Previous panel for diagnostics', mgAnyLanguage: 'Any language', mgTermsNewOnly: 'Changes apply to new agreements.', mgSourcesGeo: 'Sources and geography', mgVolume: 'Route volume', mgWizard: 'Set up step by step', mgRequirements: 'Requirements and additional terms', mgRetention: 'Duration and checkpoints',
     mgScenario: 'Cooperation scenario',
     mgContractRoute: 'Contract terms',
     mgPrimaryRoute: 'Primary route',

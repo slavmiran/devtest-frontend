@@ -101,16 +101,20 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
             await page.locator('[data-lf-action="' + section + '"]').click();
             await page.locator('#tab-projects[data-lf-management="' + section + '"] .lf-management h3').waitFor();
             if (section === 'cooperation') {
-                await page.locator('#project-card-71 [data-project-param="target_lang"]').waitFor();
+                await page.locator('.lf-management [data-lf-action="mg-language"]').waitFor();
+                assert.equal(await page.locator('#tab-projects.lf-legacy').count(), 0);
+                await page.locator('.lf-management [data-lf-action="mg-language"]').click();
+                await page.locator('#project-language-modal.active').waitFor();
+                await page.evaluate(() => handleAppBack({source:'telegram'}));
             }
             if (section === 'publication') {
                 await page.locator('.lf-management [data-lf-action="settings"]').click();
-                const drawer = page.locator('#settings-drawer-71.active');
-                await drawer.waitFor();
+                await page.locator('.lf-settings').waitFor();
+                assert.equal(await page.locator('#settings-drawer-71.active').count(), 0);
                 await shot('management-project-settings');
-                await drawer.locator('[data-pp-pin]').click();
+                await page.locator('.lf-settings [data-lf-action="settings-pin"]').click();
                 await page.locator('.lf-header-pin').waitFor();
-                await drawer.locator('.pc-quick-tile--visibility').click();
+                await page.locator('.lf-settings [data-lf-action="visibility"]').click();
                 await page.locator('#visibility-mode-modal.active').waitFor();
                 await page.evaluate(() => handleAppBack({source:'telegram'}));
                 await page.locator('.lf-project-head [data-lf-action="settings"]').click();

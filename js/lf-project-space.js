@@ -228,9 +228,22 @@
         if (!project) return;
         const tab = document.getElementById('tab-projects');
         ensureShell();
+        const pinned = !!cardOf(selected.id)?.querySelector('[data-pp-pin][aria-pressed="true"]');
+        const visibility = window.getProjectVisibilityMeta?.(project);
+        const notifications = window.ProofPing?.isEnabled(project);
         const settings = selected.settings ? '<section class="lf-settings" aria-label="' + e(t('lfProjectSettings')) + '">' +
-            '<h3>' + e(t('lfProjectSettings')) + '</h3>' +
-            row(t('lfHow'), '', 'activity', 'intro') + row(t('lfLegacy'), '', 'chart', 'legacy') + '</section>' : '';
+            '<h2>' + e(t('lfProjectSettings')) + '</h2>' +
+            '<h3>' + e(t('lfSettingsProject')) + '</h3>' +
+            row(t('mgVisibility'), visibility?.label || '', 'eye', 'visibility') +
+            row(t(pinned ? 'ppUnpin' : 'ppPin'), '', 'pin', 'settings-pin') +
+            row(t('pcQuickSettingsEdit'), '', 'sliders', 'settings-edit') +
+            '<h3>' + e(t('pcPingTitle')) + '</h3>' +
+            row(t('pcPingTitle'), notifications == null ? '' : t(notifications ? 'mgEnabled' : 'mgDisabled'), 'message', 'settings-ping') +
+            row(t('lcardTelegramTopics'), '', 'message', 'settings-topics') +
+            '<h3>' + e(t('lfSettingsHelp')) + '</h3>' +
+            row(t('lfHow'), '', 'activity', 'intro') +
+            row(t('pcQuickSettingsArchive'), '', 'inbox', 'settings-archive') +
+            row(t('lfLegacy'), t('lfSettingsFallback'), 'chart', 'legacy') + '</section>' : '';
         const management = selected.management && window.LFManagement;
         const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
             icon('back') + e(t('lfBackSection')) + '</button>' +
@@ -389,10 +402,19 @@
             if (selected.settings) { exitDetail(); return; }
             selected.settingsReturn = {management:selected.management, legacy:selected.legacy, scrollY:window.scrollY};
             selected.settings = true;
-            detail('parameters', action);
+            selected.legacy = '';
+            paint();
             window.scrollTo(0, 0);
-            const drawer = cardOf(id)?.querySelector('.project-settings-drawer');
-            if (!drawer?.classList.contains('active')) window.toggleProjectSettingsDrawer?.(id, event);
+        }
+        else if (action === 'settings-pin') { cardOf(id)?.querySelector('[data-pp-pin]')?.click(); schedule(); }
+        else if (action === 'settings-edit') window.openEditModal?.(id);
+        else if (action === 'settings-archive') window.openDeleteModal?.(id);
+        else if (action === 'settings-topics') {
+            window.ProjectFeedback?.openRoutes(id);
+        }
+        else if (action === 'settings-ping') {
+            const target = cardOf(id)?.querySelector('[data-pc-ping-drawer] .pc-quick-tile__toggle');
+            target?.click();
         }
         else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);
