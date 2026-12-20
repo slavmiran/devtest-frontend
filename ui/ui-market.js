@@ -8611,6 +8611,12 @@ function switchTab(tabId, navElement) {
     const normalizedTab = (tabId || '').replace(/^tab-/, '');
     const finalTab = normalizedTab === 'my-tests' ? 'tests' : normalizedTab;
     const beforeTab = document.querySelector('.tab-content.active')?.id?.replace(/^tab-/, '');
+    if (finalTab === 'projects' && beforeTab === 'projects' && document.getElementById('tab-projects')?.classList.contains('lf-open')) {
+        let guard = 0;
+        while (guard++ < 6 && document.getElementById('tab-projects')?.classList.contains('lf-open')) {
+            if (!window.LFProjectSpace?.back()) break;
+        }
+    }
     if (beforeTab !== finalTab) window.MarketWorkspace?.rememberTab(beforeTab);
 
     document.querySelectorAll('.nav-item').forEach((element) => element.classList.remove('active'));

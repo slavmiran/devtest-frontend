@@ -80,12 +80,15 @@
             .replace(/^[\p{Extended_Pictographic}\p{Variation_Selector}\s]+/u, '');
         return project.is_accepting_new_testers === true ? t('lwsIntakeEnabled') : t('lwsIntakeUnknown');
     }
-    function row(title, description, glyph, action, disabled = false) {
-        return '<button type="button" class="lf-row" data-lf-action="' + action + '"' +
-            (disabled ? ' disabled' : '') + '>' + icon(glyph) + '<span><strong>' + e(title) + '</strong>' +
+    function row(title, description, glyph, action, disabled = false, value = '', mode = '') {
+        const switched = mode === 'switch';
+        return '<button type="button" class="lf-row' + (switched ? ' is-switch' : '') + '" data-lf-action="' + action + '"' +
+            (disabled ? ' disabled' : '') + (switched ? ' aria-pressed="' + (value ? 'true' : 'false') + '"' : '') + '>' +
+            icon(glyph) + '<span class="lf-row-copy"><strong>' + e(title) + '</strong>' +
             (description ? '<small>' + e(description) + '</small>' : '') +
             (disabled ? '<small>' + e(t('lfUnavailable')) + '</small>' : '') + '</span>' +
-            (disabled ? '' : icon('chev')) + '</button>';
+            (switched ? '<i class="lf-switch' + (value ? ' is-on' : '') + '" aria-hidden="true"></i>' :
+                (value ? '<em class="lf-value">' + e(value) + '</em>' : '') + (disabled ? '' : icon('chev'))) + '</button>';
     }
     function sectionRows(tab, project) {
         if (tab === 'manage' && window.LFManagement) {
@@ -201,8 +204,9 @@
             e(visibility.label) + '" title="' + e(visibility.label) + '">' +
             icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</button>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
-        return '<header class="lf-project-head"><button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
-            icon('back') + '</button><span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
+        const nested = !!(selected.management || selected.settings || selected.legacy || selected.welcome);
+        return '<header class="lf-project-head">' + (nested ? '<button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
+            icon('back') + '</button>' : '') + '<span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
             (projects.length > 1 ? '<label class="lf-picker"><span>' + e(nameOf(project)) + '</span>' + icon('down') +
                 '<select data-lf-switch aria-label="' + e(t('lfSwitch')) + '">' + options + '</select></label>' :
                 '<strong>' + e(nameOf(project)) + '</strong>') +
@@ -233,17 +237,18 @@
         const notifications = window.ProofPing?.isEnabled(project);
         const settings = selected.settings ? '<section class="lf-settings" aria-label="' + e(t('lfProjectSettings')) + '">' +
             '<h2>' + e(t('lfProjectSettings')) + '</h2>' +
-            '<h3>' + e(t('lfSettingsProject')) + '</h3>' +
-            row(t('mgVisibility'), visibility?.label || '', 'eye', 'visibility') +
-            row(t(pinned ? 'ppUnpin' : 'ppPin'), '', 'pin', 'settings-pin') +
-            row(t('pcQuickSettingsEdit'), '', 'sliders', 'settings-edit') +
-            '<h3>' + e(t('pcPingTitle')) + '</h3>' +
-            row(t('pcPingTitle'), notifications == null ? '' : t(notifications ? 'mgEnabled' : 'mgDisabled'), 'message', 'settings-ping') +
-            row(t('lcardTelegramTopics'), '', 'message', 'settings-topics') +
-            '<h3>' + e(t('lfSettingsHelp')) + '</h3>' +
-            row(t('lfHow'), '', 'activity', 'intro') +
-            row(t('pcQuickSettingsArchive'), '', 'inbox', 'settings-archive') +
-            row(t('lfLegacy'), t('lfSettingsFallback'), 'chart', 'legacy') + '</section>' : '';
+            '<section class="lf-panel"><h4>' + e(t('lfSettingsProject')) + '</h4><div>' +
+            row(t('mgVisibility'), t('mgVisibilityHint'), 'eye', 'visibility', false, visibility?.label || '') +
+            row(t('ppPin'), t('mgPinHint'), 'pin', 'settings-pin', false, pinned, 'switch') +
+            row(t('pcQuickSettingsEdit'), t('mgProjectDataHint'), 'sliders', 'settings-edit') +
+            '</div></section><section class="lf-panel"><h4>' + e(t('mgNotifyGroup')) + '</h4><div>' +
+            row(t('pcPingTitle'), t('mgNotifyHint'), 'message', 'settings-ping', false, notifications == null ? '' : t(notifications ? 'mgEnabled' : 'mgDisabled')) +
+            row(t('lcardTelegramTopics'), t('mgTopicsHint'), 'message', 'settings-topics') +
+            '</div></section><section class="lf-panel"><h4>' + e(t('lfSettingsHelp')) + '</h4><div>' +
+            row(t('lfHow'), t('mgLiveHelpHint'), 'activity', 'intro') +
+            '</div></section><section class="lf-panel is-danger"><div>' +
+            row(t('pcQuickSettingsArchive'), t('mgArchiveHint'), 'inbox', 'settings-archive') +
+            '</div></section></section>' : '';
         const management = selected.management && window.LFManagement;
         const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
             icon('back') + e(t('lfBackSection')) + '</button>' +
@@ -283,7 +288,7 @@
         selected.prefs = preferences();
         paint();
         window.scrollTo(0, 0);
-        shell.querySelector('[data-lf-action="back"]')?.focus({preventScroll:true});
+        (shell.querySelector('[data-lf-action="back"]') || shell.querySelector('[data-lf-action="settings"]'))?.focus({preventScroll:true});
         window.LiveCampaigns?.activate(id);
         return true;
     }

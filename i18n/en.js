@@ -6667,3 +6667,15 @@ Object.assign(window.I18NEN,{lf_publication:'Publications',mwReliabilityRequirem
     mgContractRoute: 'Contract terms',
     mgPrimaryRoute: 'Primary route',
     mgGroupCooperation:'Cooperation',mgGroupPresentation:'Project presentation',mgGroupAdvanced:'Advanced management',mgAnnouncement:'Telegram announcement',mgVisibility:'Availability for cooperation'});
+Object.assign(window.I18NEN,{
+    mgDescCooperation:'Primary route and requirements', mgDescBridge:'Cooperation with Closed Test', mgDescContracts:'Budget, rates and obligations',
+    mgDescFlow:'Admission and pace', mgDescPublication:'Passport, showcases and announcements', mgDescCampaigns:'Separate cooperation routes',
+    mgGroupAudience:'Audience and compatibility', mgGroupResults:'Useful results', mgGroupParticipant:'Information for the participant',
+    mgMutualChannel:'Mutual cooperation', mgMutualHint:'With other LIVE projects', mgSourcesEntry:'Install sources', mgSourcesHint:'Available install methods',
+    mgGeography:'Geography', mgGeographyHint:'Primary route terms', mgLanguageHint:'Project-wide setting', mgAndroidHint:'Device requirement',
+    mgBrandsHint:'Allow or exclude', mgImpressionHint:'Internal experience rating', mgReportsHint:'Additional reports', mgScenarioHint:'Usage scenario',
+    mgRetentionHint:'Obligation schedule', mgVolumeHint:'When recruitment stops', mgCommentHint:'Owner comment',
+    mgVisibilityHint:'Who can see the project and apply', mgPinHint:'Pin in focus', mgProjectDataHint:'Name, icon and application data',
+    mgNotifyGroup:'Notifications and integrations', mgNotifyHint:'Notifications for this project', mgTopicsHint:'Telegram topics for event routing',
+    mgLiveHelpHint:'How LIVE works', mgArchiveHint:'The project leaves the working list'
+});

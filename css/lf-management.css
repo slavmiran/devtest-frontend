@@ -87,6 +87,22 @@
 .lf-mg-details summary::-webkit-details-marker { display:none; }
 .lf-mg-details .lf-chev { transition:transform 120ms ease-out; }
 .lf-mg-details[open] .lf-chev { transform:rotate(180deg); }
+.lf-panel { margin:14px 0; }
+.lf-panel > h4 { margin:0 4px 7px; color:var(--lf-muted); font:500 11px/16px Commissioner,sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+.lf-panel > div { background:var(--lf-surface,#1c2834); border-radius:14px; overflow:hidden; }
+.lf-panel .lf-row { min-height:52px; padding:11px 12px; border-bottom:1px solid var(--lf-line,#2d3b49); }
+.lf-panel .lf-row:last-child { border-bottom:0; }
+.lf-row-copy { display:grid; min-width:0; flex:1; }
+.lf-row-copy strong { font:600 14px/20px Commissioner,sans-serif; }
+.lf-row-copy small { font:400 12px/16px Commissioner,sans-serif; color:var(--lf-muted); }
+.lf-value { max-width:42%; margin-left:auto; text-align:end; color:var(--lf-muted); font:500 12px/16px Commissioner,sans-serif; font-style:normal; overflow-wrap:anywhere; }
+.lf-switch { width:36px; height:21px; border-radius:20px; background:#485969; position:relative; flex:none; }
+.lf-switch:after { content:""; position:absolute; left:3px; top:3px; width:15px; height:15px; border-radius:50%; background:#e2ebf4; }
+.lf-switch.is-on { background:#528db8; }
+.lf-switch.is-on:after { transform:translateX(15px); }
+.lf-project-head .lf-title strong, .lf-picker { font-family:"Wix Madefor Display",sans-serif; font-size:18px; font-weight:600; line-height:24px; }
+.lf-kpis strong { font-family:"Wix Madefor Display",sans-serif; font-size:22px; font-weight:600; }
+.lf-project-nav button { min-height:45px; font-size:11px; }
 .lf-quiet, .lf-bridge-card { padding-bottom:4px; }
 .lf-bridge-card { margin:0 0 14px; padding:14px; border-radius:16px; background:var(--lf-surface, #1d2027); }
 .lf-bridge-card .lf-mg-values div:last-child { border-bottom:0; }

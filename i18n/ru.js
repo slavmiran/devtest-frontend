@@ -6682,3 +6682,15 @@ Object.assign(window.I18NRU,{lf_publication:'Публикации',mwReliability
     mgContractRoute: 'Условия контрактов',
     mgPrimaryRoute: 'Основной маршрут',
     mgGroupCooperation:'Сотрудничество',mgGroupPresentation:'Представление проекта',mgGroupAdvanced:'Расширенное управление',mgAnnouncement:'Объявление в Telegram',mgVisibility:'Доступность для сотрудничества'});
+Object.assign(window.I18NRU,{
+    mgDescCooperation:'Основной маршрут и требования', mgDescBridge:'Сотрудничество с Closed Test', mgDescContracts:'Бюджет, ставки и обязательства',
+    mgDescFlow:'Приём заявок и темп допуска', mgDescPublication:'Паспорт, витрины и объявления', mgDescCampaigns:'Отдельные маршруты сотрудничества',
+    mgGroupAudience:'Аудитория и совместимость', mgGroupResults:'Полезные результаты', mgGroupParticipant:'Информация для участника',
+    mgMutualChannel:'Взаимное сотрудничество', mgMutualHint:'С другими LIVE-проектами', mgSourcesEntry:'Источники входа', mgSourcesHint:'Доступные способы установки',
+    mgGeography:'География', mgGeographyHint:'Условия основного маршрута', mgLanguageHint:'Общепроектная настройка', mgAndroidHint:'Требование к устройству',
+    mgBrandsHint:'Разрешить или исключить', mgImpressionHint:'Внутренняя оценка опыта', mgReportsHint:'Дополнительные отчёты', mgScenarioHint:'Сценарий использования',
+    mgRetentionHint:'График обязательств', mgVolumeHint:'Когда завершать набор', mgCommentHint:'Комментарий владельца',
+    mgVisibilityHint:'Кто видит проект и может подать заявку', mgPinHint:'Закрепление в фокусе', mgProjectDataHint:'Название, иконка и данные приложения',
+    mgNotifyGroup:'Уведомления и интеграции', mgNotifyHint:'Уведомления этого проекта', mgTopicsHint:'Топики Telegram для маршрутизации событий',
+    mgLiveHelpHint:'Как устроен LIVE', mgArchiveHint:'Проект уйдёт из рабочего списка'
+});

@@ -27,15 +27,34 @@
         const control = project.live_project_control;
         const configured = project.live_campaign_rows;
         const bridge = configured?.find(item => item.kind === 'closed_bridge');
-        const summaries = {
-            bridge:bridge ? t(bridge.status === 'active' ? 'mgEnabled' : 'mgDisabled') : null,
-            contracts:control?.pool_available == null ? null : t('mgPool') + ' · ' + number(control.pool_available) + ' BUST',
-            flow:control?.queue_count == null ? null : t('mgQueue') + ' · ' + number(control.queue_count),
-            publication:visibilityLabel(project,t)
+        const route = mainRoute(project);
+        const definition = route?.definition || {};
+        const sources = definition.allowed_sources || (definition.source ? [definition.source] : []);
+        const days = definition.preferred_track?.days || definition.retention?.days;
+        const cooperationValue = route ? [days ? days + ' ' + t('mgDays') : '', sources.length ? String(sources.length) : ''].filter(Boolean).join(' · ') : '';
+        const bridgeValue = !configured ? '' : !bridge ? t('mgDisabled') :
+            (bridge.free_occupied != null && bridge.total_slots != null ? number(bridge.free_occupied) + ' / ' + number(bridge.total_slots) : t(bridge.status === 'active' ? 'mgEnabled' : 'mgDisabled'));
+        const poolValue = control?.pool_available == null ? '' : number(control.pool_available) + ' BUST';
+        const queueValue = control?.queue_count == null ? '' : String(number(control.queue_count));
+        const extra = (configured || []).filter(item => item.kind !== 'closed_bridge' && item.definition && !item.parent_campaign_id && !item.scenario_deleted_at && Number(item.id) !== Number(route?.id));
+        const activeExtra = extra.filter(item => item.status === 'active').length;
+        const limit = project.live_campaign_capacity?.limit;
+        const campaignValue = !configured ? '' : number(activeExtra) + (limit == null ? '' : ' / ' + number(limit));
+        const values = {
+            cooperation: cooperationValue,
+            bridge: bridgeValue,
+            contracts: poolValue,
+            flow: queueValue,
+            publication: visibilityLabel(project, t) || '',
+            campaigns: campaignValue
         };
-        return groups.map(([label, keys]) => '<section class="lf-section lf-mg-group"><h3>' + e(t(label)) + '</h3>' +
-            keys.map(key => row(t('lf_' + key), summaries[key] ?? t('lf_' + key + '_desc'),
-                entries.find(entry => entry[0] === key)[1], key)).join('') + '</section>').join('');
+        const descriptions = {
+            cooperation: 'mgDescCooperation', bridge: 'mgDescBridge', contracts: 'mgDescContracts',
+            flow: 'mgDescFlow', publication: 'mgDescPublication', campaigns: 'mgDescCampaigns'
+        };
+        return groups.map(([label, keys]) => '<section class="lf-panel lf-mg-group"><h4>' + e(t(label)) + '</h4><div>' +
+            keys.map(key => row(t('lf_' + key), t(descriptions[key]),
+                entries.find(entry => entry[0] === key)[1], key, false, values[key] || '')).join('') + '</div></section>').join('');
     }
 
     function visibilityLabel(project,t) {
@@ -76,7 +95,7 @@
             const durationText = preferredDays ? preferredDays + ' ' + t('mgDays') + (count ? ' · ' + t('mgReportCount', {n:count}) : '') :
                 (retention.min_days && retention.max_days ? retention.min_days + '–' + retention.max_days + ' ' + t('mgDays') : '—');
             const geo = definition.country || t('mgAllCountries');
-            const sourceText = [sources.map(source => sourceLabels[source] || source).join(' · '), geo].filter(Boolean).join(' · ') || '—';
+            const sourceText = sources.map(source => sourceLabels[source] || source).join(' · ') || '—';
             const volume = definition.volume || {};
             const limit = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ? number(volume.totalInstalls) : null;
             const volumeText = volume.limit_mode === 'budget' ? t('mgByBudget') :
@@ -91,25 +110,29 @@
                     activity:scenario
                 }, true) + '</div>';
             }
-            const step = (index, title, value, action) => '<button type="button" class="lf-route-step" data-lf-action="' + action + '"><b>' +
-                index + '</b><span><strong>' + e(title) + '</strong><small>' + e(value) + '</small></span></button>';
-            const requirements = '<section class="lf-quiet"><h4>' + e(t('mgRequirements')) + '</h4>' +
-                row(t('pcParamsLanguage'), project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage'), 'message', 'mg-language') +
-                row(t('pcParamsAndroid'), project.min_android_version ? 'Android ' + project.min_android_version + '+' : '', 'phone', 'mg-android') +
-                row(t('lseBrandFilter'), '', 'shield', 'mg-brands') +
-                row(t('pcParamsBoost'), '', 'tasks', 'mg-reports') +
-                row(t('pcParamsInstructions'), '', 'message', 'mg-instructions') +
-                row(t('pfModule'), '', 'activity', 'mg-feedback') + '</section>';
+            const panel = (title, inner) => '<section class="lf-panel"><h4>' + e(title) + '</h4><div>' + inner + '</div></section>';
+            const audience = panel(t('mgGroupAudience'),
+                (route ? row(t('mgGeography'), t('mgGeographyHint'), 'repeat', 'mg-geo', false, geo) : '') +
+                row(t('pcParamsLanguage'), t('mgLanguageHint'), 'message', 'mg-language', false, project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage')) +
+                row(t('pcParamsAndroid'), t('mgAndroidHint'), 'phone', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : '') +
+                row(t('lseBrandFilter'), t('mgBrandsHint'), 'shield', 'mg-brands'));
+            const results = panel(t('mgGroupResults'),
+                row(t('pfModule'), t('mgImpressionHint'), 'activity', 'mg-feedback') +
+                row(t('pcParamsBoost'), t('mgReportsHint'), 'tasks', 'mg-reports') +
+                (route ? row(t('mgScenario'), t('mgScenarioHint'), 'chart', 'mg-scenario', false, scenarioText) : ''));
+            const info = panel(t('mgGroupParticipant'),
+                row(t('pcParamsInstructions'), t('mgCommentHint'), 'message', 'mg-instructions'));
             if (!loaded) body = '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
-            else if (!route) body = '<section class="lf-route-card is-empty"><h4>' + e(t('mgPrimaryRoute')) + '</h4><p>' +
-                e(t('mgNoRoute')) + '</p><button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button></section>' + requirements;
-            else body = '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p><section class="lf-route-card"><header><div><h4>' +
-                e(route.name || t('mgPrimaryRoute')) + '</h4><small class="is-on">' + e(t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled')) + '</small></div></header>' +
-                step('01', t('mgSourcesGeo'), sourceText, 'mg-route') +
-                step('02', t('mgRetention'), durationText, 'mg-retention') + timeline +
-                step('03', t('mgScenario'), scenarioText, 'mg-scenario') +
-                step('04', t('mgVolume'), volumeText, 'mg-volume') +
-                '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgWizard')) + '</button></section>' + requirements;
+            else if (!route) body = '<p class="lf-note">' + e(t('mgNoRoute')) + '</p>' +
+                '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + audience + results + info;
+            else body = '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p>' +
+                panel(t('mgPrimaryRoute'),
+                    row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled')) +
+                    row(t('mgSourcesEntry'), t('mgSourcesHint'), 'repeat', 'mg-route', false, sourceText) +
+                    row(t('mgRetention'), t('mgRetentionHint'), 'activity', 'mg-retention', false, durationText) +
+                    timeline +
+                    row(t('mgVolume'), t('mgVolumeHint'), 'grid', 'mg-volume', false, volumeText)) +
+                audience + results + info;
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
@@ -202,7 +225,7 @@
         return routes.find(item => item.route_priority) || routes.find(item => item.status === 'active' || item.contracts_enabled) || routes[0];
     }
 
-    for (const [action, step] of [['mg-route', 1], ['mg-retention', 2], ['mg-scenario', 3], ['mg-volume', 4], ['mg-contract-route', 4]]) {
+    for (const [action, step] of [['mg-route', 1], ['mg-geo', 'geo'], ['mg-retention', 2], ['mg-scenario', 3], ['mg-volume', 4], ['mg-contract-route', 4]]) {
         settingActions[action] = id => {
             const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
             const route = mainRoute(project);
@@ -211,6 +234,11 @@
         };
     }
 
+    settingActions['mg-route-status'] = id => {
+        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        const route = mainRoute(project);
+        if (route) window.LiveCampaigns?.ownerCampaignAction(id, Number(route.id), 'status');
+    };
     settingActions['mg-wizard'] = id => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
         const route = mainRoute(project);
