@@ -113,13 +113,13 @@
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
-            body = bridge ? fields([[t('mgChannel'), openState(bridge.status === 'active')],
+            body = bridge ? '<section class="lf-bridge-card">' + fields([[t('mgChannel'), openState(bridge.status === 'active')],
                 [t('mgSlots'), capacity == null || occupied == null ? null : number(occupied) + ' / ' + number(capacity)],
                 [t('mgFreeSlots'), bridge.free_available == null ? null : number(bridge.free_available)],
                 [t('mgDuration'), '14 ' + t('mgDays')],
                 [t('mgCheckpoints'), bridge.control_days?.map(day => 'D' + day).join(' · ')],
                 [t('mgOverlimit'), bridge.overlimit_cost == null ? null : number(bridge.overlimit_cost) + ' BUST'],
-                [t('mgReports'), bridge.additional_reports?.length]], e) +
+                [t('mgReports'), bridge.additional_reports?.length]], e) + '</section>' +
                 row(t('lcStatusTitle'), openState(bridge.status === 'active'), 'sliders', 'mg-bridge-status') +
                 (bridge.next_slot ? row(t('lcBuy', {n:bridge.next_slot,price:number(bridge.next_slot_price)}), '', 'wallet', 'mg-bridge-buy') : '') +
                 '<h4>' + e(t('lcControlTitle')) + '</h4><div class="lf-bridge-days">' +

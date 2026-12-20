@@ -87,5 +87,7 @@
 .lf-mg-details summary::-webkit-details-marker { display:none; }
 .lf-mg-details .lf-chev { transition:transform 120ms ease-out; }
 .lf-mg-details[open] .lf-chev { transform:rotate(180deg); }
-.lf-quiet { padding-bottom:4px; }
+.lf-quiet, .lf-bridge-card { padding-bottom:4px; }
+.lf-bridge-card { margin:0 0 14px; padding:14px; border-radius:16px; background:var(--lf-surface, #1d2027); }
+.lf-bridge-card .lf-mg-values div:last-child { border-bottom:0; }
 .lf-quiet .lf-row { min-height:48px; }
