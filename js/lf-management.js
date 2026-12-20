@@ -115,7 +115,7 @@
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;
             body = bridge ? fields([[t('mgChannel'), openState(bridge.status === 'active')],
                 [t('mgSlots'), capacity == null || occupied == null ? null : number(occupied) + ' / ' + number(capacity)],
-                [t('mgFreeSlots'), capacity == null || occupied == null ? null : number(Math.max(0, capacity - occupied))],
+                [t('mgFreeSlots'), bridge.free_available == null ? null : number(bridge.free_available)],
                 [t('mgDuration'), '14 ' + t('mgDays')],
                 [t('mgCheckpoints'), bridge.control_days?.map(day => 'D' + day).join(' · ')],
                 [t('mgOverlimit'), bridge.overlimit_cost == null ? null : number(bridge.overlimit_cost) + ' BUST'],
