@@ -86,6 +86,24 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   assert.equal(await canvas.locator('.bp-node').count(),4);
   assert.equal(await canvas.locator('.lc-community').count(),0);
   assert.equal(await canvas.locator('[data-lcw-field="preferredSource"]').count(),0);
+  const iconChecks = await page.evaluate(() => {
+   const draft = LiveCampaignDraft.create({id:42,name:'Test'});
+   const results = [];
+   for (const [name, icon] of [['<img src=x onerror=alert(1)>','rocket'],['','rocket'],['','missing'],['Safe name',null]]) {
+    draft.name = name; draft.icon = icon;
+    const host = document.createElement('div');
+    host.innerHTML = LiveCampaignWizardView.body(draft,0,{editing:true});
+    const node = host.querySelectorAll('.bp-node')[3];
+    results.push({text:node.textContent, svg:node.querySelectorAll('svg').length, image:node.querySelectorAll('img').length});
+   }
+   return results;
+  });
+  assert.ok(iconChecks[0].text.includes('<img src=x onerror=alert(1)>'));
+  assert.ok(iconChecks[0].svg > 0);
+  assert.equal(iconChecks[0].image, 0);
+  assert.ok(iconChecks[1].svg > 0);
+  assert.equal(iconChecks[2].svg, 0);
+  assert.ok(iconChecks[3].text.includes('Safe name'));
   await fit();await screenshot('blueprint_initial');
   await layer.locator('.lcw-learn-btn').click();
   await page.locator('#live-campaign-learning').waitFor();

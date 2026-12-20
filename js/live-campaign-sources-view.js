@@ -36,7 +36,7 @@
     }
     function webSettings(d){
         var brand=d.web.mode==='web_brand',query=brand?LiveCampaignDraft.brandQuery(d):d.web.query,view=LiveCampaignWizardView;
-        return view.section('🌐 '+e(t('bpWebTitle')),view.segGroup(t('bpWebTitle'),[view.seg('webMode','web_brand',t('bpWebBrand')+' · '+t('bpFree'),brand),view.seg('webMode','web_custom',t('bpWebCustom')+' · '+t('bpPerInstall',{n:n(.15)}),!brand)])+
+        return view.section('🌐 '+e(t('bpWebTitle')),view.segGroup(t('bpWebTitle'),[view.seg('webMode','web_brand',t('bpWebBrand')+' · '+t('bpFree'),brand),view.seg('webMode','web_custom',t('bpWebCustom')+' · '+t('bpPerInstall',{n:n(.15,2)}),!brand)])+
             '<label class="gtw-label" for="lcw-web-query">'+e(t('lcwBrowserQuery'))+'</label><div class="gtw-input-wrapper"><input class="gtw-input" id="lcw-web-query" maxlength="200" data-lcw-input="webQuery" value="'+e(query)+'"'+(brand?' readonly':'')+'></div>'+
             '<button type="button" class="bp-link-btn" data-lcw-action="web-search">'+e(t('growthCopyOpen'))+'</button>'+(brand?'':screenshot('web',d.web.screenshot)),'',' data-bp-web');
     }
