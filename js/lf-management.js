@@ -67,11 +67,39 @@
             const duration = retention.min_days && retention.max_days ?
                 retention.min_days + '–' + retention.max_days + ' ' + t('mgDays') : '';
             const scenario = definition.activity || {};
+            const preferredDays = definition.preferred_track?.days || retention.days;
+            const count = preferredDays && retention.checkpoint_mode &&
+                ['count','interval'].includes(retention.checkpoint_mode) ?
+                window.LiveCampaignDraft?.checkpoints(preferredDays, retention.checkpoint_count,
+                    retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null)?.length :
+                retention.checkpoints?.length;
+            const routeDuration = [duration, preferredDays ? t('mgPreferredDays', {n:preferredDays}) : '',
+                count ? t('mgReportCount', {n:count}) : ''].filter(Boolean).join(' · ');
+            const volume = definition.volume || {};
+            const limit = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ?
+                number(volume.totalInstalls) : null;
+            const volumeText = limit && route.confirmed_installs != null ?
+                number(route.confirmed_installs) + ' / ' + limit : '';
+            const scenarioText = scenario.enabled && Array.isArray(scenario.steps) ?
+                t('mgScenarioSteps', {n:scenario.steps.length}) : t(scenario.enabled ? 'mgEnabled' : 'mgDisabled');
+            let timeline = '';
+            if (route && preferredDays && count && window.LiveCampaignWizardView && window.LiveCampaignDraft) {
+                const checkpoints = ['count','interval'].includes(retention.checkpoint_mode) ?
+                    window.LiveCampaignDraft.checkpoints(preferredDays, retention.checkpoint_count,
+                        retention.checkpoint_mode === 'interval' ? retention.checkpoint_interval : null) : retention.checkpoints;
+                if (Array.isArray(checkpoints) && checkpoints.length >= 2) {
+                    timeline = window.LiveCampaignWizardView.timeline({
+                        appId:Number(project.id || project.app_id),
+                        retention:{...retention, days:preferredDays, checkpoints},
+                        activity:scenario
+                    }, true);
+                }
+            }
             body = '<p>' + e(t('mgTermsNewOnly')) + '</p>' +
                 row(t('mgSourcesGeo'), sources.map(source => sourceLabels[source] || source).join(' · '), 'repeat', 'mg-route') +
-                row(t('mgRetention'), duration, 'activity', 'mg-retention', !route) +
-                row(t('mgScenario'), route ? t(scenario.enabled ? 'mgEnabled' : 'mgDisabled') : '', 'chart', 'mg-scenario', !route) +
-                row(t('mgVolume'), '', 'grid', 'mg-volume', !route) +
+                row(t('mgRetention'), routeDuration, 'activity', 'mg-retention', !route) + timeline +
+                row(t('mgScenario'), route ? scenarioText : '', 'chart', 'mg-scenario', !route) +
+                row(t('mgVolume'), volumeText, 'grid', 'mg-volume', !route) +
                 row(t('mgWizard'), '', 'sliders', 'mg-wizard') +
                 '<h4>' + e(t('mgRequirements')) + '</h4>' +
                 row(t('pcParamsLanguage'), project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage'), 'message', 'mg-language') +
