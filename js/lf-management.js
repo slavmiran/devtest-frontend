@@ -117,22 +117,24 @@
                 row(t('pcParamsAndroid'), t('mgAndroidHint'), 'phone', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : '') +
                 row(t('lseBrandFilter'), t('mgBrandsHint'), 'shield', 'mg-brands'));
             const results = panel(t('mgGroupResults'),
-                row(t('pfModule'), t('mgImpressionHint'), 'activity', 'mg-feedback') +
-                row(t('pcParamsBoost'), t('mgReportsHint'), 'tasks', 'mg-reports') +
-                (route ? row(t('mgScenario'), t('mgScenarioHint'), 'chart', 'mg-scenario', false, scenarioText) : ''));
+                (route ? row(t('mgScenario'), t('mgScenarioHint'), 'chart', 'mg-scenario', false, scenarioText) : '') +
+                row(t('pfModule'), t('mgImpressionHint'), '', 'mg-feedback') +
+                row(t('pcParamsBoost'), t('mgReportsHint'), '', 'mg-reports'));
             const info = panel(t('mgGroupParticipant'),
-                row(t('pcParamsInstructions'), t('mgCommentHint'), 'message', 'mg-instructions'));
+                row(t('pcParamsInstructions'), t('mgCommentHint'), '', 'mg-instructions'));
+            const preview = route && timeline ? '<section class="lf-panel"><h4>' + e(t('mgGroupPreview')) + '</h4><div><details class="lf-schedule"><summary><span><strong>' +
+                e(t('mgSchedule')) + '</strong><small>' + e(durationText) + '</small></span></summary>' + timeline +
+                '<p class="lf-note">' + e(t('mgPreviewNote')) + '</p></details></div></section>' : '';
             if (!loaded) body = '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
             else if (!route) body = '<p class="lf-note">' + e(t('mgNoRoute')) + '</p>' +
-                '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + audience + results + info;
+                '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + results + info + audience;
             else body = '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p>' +
                 panel(t('mgPrimaryRoute'),
                     row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled')) +
                     row(t('mgSourcesEntry'), t('mgSourcesHint'), 'repeat', 'mg-route', false, sourceText) +
                     row(t('mgRetention'), t('mgRetentionHint'), 'activity', 'mg-retention', false, durationText) +
-                    timeline +
-                    row(t('mgVolume'), t('mgVolumeHint'), 'grid', 'mg-volume', false, volumeText)) +
-                audience + results + info;
+                    row(t('mgVolume'), t('mgVolumeHint'), '', 'mg-volume', false, volumeText)) +
+                results + info + audience + preview;
         }
         if (section === 'bridge') {
             const capacity = bridge?.total_slots, occupied = bridge?.free_occupied;

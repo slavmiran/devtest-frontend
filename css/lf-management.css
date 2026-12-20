@@ -68,7 +68,17 @@
 .lf-route-step b { font:600 12px/16px "Source Code Pro",monospace; color:var(--lf-accent,#4d8eff); padding-top:2px; }
 .lf-route-step strong { display:block; font:600 15px/20px Commissioner,sans-serif; }
 .lf-route-step small { display:block; color:var(--lf-muted); font:400 13px/18px Commissioner,sans-serif; overflow-wrap:anywhere; }
-.lf-route-timeline { padding:4px 0 8px 36px; }
+.lf-route-timeline { padding:8px 0 4px; overflow:auto; }
+.lf-schedule summary { display:flex; align-items:center; min-height:52px; padding:10px 12px; cursor:pointer; list-style:none; }
+.lf-schedule summary::-webkit-details-marker { display:none; }
+.lf-schedule summary strong { display:block; font:600 14px/20px Commissioner,sans-serif; }
+.lf-schedule summary small, .lf-schedule .lf-note { display:block; color:var(--lf-muted); font:400 12px/16px Commissioner,sans-serif; }
+.lf-schedule .lf-route-timeline { padding:0 12px 12px; }
+.lf-picker-list { display:grid; max-height:60dvh; overflow:auto; }
+.lf-picker-list button { display:flex; gap:10px; align-items:center; width:100%; min-height:52px; padding:8px 14px; border:0; background:transparent; color:inherit; text-align:start; }
+.lf-picker-list button[aria-current=true] { background:color-mix(in srgb, var(--lf-accent,#4d8eff) 16%, transparent); }
+.lf-project-picker .lm-sheet { width:min(100%,440px); margin:auto auto 0; border-radius:16px 16px 0 0; background:#1b2734; color:#e7edf3; }
+.lf-project-picker input { width:calc(100% - 28px); margin:8px 14px; min-height:40px; border-radius:10px; border:1px solid #415669; background:#172431; color:inherit; padding:8px 10px; }
 .lf-route-cta {
   width:100%; min-height:44px; margin:8px 0 6px; border:0; border-radius:12px;
   background:#243044; color:var(--lf-accent,#4d8eff); font:600 14px/20px Commissioner,sans-serif; cursor:pointer;

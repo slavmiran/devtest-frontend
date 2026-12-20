@@ -59,7 +59,8 @@
 .lf-picker { display:flex;align-items:center;gap:4px;position:relative;width:fit-content;max-width:100%; }
 .lf-picker>span,.lf-title>strong { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .lf-picker select { position:absolute;inset:0;width:100%;opacity:0;cursor:pointer; }
-.lf-picker:focus-within { outline:2px solid var(--lf-accent);border-radius:4px; }
+.lf-picker:focus { outline:none; }
+.lf-picker:focus-visible { outline:2px solid var(--lf-accent);border-radius:4px; }
 .lf-space small { display:block;color:var(--lf-muted);font-size:12px; }
 .lf-space .lf-status { color:var(--lf-muted);margin-top:3px; }
 .lf-kpis { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:16px 0;border-bottom:1px solid var(--lf-line); }

@@ -155,10 +155,12 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.locator('[data-lf-action="continue"]').click();
         await page.locator('[data-lf-action="hide"]').waitFor();
         await shot('05-new');
-        await page.locator('[data-lf-switch]').selectOption('71');
+        await page.locator('[data-lf-action="switch-project"]').click();
+        await page.locator('[data-lf-pick="71"]').click();
         await page.locator('.lf-graph').waitFor();
         assert.match(await page.locator('.lf-kpis').innerText(),/742/);
-        await page.locator('[data-lf-switch]').selectOption('72');
+        await page.locator('[data-lf-action="switch-project"]').click();
+        await page.locator('[data-lf-pick="72"]').click();
         assert.equal(await page.locator('.lf-graph').count(),0);
         await page.locator('[data-lf-action="settings"]').click();
         await page.locator('.lf-settings [data-lf-action="intro"]').click();

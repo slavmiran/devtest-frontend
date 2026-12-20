@@ -42,7 +42,8 @@
         var view=LiveCampaignWizardView,body=s.layer.querySelector('.lcw-scroll');
         var drawer=s.layer.querySelector('.bp-sheet'),page=s.layer.querySelector('.lcw-page');
         drawer.hidden=s.step===0;
-        page.inert=s.step!==0;
+        page.hidden=!!s.direct;
+        page.inert=s.step!==0||!!s.direct;
         drawer.querySelector('h2').textContent=view.title(s.step);
         drawer.querySelector('[data-bp-progress]').innerHTML=s.step===0||s.direct?'':view.progress(s.step);
         drawer.querySelector('footer').innerHTML=s.step===0?'':view.footer(s.draft,s.step,false,s.context);
@@ -115,6 +116,7 @@
             candidate.focus({preventScroll:true});
             if(typeof start==='number'&&candidate.setSelectionRange&&candidate.type!=='number')candidate.setSelectionRange(start,end);
         }
+        if(s.direct&&!s.settled){s.settled=true;s.initial=fingerprint(s.draft);}
     }
     async function readData(s,kind){
         if(s.context[kind+'Loading'])return;
@@ -209,7 +211,7 @@
     async function click(event){
         var s=session;if(!s)return;if(!accessible(s)){event.preventDefault();dispose(s);return;}
         if(LiveProjectControl.toggleDisclosure(event))return;
-        if(event.target.matches('.bp-sheet')){finishSheet(s);return;}
+        if(event.target.matches('.bp-sheet')){if(s.direct)return close();finishSheet(s);return;}
         var button=event.target.closest('button');if(!button || button.disabled)return;event.stopPropagation();if(s.confirming||s.saving)return;
         var action=button.dataset.lcwAction,field=button.dataset.lcwField,id=button.dataset.keyword;if(window.LiveScenarioEditor&&LiveScenarioEditor.click(s.draft.activity,button,s.media)){s.edited=true;render(s,false);return;}
         if(button.hasAttribute('data-ct-enable')){s.draft.contracts.enabled=!s.draft.contracts.enabled;s.edited=true;render(s,false);return;}
@@ -225,6 +227,7 @@
         if(action==='geo-community'){ShowcaseGeo.openCommunityList();return;}
         if(action==='geo-retry'){readGeo(s,true);return;}
         if(action==='close')return close();if(action==='back')return back();
+        if(action==='done'&&s.direct&&button.classList.contains('bp-sheet-close'))return close();
         if(action==='wallet'){if(window.ReviewCredits)ReviewCredits.openBalance().finally(function(){if(accessible(s))shell(s);});return;}
         if(action==='estimate'){s.estimateOpen=!s.estimateOpen;shell(s);s.layer.querySelector('[data-lcw-action="estimate"]').focus();return;}
         if(action==='step'||action==='next')return showSheet(s,['feedback','geo'].includes(button.dataset.step)?button.dataset.step:Number(button.dataset.step));
@@ -298,7 +301,8 @@
                 try{await LiveMarketUI.api('/live-campaigns/'+campaignId+'/priority','PATCH',{enabled:wantPriority});}
                 catch(_){priorityFailed=true;}
             }
-            dispose(s);window.dispatchEvent(new CustomEvent('live-campaigns:refresh',{detail:{appId:appId,campaignId:campaignId,reveal:true}}));toast(priorityFailed?'bpPriorityError':edited?'lceSaved':status==='paused'?'lcgCreatedPaused':'lcgCreated');
+            var direct=!!s.direct;
+            dispose(s);window.dispatchEvent(new CustomEvent('live-campaigns:refresh',{detail:{appId:appId,campaignId:campaignId,reveal:!direct}}));toast(priorityFailed?'bpPriorityError':edited?'lceSaved':status==='paused'?'lcgCreatedPaused':'lcgCreated');
         }catch(error){if(accessible(s)){var code={active_campaign_limit:'lcgLimitReached',invalid_campaign_image:'lcwInvalidImage',campaign_conflict:'lceConflict',campaign_source_locked:'lceSourceLocked',campaign_volume_below_confirmed:'lceVolumeLow',last_active_keyword:'lcgLastKey'}[error.message]||'lcgSaveFailed';s.context.saveError=text(code);toast(code);if(error.message==='active_campaign_limit'&&!s.editing){s.quickStatus='paused';s.createAttempt=null;}readData(s,'campaigns');}}
         finally{if(accessible(s)){s.saving=false;s.context.saving=false;render(s,false);}}
     }

@@ -84,7 +84,7 @@
         const switched = mode === 'switch';
         return '<button type="button" class="lf-row' + (switched ? ' is-switch' : '') + '" data-lf-action="' + action + '"' +
             (disabled ? ' disabled' : '') + (switched ? ' aria-pressed="' + (value ? 'true' : 'false') + '"' : '') + '>' +
-            icon(glyph) + '<span class="lf-row-copy"><strong>' + e(title) + '</strong>' +
+            (glyph ? icon(glyph) : '') + '<span class="lf-row-copy"><strong>' + e(title) + '</strong>' +
             (description ? '<small>' + e(description) + '</small>' : '') +
             (disabled ? '<small>' + e(t('lfUnavailable')) + '</small>' : '') + '</span>' +
             (switched ? '<i class="lf-switch' + (value ? ' is-on' : '') + '" aria-hidden="true"></i>' :
@@ -195,8 +195,6 @@
     }
     function projectHeader(project) {
         const projects = live();
-        const options = projects.map(p => '<option value="' + idOf(p) + '"' +
-            (idOf(p) === selected.id ? ' selected' : '') + '>' + e(nameOf(p)) + '</option>').join('');
         const status = window.LiveProjectControl?.status(project,project.live_pace,project.live_campaign_rows);
         const visibility = window.getProjectVisibilityMeta?.(project);
         const pinned = cardOf(selected.id)?.querySelector('[data-pp-pin][aria-pressed="true"]');
@@ -207,8 +205,7 @@
         const nested = !!(selected.management || selected.settings || selected.legacy || selected.welcome);
         return '<header class="lf-project-head">' + (nested ? '<button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button>' : '') + '<span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
-            (projects.length > 1 ? '<label class="lf-picker"><span>' + e(nameOf(project)) + '</span>' + icon('down') +
-                '<select data-lf-switch aria-label="' + e(t('lfSwitch')) + '">' + options + '</select></label>' :
+            (projects.length > 1 ? '<button type="button" class="lf-picker" data-lf-action="switch-project" aria-haspopup="dialog"><span>' + e(nameOf(project)) + '</span>' + icon('down') + '</button>' :
                 '<strong>' + e(nameOf(project)) + '</strong>') +
             '<small>LIVE · Google Play</small><small class="lf-status' + tone + '" data-lf-status>' + e(statusText(project)) + '</small></div>' +
             '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + icon('settings') + (pinned ? '<span class="lf-header-pin" role="img" aria-label="' + e(t('ppUnpin')) + '">' +
@@ -364,6 +361,7 @@
         const action = button.dataset.lfAction;
         const id = selected.id;
         if (action === 'back') back();
+        else if (action === 'switch-project') openProjectPicker();
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
         else if (action?.startsWith('mg-')) window.LFManagement?.act(action, id, button, event, cardOf(id));
         else if (window.LFManagement?.sections.has(action)) {
@@ -436,6 +434,35 @@
         save(); paint();
         window.scrollTo(0,0);
         shell.querySelector('[data-lf-tab="overview"]')?.focus({preventScroll:true});
+    }
+    function openProjectPicker() {
+        if (!selected) return;
+        const projects = live();
+        const layer = document.createElement('div');
+        layer.className = 'modal-overlay active lf-project-picker';
+        layer.innerHTML = '<section class="project-instructions-sheet lm-sheet" role="dialog" aria-modal="true" aria-label="' + e(t('lfSwitch')) + '">' +
+            '<header class="lm-sheet-header"><h2>' + e(t('lfSwitch')) + '</h2><button type="button" data-lf-picker-close aria-label="' + e(t('lmClose')) + '">×</button></header>' +
+            (projects.length > 6 ? '<input type="search" data-lf-picker-search placeholder="' + e(t('mkSearch')) + '">' : '') +
+            '<div class="lf-picker-list">' + projects.map(project => '<button type="button" data-lf-pick="' + idOf(project) + '"' +
+                (idOf(project) === selected.id ? ' aria-current="true"' : '') + '>' + avatar(project) +
+                '<span><strong class="notranslate">' + e(nameOf(project)) + '</strong><small>LIVE</small></span></button>').join('') + '</div></section>';
+        document.body.appendChild(layer);
+        const close = () => layer.remove();
+        layer.addEventListener('click', event => {
+            if (event.target === layer || event.target.closest('[data-lf-picker-close]')) { close(); return; }
+            const pick = event.target.closest('[data-lf-pick]');
+            if (!pick) return;
+            const next = Number(pick.dataset.lfPick);
+            close();
+            if (next !== selected?.id) open(next);
+        });
+        layer.querySelector('[data-lf-picker-search]')?.addEventListener('input', event => {
+            const query = event.target.value.trim().toLowerCase();
+            layer.querySelectorAll('[data-lf-pick]').forEach(button => {
+                button.hidden = query && !button.textContent.toLowerCase().includes(query);
+            });
+        });
+        layer.querySelector('[data-lf-picker-close]').focus({preventScroll:true});
     }
     function changed(event) {
         if (event.target.matches('[data-lf-switch]')) open(event.target.value);
