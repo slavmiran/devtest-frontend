@@ -77,7 +77,8 @@
 .lf-picker-list { display:grid; max-height:60dvh; overflow:auto; }
 .lf-picker-list button { display:flex; gap:10px; align-items:center; width:100%; min-height:52px; padding:8px 14px; border:0; background:transparent; color:inherit; text-align:start; }
 .lf-picker-list button[aria-current=true] { background:color-mix(in srgb, var(--lf-accent,#4d8eff) 16%, transparent); }
-.lf-project-picker .lm-sheet { width:min(100%,440px); margin:auto auto 0; border-radius:16px 16px 0 0; background:#1b2734; color:#e7edf3; }
+.lf-project-picker.project-instructions-overlay { align-items:flex-end; }
+.lf-project-picker .project-instructions-sheet { width:min(100%,440px); margin:0 auto; border-radius:16px 16px 0 0; background:#1b2734; color:#e7edf3; transform:translateY(0); }
 .lf-project-picker input { width:calc(100% - 28px); margin:8px 14px; min-height:40px; border-radius:10px; border:1px solid #415669; background:#172431; color:inherit; padding:8px 10px; }
 .lf-route-cta {
   width:100%; min-height:44px; margin:8px 0 6px; border:0; border-radius:12px;

@@ -377,7 +377,7 @@
         const action = button.dataset.lfAction;
         const id = selected.id;
         if (action === 'back') back();
-        else if (action === 'switch-project') openProjectPicker();
+        else if (action === 'switch-project') { event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
         else if (action?.startsWith('mg-')) window.LFManagement?.act(action, id, button, event, cardOf(id));
         else if (window.LFManagement?.sections.has(action)) {
@@ -455,7 +455,8 @@
         if (!selected) return;
         const projects = live();
         const layer = document.createElement('div');
-        layer.className = 'modal-overlay active lf-project-picker';
+        layer.className = 'modal-overlay active project-instructions-overlay lf-project-picker';
+        layer.style.zIndex = '12000';
         layer.innerHTML = '<section class="project-instructions-sheet lm-sheet" role="dialog" aria-modal="true" aria-label="' + e(t('lfSwitch')) + '">' +
             '<header class="lm-sheet-header"><h2>' + e(t('lfSwitch')) + '</h2><button type="button" data-lf-picker-close aria-label="' + e(t('lmClose')) + '">×</button></header>' +
             (projects.length > 6 ? '<input type="search" data-lf-picker-search placeholder="' + e(t('mkSearch')) + '">' : '') +
