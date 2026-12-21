@@ -136,10 +136,11 @@
         const minRel = Number(project.min_reliability || 0);
         const relText = minRel > 0 ? minRel + '%+' : t('mgNoThreshold');
         const issue = routeIssue(route, t);
+        const routeActive = !!(route && route.status === 'active');
         const readinessBadge = route
-            ? '<span class="lf-readiness' + (issue ? ' is-warn' : '') + '">' +
-                (issue ? '<i class="lf-attention-dot" aria-hidden="true"></i>' : '') +
-                e(issue || t('mgReady')) + '</span>'
+            ? '<span class="lf-readiness' + (!routeActive ? ' is-paused' : issue ? ' is-warn' : '') + '">' +
+                (routeActive && issue ? '<i class="lf-attention-dot" aria-hidden="true"></i>' : '') +
+                e(!routeActive ? t('mgMutualPausedBadge') : (issue || t('mgReady'))) + '</span>'
             : '';
 
         let timeline = '';
@@ -156,10 +157,13 @@
             row(t('pfModule'), t('mgImpressionHint'), 'star', 'mg-feedback', false, impText, '', impSettings && impSettings.mode !== 'off' ? 'active' : 'muted') +
             row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports', false, '', '', 'muted'));
 
+        const langDisplay = window.LFManagementEditors?.languageLabel
+            ? window.LFManagementEditors.languageLabel(project.target_lang, t)
+            : (project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage'));
         const info = panel(e(t('mgGroupParticipant')),
             row(t('mgOwnerComment'), t('mgOwnerCommentHint'), 'message', 'mg-comment', false, t(hasComment ? 'mgEnabled' : 'mgDisabled'), '', hasComment ? 'active' : 'muted') +
             row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, accessValue, '', hasAccessData && accessEnabled ? 'active' : 'muted') +
-            row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage')));
+            row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, langDisplay, '', project.target_lang && project.target_lang !== 'ALL' ? 'active' : 'muted'));
 
         const audience = panel(e(t('mgGroupAudience')),
             (route ? row(t('mgGeography'), '', '', 'mg-geo', false, geo) : '') +
@@ -186,13 +190,17 @@
         if (!loaded) return '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
         if (!route) return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p><p class="lf-note">' + e(t('mgNoRoute')) + '</p>' +
             '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + results + info + audience;
+        const routePanel = '<section class="lf-panel' + (routeActive ? '' : ' is-route-paused') + '">' +
+            '<div class="lf-mg-ghead"><span>' + e(t('mgPrimaryRoute')) + '</span>' + readinessBadge + '</div>' +
+            '<div class="lf-panel-body">' +
+            row(t('mgMutualChannel'), t(routeActive ? 'mgMutualHint' : 'mgMutualPausedHint'), 'repeat', 'mg-route-status', false, routeActive, 'switch', routeActive ? 'active' : 'muted') +
+            (!routeActive ? '<p class="lf-route-paused-note">' + e(t('mgMutualPausedBanner')) + '</p>' : '') +
+            row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText, '', !routeActive ? 'muted' : issue ? 'warn' : 'active') +
+            row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText, '', routeActive ? '' : 'muted') +
+            row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText, '', routeActive ? '' : 'muted') +
+            '</div></section>';
         return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p>' +
-            panel(e(t('mgPrimaryRoute')),
-                row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, route.status === 'active', 'switch', route.status === 'active' ? 'active' : 'muted') +
-                row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText, '', issue ? 'warn' : 'active') +
-                row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText) +
-                row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText),
-                readinessBadge) +
+            routePanel +
             results + info + audience + preview +
             '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p>';
     }
@@ -363,10 +371,16 @@
         };
     }
 
-    settingActions['mg-route-status'] = id => {
+    settingActions['mg-route-status'] = async (id, button) => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
         const route = mainRoute(project);
-        if (route) window.LiveCampaigns?.ownerCampaignAction(id, Number(route.id), 'status');
+        if (!route) return;
+        if (button) button.disabled = true;
+        try {
+            await window.LiveCampaigns?.ownerCampaignAction(id, Number(route.id), 'toggle-status', button);
+        } finally {
+            if (button && button.isConnected) button.disabled = false;
+        }
     };
     settingActions['mg-wizard'] = id => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
@@ -374,7 +388,12 @@
         if (route) window.LiveCampaignWizard?.edit(id, route);
         else if (project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
     };
-    for (const [action, method] of [['mg-language','openLanguage'], ['mg-android','openAndroid'], ['mg-reports','openBoost']]) {
+    settingActions['mg-language'] = (id, button, event) => {
+        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        if (project && window.LFManagementEditors?.openLanguage) return window.LFManagementEditors.openLanguage(project);
+        return window.ProjectParameters?.openLanguage('campaign-' + id + '-0', event);
+    };
+    for (const [action, method] of [['mg-android','openAndroid'], ['mg-reports','openBoost']]) {
         settingActions[action] = (id, button, event) => window.ProjectParameters?.[method]('campaign-' + id + '-0', event);
     }
     settingActions['mg-comment'] = id => {

@@ -57,40 +57,66 @@
         var day = Math.min(maxDay,current.day || Math.max(2, maxDay - 4));
         var jitter = Number(current.jitter_days) || 0;
         var bonusVal = Number(current.bonus) || 0;
+        var modeList = inherit ? ['inherit'].concat(modes) : ['off','voluntary'];
+        var dayPct = maxDay > 2 ? Math.round((day - 2) * 1000 / (maxDay - 2)) / 10 : 100;
         var commentSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H8l-5 4Z"/><path d="M7 9h10M7 13h6"/></svg>';
-        var criteriaCard = '<div class="pf-criteria-card"><h4>' + e(t('pfCriteriaTitle')) + '</h4>' +
+        var modeGroup = '<div class="rt-group">' +
+            '<div class="rt-group-head"><span>' + e(t('pfGroupMode')) + '</span></div>' +
+            '<div class="rt-card">' +
+            '<select data-pf-field="mode" hidden>' + modeList.map(function (mode) {
+                return '<option value="' + mode + '"' + (mode === current.mode ? ' selected' : '') + '>' + e(t('pfMode_' + mode)) + '</option>';
+            }).join('') + '</select>' +
+            '<div class="rt-seg" role="group" aria-label="' + e(t('pfMode')) + '">' + modeList.map(function (mode) {
+                return '<button type="button" class="rt-seg-btn" data-pf-mode-pick="' + mode + '" aria-pressed="' + (mode === current.mode) + '">' + e(t('pfModeShort_' + mode)) + '</button>';
+            }).join('') + '</div>' +
+            '<small class="rt-hint" data-pf-mode-hint>' + e(t('pfModeDesc_' + current.mode)) + '</small>' +
+            '</div></div>';
+        var criteriaGroup = '<div class="rt-group">' +
+            '<div class="rt-group-head"><span>' + e(t('pfGroupCriteria')) + '</span></div>' +
+            '<div class="rt-card pf-criteria-card">' +
             '<div class="pf-criteria-stars">' + criteria.map(function (k) {
                 return '<div><span>' + e(t(k)) + '</span><span class="pf-stars-glyph" aria-hidden="true">☆☆☆☆☆</span></div>';
             }).join('') + '</div>' +
-            '<div class="pf-criteria-comment">' + commentSvg + '<div><strong>' + e(t('pfCommentBoxTitle')) + '</strong><small>' + e(t('pfCommentBoxDesc')) + '</small></div></div></div>';
-        return '<div class="pf-config">' +
-            criteriaCard +
-            '<label>' + e(t('pfMode')) + '<select class="gtw-input" data-pf-field="mode">' +
-            (inherit ? ['inherit'].concat(modes) : ['off','voluntary']).map(function (mode) {
-                return '<option value="' + mode + '"' + (mode === current.mode ? ' selected' : '') + '>' + e(t('pfMode_' + mode)) + '</option>';
-            }).join('') + '</select></label>' +
-            '<div data-pf-open-fields' + (modes.indexOf(current.mode) > 0 ? '' : ' hidden') + '>' +
-            '<label class="pf-inline"><input type="checkbox" data-pf-field="custom"' + (current.day ? ' checked' : '') + '> ' +
-            e(t('pfCustomDay')) + '</label>' +
-            '<label data-pf-day-box' + (current.day ? '' : ' hidden') + '>' + e(t('pfOpeningDay')) +
-            '<output data-pf-day-output>D' + day + '</output><input type="range" data-pf-field="day" min="2" max="' + maxDay +
-            '" value="' + day + '"></label>' +
-            '<p class="pf-muted">' + e(t('bpBeforeFinish')) + '</p>' +
-            '<label>' + e(t('bpJitter')) + '<select class="gtw-input" data-pf-field="jitter">' + [0,1,2,3].map(function (days) {
-                return '<option value="'+days+'"'+(days===jitter?' selected':'')+'>'+(days?'±'+days+' '+(window.lang==='en'?'d':'дн.'):t('lseJitterNone'))+'</option>';
-            }).join('') + '</select></label><p class="pf-muted" data-pf-window data-pf-generic="'+(!inherit)+'"'+(!inherit&&!current.day?' hidden':'')+'>' + e(t('bpFeedbackWindow', {
-                min:Math.max(2, day-jitter),max:Math.min(maxDay,day+jitter)
-            })) + ' · ' + e(t('bpJitterHelp')) + '</p>' +
-            '<div data-pf-bonus-box' + (current.mode === 'voluntary' ? '' : ' hidden') + '>' +
-            '<label>' + e(t('pfBonus')) + '</label>' +
-            '<div class="pf-bonus-stepper"><button type="button" data-pf-bonus-step="-5" aria-label="−5">−</button>' +
+            '<div class="pf-criteria-comment">' + commentSvg + '<div><strong>' + e(t('pfCommentBoxTitle')) + '</strong><small>' + e(t('pfCommentBoxDesc')) + '</small></div></div>' +
+            '</div></div>';
+        var scheduleGroup = '<div class="rt-group" data-pf-open-fields' + (modes.indexOf(current.mode) > 0 ? '' : ' hidden') + '>' +
+            '<div class="rt-group-head"><span>' + e(t('pfGroupSchedule')) + '</span><b data-pf-day-badge>' + (current.day ? 'D' + day : e(t('pfAutoDayShort'))) + '</b></div>' +
+            '<div class="rt-card">' +
+            '<label class="pf-switch-row"><span><strong>' + e(t('pfCustomDay')) + '</strong><small>' + e(t('bpBeforeFinish')) + '</small></span>' +
+            '<input type="checkbox" class="pf-switch-input" data-pf-field="custom"' + (current.day ? ' checked' : '') + '>' +
+            '<span class="lf-switch" aria-hidden="true"></span></label>' +
+            '<div class="lcw-slider rt-slider pf-day-slider" data-pf-day-box' + (current.day ? '' : ' hidden') + '>' +
+            '<div class="lcw-slider-head"><span>' + e(t('pfOpeningDay')) + '</span><output data-pf-day-output>D' + day + '</output></div>' +
+            '<input type="range" class="lcw-range rt-range" data-pf-field="day" min="2" max="' + maxDay + '" value="' + day + '" style="--p:' + dayPct + '%">' +
+            '<div class="lcw-slider-scale" aria-hidden="true"><span>D2</span><span>D' + maxDay + '</span></div></div>' +
+            '<div class="rt-divider"></div>' +
+            '<div class="pf-jitter-block"><span class="pf-field-label">' + e(t('bpJitter')) + '</span>' +
+            '<select data-pf-field="jitter" hidden>' + [0,1,2,3].map(function (days) {
+                return '<option value="' + days + '"' + (days === jitter ? ' selected' : '') + '>' + days + '</option>';
+            }).join('') + '</select>' +
+            '<div class="lse-jitter-pills">' + [0,1,2,3].map(function (days) {
+                return '<button type="button" data-pf-jitter-pick="' + days + '" aria-pressed="' + (days === jitter) + '">' + (days ? '±' + days : e(t('lseJitterNone'))) + '</button>';
+            }).join('') + '</div>' +
+            '<small class="rt-hint" data-pf-window data-pf-generic="' + (!inherit) + '"' + (!inherit && !current.day ? ' hidden' : '') + '>' + e(t('bpFeedbackWindow', {
+                min: Math.max(2, day - jitter), max: Math.min(maxDay, day + jitter)
+            })) + ' · ' + e(t('bpJitterHelp')) + '</small></div>' +
+            '</div></div>';
+        var bonusGroup = '<div class="rt-group" data-pf-bonus-box' + (current.mode === 'voluntary' ? '' : ' hidden') + '>' +
+            '<div class="rt-group-head"><span>' + e(t('pfGroupBonus')) + '</span><b data-pf-bonus-badge>' + (bonusVal ? '+' + bonusVal + ' $BUST' : e(t('pfBonusZero'))) + '</b></div>' +
+            '<div class="rt-card">' +
+            '<div class="pf-bonus-row"><div class="pf-bonus-stepper">' +
+            '<button type="button" data-pf-bonus-step="-5" aria-label="−5">−</button>' +
             '<input type="number" inputmode="numeric" data-pf-field="bonus" min="0" max="300" value="' + bonusVal + '">' +
             '<button type="button" data-pf-bonus-step="5" aria-label="+5">+</button></div>' +
+            '<span class="pf-bonus-unit">$BUST</span></div>' +
             '<div class="pf-bonus-presets">' + [0,15,35,50,100].map(function (p) {
-                return '<button type="button" data-pf-bonus-preset="' + p + '" aria-pressed="' + (bonusVal===p) + '">' + (p?'+'+p:'0') + '</button>';
+                return '<button type="button" data-pf-bonus-preset="' + p + '" aria-pressed="' + (bonusVal === p) + '">' + (p ? '+' + p : '0') + '</button>';
             }).join('') + '</div>' +
-            '<small class="pf-muted">' + e(t('pfBonusStepperHint')) + '</small></div>' +
-            '<p data-pf-mirror-hint' + (current.mode === 'mutual' ? '' : ' hidden') + '>' + e(t('pfMirrorHint')) + '</p></div></div>';
+            '<small class="rt-hint">' + e(t('pfBonusStepperHint')) + '</small>' +
+            '</div></div>';
+        return '<div class="pf-config rt-view">' +
+            modeGroup + criteriaGroup + scheduleGroup + bonusGroup +
+            '<p class="rt-inline-note" data-pf-mirror-hint' + (current.mode === 'mutual' ? '' : ' hidden') + '>' + e(t('pfMirrorHint')) + '</p></div>';
     }
 
     function configValue(field) {
@@ -101,10 +127,25 @@
         var day = custom ? Number(knob.value) : Math.max(2, maxDay-4);
         var jitter = Number(root.querySelector('[data-pf-field="jitter"]').value);
         var bonus = root.querySelector('[data-pf-field="bonus"]');
+        var bonusNum = Math.max(0, Math.min(300, Number(bonus.value) || 0));
         root.querySelector('[data-pf-open-fields]').hidden = !['voluntary','mutual'].includes(selected);
         root.querySelector('[data-pf-bonus-box]').hidden = selected !== 'voluntary';
         root.querySelector('[data-pf-day-box]').hidden = !custom;
         root.querySelector('[data-pf-day-output]').textContent = 'D' + day;
+        var dayPct = maxDay > 2 ? Math.round((day - 2) * 1000 / (maxDay - 2)) / 10 : 100;
+        knob.style.setProperty('--p', dayPct + '%');
+        var dayBadge = root.querySelector('[data-pf-day-badge]');
+        if (dayBadge) dayBadge.textContent = custom ? 'D' + day : t('pfAutoDayShort');
+        var bonusBadge = root.querySelector('[data-pf-bonus-badge]');
+        if (bonusBadge) bonusBadge.textContent = bonusNum ? '+' + bonusNum + ' $BUST' : t('pfBonusZero');
+        var modeHint = root.querySelector('[data-pf-mode-hint]');
+        if (modeHint) modeHint.textContent = t('pfModeDesc_' + selected);
+        root.querySelectorAll('[data-pf-mode-pick]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b.dataset.pfModePick === selected));
+        });
+        root.querySelectorAll('[data-pf-jitter-pick]').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(Number(b.dataset.pfJitterPick) === jitter));
+        });
         var windowHint = root.querySelector('[data-pf-window]');
         windowHint.hidden = !custom && windowHint.dataset.pfGeneric==='true';
         windowHint.textContent = t('bpFeedbackWindow', {
@@ -112,7 +153,7 @@
         }) + ' · ' + t('bpJitterHelp');
         root.querySelector('[data-pf-mirror-hint]').hidden = selected !== 'mutual';
         if (selected === 'inherit') return null;
-        return {mode: selected, day: custom ? day : null, bonus: selected === 'voluntary' ? Number(bonus.value) : 0,
+        return {mode: selected, day: custom ? day : null, bonus: selected === 'voluntary' ? bonusNum : 0,
             ...(jitter && selected !== 'off' ? {jitter_days:jitter} : {})};
     }
 
@@ -152,6 +193,7 @@
     async function settings(app, routing) {
         var actor = U.auth();
         var layer = U.sheet(t(routing ? 'pfRoutes' : 'pfModule'), '<p>' + e(t('lmLoading')) + '</p>');
+        if (!routing) layer.querySelector('.lm-sheet')?.classList.add('lf-sheet-v5');
         var host = layer.querySelector('.lm-sheet-body');
         try {
             var result = await fetchSettings(app);
@@ -171,7 +213,7 @@
                 }).join('') + '<small class="pf-muted">' + e(t('pfTopicGeneral')) + ' ' + e(t('pfTopicPaste')) + '</small><label class="pf-inline"><input type="checkbox" name="profile_default"> '+
                 e(t('lcardProfileDefault'))+'</label><small class="pf-muted">'+e(t('lcardProfileHint'))+'</small>' :
                 configFields(result.impression, 60, false)) +
-                '<p class="lm-error" role="alert" data-pf-error></p><div class="pf-actions"><button class="lm-action lm-action-primary">' +
+                '<p class="lm-error" role="alert" data-pf-error></p><div class="pf-actions"><button class="' + (routing ? 'lm-action lm-action-primary' : 'lf-save-btn') + '">' +
                 e(t('pfSave')) + '</button>' + (routing && route.chat_id ? '<button type="button" class="lm-action" data-pf-disconnect>' +
                 e(t('pfDisconnect')) + '</button>' : '') + '</div></form>';
             var form = host.querySelector('form');
@@ -200,6 +242,20 @@
                 if (event.target.matches('[data-pf-topic]')) normalizeTopic(event.target, true);
             });
             form.addEventListener('click', function (event) {
+                var modeBtn = event.target.closest('[data-pf-mode-pick]');
+                if (modeBtn) {
+                    var modeSel = form.querySelector('[data-pf-field="mode"]');
+                    if (modeSel) { modeSel.value = modeBtn.dataset.pfModePick; configValue(modeSel); }
+                    try { (window.Telegram?.WebApp || window.tg)?.HapticFeedback?.selectionChanged?.(); } catch (_) {}
+                    return;
+                }
+                var jitBtn = event.target.closest('[data-pf-jitter-pick]');
+                if (jitBtn) {
+                    var jitSel = form.querySelector('[data-pf-field="jitter"]');
+                    if (jitSel) { jitSel.value = jitBtn.dataset.pfJitterPick; configValue(jitSel); }
+                    try { (window.Telegram?.WebApp || window.tg)?.HapticFeedback?.selectionChanged?.(); } catch (_) {}
+                    return;
+                }
                 var btn = event.target.closest('[data-pf-bonus-step],[data-pf-bonus-preset]');
                 if (!btn) return;
                 var bonusInput = form.querySelector('[data-pf-field="bonus"]');
@@ -212,6 +268,7 @@
                     chip.setAttribute('aria-pressed', String(Number(chip.dataset.pfBonusPreset) === next));
                 });
                 configValue(bonusInput);
+                try { (window.Telegram?.WebApp || window.tg)?.HapticFeedback?.selectionChanged?.(); } catch (_) {}
             });
             form.onsubmit = function (event) { event.preventDefault(); save(false); };
             var disconnect = form.querySelector('[data-pf-disconnect]');

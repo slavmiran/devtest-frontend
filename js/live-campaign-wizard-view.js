@@ -166,10 +166,32 @@
  }
  function volumeOnly(d,c){
   var finite=d.volume.limit_mode!=='budget';
-  return '<div class="lf-vol-panel">'+
-   segGroup(t('lbVolume'),[seg('limit_mode','budget',t('lbBudget'),!finite),seg('limit_mode','installs',t('lbFinite'),finite)])+
-   (finite?'<div class="bp-target"><span class="gtw-label">'+e(t('lcgTarget'))+'</span>'+counter('target',d.volume.totalInstalls,1,100000)+'</div><div class="lcw-chips bp-quick">'+[50,100,250,500,1000].map(function(v){return chip('target',v,n(v,0),d.volume.totalInstalls===v);}).join('')+'</div>':'<p class="bp-sec-note">'+e(t('lbBudgetHint'))+'</p>')+
-   '</div><p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+  var val=Number(d.volume.totalInstalls)||50;
+  var badge=finite?n(val,0)+' '+t('volUnitShort'):t('volBudgetBadge');
+  return '<div class="rt-view vol-view">'
+   +'<p class="bp-sec-lead">'+e(t('volLead'))+'</p>'
+   +'<div class="rt-group">'
+   +'<div class="rt-group-head"><span>'+e(t('volGroupMode'))+'</span><b>'+e(badge)+'</b></div>'
+   +'<div class="rt-card">'
+   +'<div class="rt-seg" role="group" aria-label="'+e(t('lbVolume'))+'">'
+   +'<button type="button" class="rt-seg-btn" data-lcw-field="limit_mode" data-value="budget" aria-pressed="'+(!finite)+'">'+e(t('volBudgetShort'))+'</button>'
+   +'<button type="button" class="rt-seg-btn" data-lcw-field="limit_mode" data-value="installs" aria-pressed="'+finite+'">'+e(t('volFiniteShort'))+'</button>'
+   +'</div>'
+   +(finite
+     ? '<div class="vol-target-row"><span class="vol-target-label">'+e(t('lcgTarget'))+'</span>'
+       +'<div class="vol-stepper" data-increment="1">'
+       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:minus" data-value="'+Math.max(1,val-10)+'"'+(val<=1?' disabled':'')+' aria-label="−10">−</button>'
+       +'<input type="number" inputmode="numeric" min="1" max="100000" value="'+val+'" data-lcw-input="target" aria-label="'+e(t('lcgTarget'))+'">'
+       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:plus" data-value="'+Math.min(100000,val+10)+'"'+(val>=100000?' disabled':'')+' aria-label="+10">+</button>'
+       +'</div></div>'
+       +'<div class="vol-presets">'+[50,100,250,500,1000].map(function(v){
+         return '<button type="button" class="vol-preset" data-lcw-field="target" data-value="'+v+'" aria-pressed="'+(val===v)+'">'+e(n(v,0))+'</button>';
+       }).join('')+'</div>'
+       +'<small class="rt-hint">'+e(t('volFiniteHint'))+'</small>'
+     : '<p class="rt-inline-note">'+e(t('lbBudgetHint'))+'</p>')
+   +'</div></div>'
+   +'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>'
+   +'</div>';
  }
  function contractsOnly(d,c){
   return (window.LiveContracts?LiveContracts.ownerSettings(d):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';

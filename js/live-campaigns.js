@@ -413,6 +413,10 @@
      if(!s||!c||c.kind==='closed_bridge'||!c.definition)return false;
      if(action==='edit')return window.LiveCampaignWizard?.edit(id,c);
      if(action==='remove')return removeCampaign(s,c);
+     if(action==='toggle-status'){
+         if(s.pending.has(c.id))return false;
+         return mutate(s,c,'growth-status','PATCH',{revision:c.revision,status:c.status==='active'?'paused':'active'});
+     }
      if(action==='status')return LiveCampaignWallet.openStatus({
          get:function(){return current(s,c.id);},
          change:function(value){var row=current(s,c.id);return row&&mutate(s,row,'growth-status','PATCH',{revision:row.revision,status:value});}

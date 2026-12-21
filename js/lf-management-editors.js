@@ -223,6 +223,129 @@
         };
     }
 
+    var FALLBACK_HUD_LANGS = [
+        ['am','AM','appLanguageOptionAm'],['ar','AR','appLanguageOptionAr'],['az','AZ','appLanguageOptionAz'],
+        ['bg','BG','appLanguageOptionBg'],['bn','BN','appLanguageOptionBn'],['bs','BS','appLanguageOptionBs'],
+        ['ca','CA','appLanguageOptionCa'],['cs','CS','appLanguageOptionCs'],['da','DA','appLanguageOptionDa'],
+        ['de','DE','appLanguageOptionDe'],['el','EL','appLanguageOptionEl'],['es','ES','appLanguageOptionEs'],
+        ['et','ET','appLanguageOptionEt'],['fa','FA','appLanguageOptionFa'],['fi','FI','appLanguageOptionFi'],
+        ['fr','FR','appLanguageOptionFr'],['gu','GU','appLanguageOptionGu'],['he','HE','appLanguageOptionHe'],
+        ['hi','HI','appLanguageOptionHi'],['hr','HR','appLanguageOptionHr'],['hu','HU','appLanguageOptionHu'],
+        ['hy','HY','appLanguageOptionHy'],['id','ID','appLanguageOptionId'],['is','IS','appLanguageOptionIs'],
+        ['it','IT','appLanguageOptionIt'],['ja','JA','appLanguageOptionJa'],['ka','KA','appLanguageOptionKa'],
+        ['kk','KK','appLanguageOptionKk'],['ko','KO','appLanguageOptionKo'],['lt','LT','appLanguageOptionLt'],
+        ['lv','LV','appLanguageOptionLv'],['ml','ML','appLanguageOptionMl'],['mr','MR','appLanguageOptionMr'],
+        ['ms','MS','appLanguageOptionMs'],['nl','NL','appLanguageOptionNl'],['no','NO','appLanguageOptionNo'],
+        ['pl','PL','appLanguageOptionPl'],['pt','PT','appLanguageOptionPt'],['pt-br','BR','appLanguageOptionPtBr'],
+        ['ro','RO','appLanguageOptionRo'],['sk','SK','appLanguageOptionSk'],['sl','SL','appLanguageOptionSl'],
+        ['sq','SQ','appLanguageOptionSq'],['sr','SR','appLanguageOptionSr'],['sv','SV','appLanguageOptionSv'],
+        ['sw','SW','appLanguageOptionSw'],['ta','TA','appLanguageOptionTa'],['te','TE','appLanguageOptionTe'],
+        ['th','TH','appLanguageOptionTh'],['tl','TL','appLanguageOptionTl'],['tr','TR','appLanguageOptionTr'],
+        ['uk','UK','appLanguageOptionUk'],['ur','UR','appLanguageOptionUr'],['vi','VI','appLanguageOptionVi'],
+        ['zh-cn','ZH','appLanguageOptionZhCn'],['zh-tw','ZH','appLanguageOptionZhTw']
+    ];
+    function hudLanguages(tr) {
+        var translate = tr || t;
+        var source = (typeof AUTO_TRANSLATE_LANGUAGE_OPTIONS !== 'undefined' && Array.isArray(AUTO_TRANSLATE_LANGUAGE_OPTIONS))
+            ? AUTO_TRANSLATE_LANGUAGE_OPTIONS
+            : FALLBACK_HUD_LANGS.map(function (row) { return { code: row[0], shortLabel: row[1], labelKey: row[2] }; });
+        var base = [
+            { code: 'ALL', short: 'ALL', label: translate('mgAnyLanguage'), primary: true },
+            { code: 'RU', short: 'RU', label: 'Русский', primary: true },
+            { code: 'EN', short: 'EN', label: 'English', primary: true }
+        ];
+        var extras = source.map(function (item) {
+            var code = String(item.code || '').toUpperCase();
+            var label = translate(item.labelKey);
+            if (!label || label === item.labelKey) label = code;
+            return { code: code, short: code, label: label, primary: false };
+        });
+        return base.concat(extras);
+    }
+    function languageLabel(code, tr) {
+        var translate = tr || t;
+        var norm = String(code || 'ALL').trim().toUpperCase();
+        if (!norm || norm === 'ALL') return translate('mgAnyLanguage');
+        var found = hudLanguages(translate).find(function (item) { return item.code === norm; });
+        return found ? found.label : norm;
+    }
+    function openLanguage(project) {
+        var appId = Number(project.id || project.app_id);
+        var current = String(project.target_lang || 'ALL').trim().toUpperCase() || 'ALL';
+        var selected = current;
+        var items = hudLanguages(t);
+        var checkSvg = '<svg class="lf-choice-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
+        var primaryItems = items.filter(function (i) { return i.primary; });
+        var otherItems = items.filter(function (i) { return !i.primary; });
+        function rowHtml(item) {
+            var on = item.code === selected;
+            return '<button type="button" class="lf-choice-row" data-lfe-lang="' + e(item.code) + '" data-lfe-search="' + e((item.label + ' ' + item.code).toLowerCase()) + '" aria-pressed="' + on + '">' +
+                '<span class="lf-choice-copy"><strong>' + e(item.label) + '</strong></span>' +
+                '<span class="lf-choice-right">' + (item.code !== 'ALL' ? '<span class="lf-choice-code">' + e(item.short) + '</span>' : '') + checkSvg + '</span></button>';
+        }
+        var modal = sheet(t('pcParamsLanguage'),
+            '<div class="rt-view lf-lang-sheet">' +
+            '<p class="bp-sec-lead">' + e(t('mgLanguageSheetLead')) + '</p>' +
+            '<div class="lf-search-box"><input type="search" class="lf-search-input" data-lfe-lang-search placeholder="' + e(t('mgLanguageSearch')) + '" autocomplete="off"></div>' +
+            '<div class="rt-group" data-lfe-lang-primary><div class="rt-group-head"><span>' + e(t('mgLanguageMainGroup')) + '</span><b data-lfe-lang-badge>' + e(languageLabel(selected, t)) + '</b></div>' +
+            '<div class="lf-choice-card">' + primaryItems.map(rowHtml).join('') + '</div></div>' +
+            '<div class="rt-group"><div class="rt-group-head"><span>' + e(t('mgLanguageAllGroup')) + '</span><b>' + otherItems.length + '</b></div>' +
+            '<div class="lf-choice-card lf-choice-scroll" data-lfe-lang-list>' + otherItems.map(rowHtml).join('') + '</div>' +
+            '<small class="rt-hint" data-lfe-lang-empty hidden>' + e(t('mgLanguageEmpty')) + '</small></div>' +
+            '<p class="lm-error" role="alert" data-lfe-error></p>' +
+            '<button type="button" class="lf-save-btn" data-lfe-save>' + e(t('lmSave')) + '</button>' +
+            '</div>');
+        var body = modal.body;
+        var save = body.querySelector('[data-lfe-save]');
+        var err = body.querySelector('[data-lfe-error]');
+        var search = body.querySelector('[data-lfe-lang-search]');
+        var badge = body.querySelector('[data-lfe-lang-badge]');
+        var empty = body.querySelector('[data-lfe-lang-empty]');
+        var primaryGroup = body.querySelector('[data-lfe-lang-primary]');
+        function syncSelection() {
+            body.querySelectorAll('[data-lfe-lang]').forEach(function (btn) {
+                btn.setAttribute('aria-pressed', String(btn.dataset.lfeLang === selected));
+            });
+            if (badge) badge.textContent = languageLabel(selected, t);
+        }
+        body.addEventListener('click', function (ev) {
+            var btn = ev.target.closest('[data-lfe-lang]');
+            if (!btn) return;
+            selected = btn.dataset.lfeLang;
+            haptic('select');
+            syncSelection();
+        });
+        if (search) {
+            search.addEventListener('input', function () {
+                var q = (search.value || '').trim().toLowerCase(), shown = 0, primaryShown = 0;
+                body.querySelectorAll('[data-lfe-lang]').forEach(function (btn) {
+                    var ok = !q || (btn.dataset.lfeSearch || '').includes(q);
+                    btn.hidden = !ok;
+                    if (ok) {
+                        if (btn.closest('[data-lfe-lang-primary]')) primaryShown++;
+                        else shown++;
+                    }
+                });
+                if (primaryGroup) primaryGroup.hidden = !!q && primaryShown === 0;
+                if (empty) empty.hidden = (shown + primaryShown) > 0;
+            });
+        }
+        save.onclick = async function () {
+            if (selected === current) { modal.close(); return; }
+            save.disabled = true; err.textContent = '';
+            try {
+                await putProject(appId, { target_lang: selected });
+                syncLocal(appId, { target_lang: selected });
+                haptic('success');
+                toast('pcParamsSaved');
+                modal.close();
+            } catch (_) {
+                err.textContent = t('pcParamsSaveError');
+                save.disabled = false;
+            }
+        };
+    }
+
     function participantPreview(project, route, tab, tr, esc) {
         var def = route?.definition || {};
         var sources = def.allowed_sources || (def.source ? [def.source] : []);
@@ -246,7 +369,7 @@
             ? [
                 [tr('mgSourcesEntry'), sources.map(function (s) { return sourceNames[s] || s; }).join(' · ') || '—'],
                 [tr('mgGeography'), def.country || tr('mgAllCountries')],
-                [tr('pcParamsLanguage'), project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : tr('mgAnyLanguage')],
+                [tr('pcParamsLanguage'), languageLabel(project.target_lang, tr)],
                 project.min_android_version ? [tr('pcParamsAndroid'), 'Android ' + project.min_android_version + '+'] : null,
                 Number(project.min_reliability) > 0 ? [tr('mgReputation'), project.min_reliability + '%+'] : null
             ].filter(Boolean)
@@ -267,6 +390,8 @@
         openComment: openComment,
         openAccess: openAccess,
         openReputation: openReputation,
+        openLanguage: openLanguage,
+        languageLabel: languageLabel,
         participantPreview: participantPreview
     };
 })();

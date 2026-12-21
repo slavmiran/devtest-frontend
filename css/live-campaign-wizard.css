@@ -858,4 +858,16 @@ button.bp-node-head{cursor:pointer}
 .lse-window-legend .is-spread i{display:inline-block;width:16px;height:8px;border-radius:3px;background:rgba(107,164,217,.42);border:1px solid rgba(155,198,238,.68)}
 /* Jitter spread band on shared Cooperation Schedule / Retention timeline */
 .bp-timeline.is-calm .bp-tl-jitter{position:absolute;bottom:4px;height:12px;border-radius:6px;background:rgba(107,164,217,.28);border:1px solid rgba(148,192,232,.55);pointer-events:none;z-index:0}
+/* Calm Route Volume editor */
+.vol-target-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:2px}
+.vol-target-label{font:500 13px/17px Commissioner,sans-serif;color:var(--text-secondary)}
+.vol-stepper{display:inline-grid;grid-template-columns:36px 76px 36px;align-items:center;padding:3px;border-radius:10px;background:var(--bg-app);border:1px solid var(--border-subtle)}
+.vol-stepper button{width:36px;height:34px;border:0;border-radius:7px;background:var(--bg-surface-2,#232A35);color:var(--text-primary);font:600 17px/1 Commissioner,sans-serif;cursor:pointer;transition:transform .11s ease,opacity .15s ease}
+.vol-stepper button:active{transform:scale(.94)}
+.vol-stepper button:disabled{opacity:.35;cursor:default}
+.vol-stepper input{width:76px;min-width:0;border:0;background:transparent;text-align:center;color:var(--text-primary);font:600 15px/1 Commissioner,sans-serif;font-variant-numeric:tabular-nums;outline:none}
+.vol-presets{display:flex;flex-wrap:wrap;gap:6px}
+.vol-preset{min-height:32px;padding:4px 11px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-app);color:var(--text-secondary);font:500 12px/14px Commissioner,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .11s ease}
+.vol-preset[aria-pressed=true]{background:var(--lf-accent-soft-surface);border-color:var(--lf-accent-soft-border);color:var(--text-primary);font-weight:600}
+.vol-preset:active{transform:scale(.96)}
 

@@ -95,33 +95,76 @@
  }
  async function brandSettings(app){
   var who=U.auth(), layer=U.sheet(t('lseBrandFilter'),'<div data-lrs-brands></div><small class="lm-error" role="alert"></small>');
+  layer.querySelector('.lm-sheet')?.classList.add('lf-sheet-v5');
   var root=layer.querySelector('[data-lrs-brands]'), error=layer.querySelector('[role=alert]');
   try{
    var state=(await U.api('/apps/'+app+'/live-device-brands')).result;
    if(who!==U.auth()||!layer.isConnected)return;
-   root.innerHTML='<div class="lr-round"><label>'+e(t('lseBrandFilter'))+'<select class="gtw-input">'+
-    Object.entries({any:'lseBrandAny',deny:'lseBrandExclude',allow:'lseBrandOnly'}).map(([v,label])=>
-     '<option value="'+v+'"'+(state.mode===v?' selected':'')+'>'+e(t(label))+'</option>').join('')+'</select></label>'+
-    '<fieldset><legend>'+e(t('lseBrandFilter'))+'</legend>'+
-    '<input type="search" class="gtw-input" data-lrs-brand-search placeholder="'+e(t('mgBrandsSearch'))+'">'+
-    Object.entries(modelBrands).map(([v,label])=>
-     '<label data-lrs-brand-row="'+e(label.toLowerCase())+'"><input type="checkbox" value="'+v+'"'+(state.brands.includes(v)?' checked':'')+'> '+e(label)+'</label>').join('')+
-    '<small data-lrs-brand-empty hidden>'+e(t('mgBrandsEmpty'))+'</small>'+
-    '</fieldset><small>'+e(t('lseBrandHint'))+'</small><button type="button" class="lm-action lm-action-primary">'+e(t('lmSave'))+'</button></div>';
-   var select=root.querySelector('select'),fieldset=root.querySelector('fieldset'),save=root.querySelector('button');
+   var mode=state.mode||'any';
+   var checkSvg='<svg class="lf-choice-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
+   var modes=[['any','lseBrandModeAny'],['deny','lseBrandModeDeny'],['allow','lseBrandModeAllow']];
+   root.innerHTML='<div class="rt-view lf-brand-sheet">'
+    +'<p class="bp-sec-lead">'+e(t('lseBrandHint'))+'</p>'
+    +'<div class="rt-group"><div class="rt-group-head"><span>'+e(t('lseBrandGroupMode'))+'</span><b data-lrs-mode-badge>'+e(t(mode==='any'?'lseBrandAny':mode==='deny'?'lseBrandExclude':'lseBrandOnly'))+'</b></div>'
+    +'<div class="rt-card">'
+    +'<select data-lrs-mode-select hidden>'+modes.map(function(m){return '<option value="'+m[0]+'"'+(mode===m[0]?' selected':'')+'>'+e(t(m[1]))+'</option>';}).join('')+'</select>'
+    +'<div class="rt-seg" role="group" aria-label="'+e(t('lseBrandFilter'))+'">'
+    +modes.map(function(m){return '<button type="button" class="rt-seg-btn" data-lrs-mode-pick="'+m[0]+'" aria-pressed="'+(mode===m[0])+'">'+e(t(m[1]))+'</button>';}).join('')
+    +'</div></div></div>'
+    +'<div class="rt-group" data-lrs-brand-group'+(mode==='any'?' hidden':'')+'>'
+    +'<div class="rt-group-head"><span>'+e(t('lseBrandGroupList'))+'</span><b data-lrs-count-badge>0</b></div>'
+    +'<div class="lf-search-box"><input type="search" class="lf-search-input" data-lrs-brand-search placeholder="'+e(t('mgBrandsSearch'))+'" autocomplete="off"></div>'
+    +'<div class="lf-choice-card" data-lrs-brand-list>'
+    +Object.entries(modelBrands).map(function(entry){
+      var v=entry[0], label=entry[1], on=state.brands.includes(v);
+      return '<label class="lf-choice-row" data-lrs-brand-row="'+e(label.toLowerCase())+'" data-checked="'+on+'">'
+        +'<input type="checkbox" class="sr-only" value="'+v+'"'+(on?' checked':'')+'>'
+        +'<span class="lf-choice-copy"><strong>'+e(label)+'</strong></span>'
+        +'<span class="lf-choice-right">'+checkSvg+'</span></label>';
+    }).join('')
+    +'</div>'
+    +'<small class="rt-hint" data-lrs-brand-empty hidden>'+e(t('mgBrandsEmpty'))+'</small>'
+    +'</div>'
+    +'<button type="button" class="lf-save-btn" data-lrs-brand-save>'+e(t('lmSave'))+'</button>'
+    +'</div>';
+   var select=root.querySelector('[data-lrs-mode-select]'),group=root.querySelector('[data-lrs-brand-group]'),save=root.querySelector('[data-lrs-brand-save]');
    var search=root.querySelector('[data-lrs-brand-search]'),empty=root.querySelector('[data-lrs-brand-empty]');
-   var selected=()=>Array.from(fieldset.querySelectorAll(':checked'),el=>el.value);
+   var countBadge=root.querySelector('[data-lrs-count-badge]'),modeBadge=root.querySelector('[data-lrs-mode-badge]');
+   var selected=()=>Array.from(group.querySelectorAll('input:checked'),el=>el.value);
    function filterBrands(){
     var q=(search?.value||'').trim().toLowerCase(),shown=0;
-    fieldset.querySelectorAll('[data-lrs-brand-row]').forEach(row=>{
+    group.querySelectorAll('[data-lrs-brand-row]').forEach(row=>{
      var ok=!q||row.dataset.lrsBrandRow.includes(q);
      row.hidden=!ok;
      if(ok)shown++;
     });
     if(empty)empty.hidden=shown>0;
    }
-   function sync(){fieldset.hidden=select.value==='any';save.disabled=select.value!=='any'&&!selected().length;filterBrands();}
-   root.addEventListener('change',sync);
+   function sync(){
+    var m=select.value, picks=selected();
+    group.hidden=m==='any';
+    save.disabled=m!=='any'&&!picks.length;
+    root.querySelectorAll('[data-lrs-mode-pick]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lrsModePick===m)));
+    group.querySelectorAll('[data-lrs-brand-row]').forEach(row=>{
+     var cb=row.querySelector('input');
+     row.setAttribute('data-checked',String(!!cb?.checked));
+    });
+    if(countBadge)countBadge.textContent=t('lseBrandSelected',{n:picks.length});
+    if(modeBadge)modeBadge.textContent=t(m==='any'?'lseBrandAny':m==='deny'?'lseBrandExclude':'lseBrandOnly');
+    filterBrands();
+   }
+   root.addEventListener('click',function(ev){
+    var mBtn=ev.target.closest('[data-lrs-mode-pick]');
+    if(mBtn){
+     select.value=mBtn.dataset.lrsModePick;
+     try{(window.Telegram?.WebApp||window.tg)?.HapticFeedback?.selectionChanged?.();}catch(_){}
+     sync();
+    }
+   });
+   root.addEventListener('change',function(){
+    try{(window.Telegram?.WebApp||window.tg)?.HapticFeedback?.selectionChanged?.();}catch(_){}
+    sync();
+   });
    if(search)search.addEventListener('input',filterBrands);
    sync();
    save.onclick=async function(){
@@ -129,6 +172,7 @@
     try{
      await U.api('/apps/'+app+'/live-device-brands','PATCH',{mode:select.value,brands:select.value==='any'?[]:selected()});
      if(who!==U.auth()||!layer.isConnected)return;
+     try{(window.Telegram?.WebApp||window.tg)?.HapticFeedback?.notificationOccurred?.('success');}catch(_){}
      U.close(layer);
      window.dispatchEvent(new CustomEvent('live-campaigns:refresh',{detail:{appId:app}}));
     }catch(_){error.textContent=t('lcgSaveFailed');sync();}
