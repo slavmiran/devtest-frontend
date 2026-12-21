@@ -63,7 +63,7 @@
                 return '<div><span>' + e(t(k)) + '</span><span class="pf-stars-glyph" aria-hidden="true">☆☆☆☆☆</span></div>';
             }).join('') + '</div>' +
             '<div class="pf-criteria-comment">' + commentSvg + '<div><strong>' + e(t('pfCommentBoxTitle')) + '</strong><small>' + e(t('pfCommentBoxDesc')) + '</small></div></div></div>';
-        return '<fieldset class="pf-config"><legend>' + e(t('pfModule')) + '</legend>' +
+        return '<div class="pf-config">' +
             criteriaCard +
             '<label>' + e(t('pfMode')) + '<select class="gtw-input" data-pf-field="mode">' +
             (inherit ? ['inherit'].concat(modes) : ['off','voluntary']).map(function (mode) {
@@ -90,7 +90,7 @@
                 return '<button type="button" data-pf-bonus-preset="' + p + '" aria-pressed="' + (bonusVal===p) + '">' + (p?'+'+p:'0') + '</button>';
             }).join('') + '</div>' +
             '<small class="pf-muted">' + e(t('pfBonusStepperHint')) + '</small></div>' +
-            '<p data-pf-mirror-hint' + (current.mode === 'mutual' ? '' : ' hidden') + '>' + e(t('pfMirrorHint')) + '</p></div></fieldset>';
+            '<p data-pf-mirror-hint' + (current.mode === 'mutual' ? '' : ' hidden') + '>' + e(t('pfMirrorHint')) + '</p></div></div>';
     }
 
     function configValue(field) {

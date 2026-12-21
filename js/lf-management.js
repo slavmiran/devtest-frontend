@@ -130,7 +130,9 @@
         const impSettings = project.live_project_control?.feedback_settings?.impression;
         const impText = impSettings ? t('pfMode_' + impSettings.mode) : '';
         const hasComment = project.owner_comment_visible !== false && !!String(project.instructions || '').trim();
-        const hasAccess = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || String(project.test_credentials_note || '').trim());
+        const hasAccessData = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || String(project.test_credentials_note || '').trim());
+        const accessEnabled = project.test_access_enabled !== false;
+        const accessValue = !hasAccessData ? t('mgAccessNotSet') : accessEnabled ? t('mgEnabled') : t('mgAccessPausedSaved');
         const minRel = Number(project.min_reliability || 0);
         const relText = minRel > 0 ? minRel + '%+' : t('mgNoThreshold');
         const issue = routeIssue(route, t);
@@ -156,7 +158,7 @@
 
         const info = panel(e(t('mgGroupParticipant')),
             row(t('mgOwnerComment'), t('mgOwnerCommentHint'), 'message', 'mg-comment', false, t(hasComment ? 'mgEnabled' : 'mgDisabled')) +
-            row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, t(hasAccess ? 'mgEnabled' : 'mgDisabled')) +
+            row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, accessValue) +
             row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage')));
 
         const audience = panel(e(t('mgGroupAudience')),
@@ -186,7 +188,7 @@
             '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + results + info + audience;
         return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p>' +
             panel(e(t('mgPrimaryRoute')),
-                row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, t(route.status === 'active' ? 'mgEnabled' : 'mgDisabled')) +
+                row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, route.status === 'active', 'switch') +
                 row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText) +
                 row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText) +
                 row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText),

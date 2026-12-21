@@ -107,10 +107,10 @@
  }
  function volumeOnly(d,c){
   var finite=d.volume.limit_mode!=='budget';
-  return section(e(t('lbVolume')),
+  return '<div class="lf-vol-panel">'+
    segGroup(t('lbVolume'),[seg('limit_mode','budget',t('lbBudget'),!finite),seg('limit_mode','installs',t('lbFinite'),finite)])+
-   (finite?'<div class="bp-target"><span class="gtw-label">'+e(t('lcgTarget'))+'</span>'+counter('target',d.volume.totalInstalls,1,100000)+'</div><div class="lcw-chips bp-quick">'+[50,100,250,500,1000].map(function(v){return chip('target',v,n(v,0),d.volume.totalInstalls===v);}).join('')+'</div>':'<p class="bp-sec-note">'+e(t('lbBudgetHint'))+'</p>'))+
-   '<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+   (finite?'<div class="bp-target"><span class="gtw-label">'+e(t('lcgTarget'))+'</span>'+counter('target',d.volume.totalInstalls,1,100000)+'</div><div class="lcw-chips bp-quick">'+[50,100,250,500,1000].map(function(v){return chip('target',v,n(v,0),d.volume.totalInstalls===v);}).join('')+'</div>':'<p class="bp-sec-note">'+e(t('lbBudgetHint'))+'</p>')+
+   '</div><p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
  }
  function contractsOnly(d,c){
   return (window.LiveContracts?LiveContracts.ownerSettings(d):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
@@ -170,7 +170,7 @@
     '<div class="bp-node-body"><ul class="bp-facts"><li>'+e(quota)+'</li><li>'+e(price?t('bpContractOn',{rate:d.contracts.daily_rate_bust,price:price.min===price.max?price.min:price.min+'–'+price.max}):t('bpContractOff'))+'</li></ul>'+
     toggle('routePriority','bpRoutePriority',!!d.routePriority)+'</div></section></div>';
  }
- var TITLES={1:'bpSourcesCard',geo:'lcGeoTitle',2:'bpTrack',3:'growthScenario',feedback:'pfModule',4:'bpLaunch',volume:'mgVolume',contracts:'mgContractRoute'};
+ var TITLES={1:'mgSourcesEntry',geo:'lcGeoTitle',2:'bpTrack',3:'growthScenario',feedback:'pfModule',4:'bpLaunch',volume:'mgVolume',contracts:'mgContractRoute'};
  function title(step){return t(TITLES[step]||'bpTitle');}
  function body(d,step,c){
   if(d.parentCampaignId&&(step===1||step===2||step==='geo'))return '<section class="lcw-panel"><p>'+e(t('lrInherited'))+'</p>'+LiveRouteUI.route(d)+'</section>';

@@ -95,46 +95,69 @@
 
     function openAccess(project) {
         var appId = Number(project.id || project.app_id);
-        var enabled = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || String(project.test_credentials_note || '').trim());
+        var hasData = !!(String(project.test_login || '').trim() || String(project.test_password || '').trim() || String(project.test_credentials_note || '').trim());
+        var enabled = project.test_access_enabled !== false;
         var modal = sheet(t('mgTestAccess'),
             '<div class="lf-note-box">' + e(t('mgTestAccessPrivacy')) + '</div>' +
             '<button type="button" class="lf-switch-row" role="switch" aria-checked="' + enabled + '" data-lfe-toggle>' +
-            '<span><strong>' + e(t('mgTestAccessToggle')) + '</strong><small>' + e(t('mgTestAccessToggleHint')) + '</small></span>' +
+            '<span><strong>' + e(t('mgTestAccessToggle')) + '</strong><small>' + e(t('mgTestAccessToggleKeepHint')) + '</small></span>' +
             '<i class="lf-switch' + (enabled ? ' is-on' : '') + '" aria-hidden="true"></i></button>' +
-            '<div data-lfe-fields' + (enabled ? '' : ' hidden') + '>' +
+            '<div class="lf-access-fields">' +
             '<label class="field">' + e(t('testLoginLabel')) + '<input data-lfe-login maxlength="150" autocomplete="off" spellcheck="false" value="' + e(project.test_login || '') + '"></label>' +
             '<label class="field">' + e(t('testPasswordLabel')) + '<input data-lfe-password maxlength="150" autocomplete="off" spellcheck="false" value="' + e(project.test_password || '') + '"></label>' +
             '<label class="field">' + e(t('testCredentialsNoteLabel')) + '<textarea data-lfe-note maxlength="300" rows="2" placeholder="' + e(t('testCredentialsPlaceholder')) + '">' + e(project.test_credentials_note || '') + '</textarea></label>' +
             '</div>' +
             '<p class="lm-error" role="alert" data-lfe-err></p>' +
-            '<button type="button" class="lf-save-btn" data-lfe-save>' + e(t('mgSave')) + '</button>'
+            '<button type="button" class="lf-save-btn" data-lfe-save>' + e(t('mgSave')) + '</button>' +
+            (hasData ? '<button type="button" class="lf-danger-btn" data-lfe-delete>' + e(t('mgTestAccessDelete')) + '</button>' : '')
         );
         var sw = modal.body.querySelector('[data-lfe-toggle]');
-        var fields = modal.body.querySelector('[data-lfe-fields]');
         var login = modal.body.querySelector('[data-lfe-login]');
         var pass = modal.body.querySelector('[data-lfe-password]');
         var note = modal.body.querySelector('[data-lfe-note]');
         var err = modal.body.querySelector('[data-lfe-err]');
         var save = modal.body.querySelector('[data-lfe-save]');
+        var del = modal.body.querySelector('[data-lfe-delete]');
         sw.onclick = function () {
             enabled = !enabled;
             sw.setAttribute('aria-checked', String(enabled));
             sw.querySelector('.lf-switch').classList.toggle('is-on', enabled);
-            fields.hidden = !enabled;
         };
         save.onclick = async function () {
             save.disabled = true; err.textContent = '';
-            var patch = enabled
-                ? { test_login: login.value.trim().slice(0, 150), test_password: pass.value.trim().slice(0, 150), test_credentials_note: note.value.trim().slice(0, 300) }
-                : { test_login: '', test_password: '', test_credentials_note: '' };
+            var patch = {
+                test_access_enabled: enabled,
+                test_login: login.value.trim().slice(0, 150),
+                test_password: pass.value.trim().slice(0, 150),
+                test_credentials_note: note.value.trim().slice(0, 300)
+            };
             try {
                 await putProject(appId, patch);
                 syncLocal(appId, patch);
-                toast(enabled ? 'mgTestAccessSaved' : 'mgTestAccessCleared');
+                toast(enabled ? 'mgTestAccessSaved' : 'mgTestAccessPaused');
                 modal.close();
             } catch (_) {
                 err.textContent = t('pcParamsSaveError');
                 save.disabled = false;
+            }
+        };
+        if (del) del.onclick = async function () {
+            var ok = await new Promise(function (resolve) {
+                var tg = window.Telegram && window.Telegram.WebApp;
+                try { if (tg && typeof tg.showConfirm === 'function') { tg.showConfirm(t('mgTestAccessDeleteConfirm'), resolve); return; } } catch (_) {}
+                resolve(window.confirm(t('mgTestAccessDeleteConfirm')));
+            });
+            if (!ok) return;
+            del.disabled = true; save.disabled = true; err.textContent = '';
+            var cleared = { test_access_enabled: false, test_login: '', test_password: '', test_credentials_note: '' };
+            try {
+                await putProject(appId, cleared);
+                syncLocal(appId, cleared);
+                toast('mgTestAccessCleared');
+                modal.close();
+            } catch (_) {
+                err.textContent = t('pcParamsSaveError');
+                del.disabled = false; save.disabled = false;
             }
         };
     }
