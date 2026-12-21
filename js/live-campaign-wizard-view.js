@@ -12,17 +12,40 @@
  function counter(f,v,min,max,step){step=step||1;
   return '<div class="lcw-counter" data-increment="'+step+'"><button type="button" class="meta-chip lcw-chip" data-lcw-field="'+f+'" data-lcw-focus="'+f+':minus" data-value="'+Math.max(min,v-step)+'"'+(v<=min?' disabled':'')+'>−</button><input class="gtw-input lcw-quantity" type="number" inputmode="numeric" min="'+min+'" max="'+max+'" value="'+v+'" data-lcw-input="'+f+'" aria-label="'+e(t(f.indexOf('plan:')===0?'lpField_'+f.slice(5):f.indexOf('cap:')===0?'lpcCampaignCap':{minDays:'ldMinDays',maxDays:'ldMaxDays',checkpointCount:'ldCheckpointCount',checkpointInterval:'ldCheckpointInterval',daily:'lcpUsers',period:'lcwDuration',target:'lcgTarget',retention:'lcwRetentionLabel',pauseHours:'lcpPauseHours'}[f]))+'"><button type="button" class="meta-chip lcw-chip" data-lcw-field="'+f+'" data-lcw-focus="'+f+':plus" data-value="'+Math.min(max,v+step)+'"'+(v>=max?' disabled':'')+'>+</button></div>';
  }
- function format(fmt,v){return fmt==='count'?t('bpCountValue',{n:v}):fmt==='every'?t('bpEveryDays',{n:v}):t('lcwDays',{n:v});}
+ function pluralDays(count){
+  count=Number(count)||0;
+  if(window.lang==='en')return count+(count===1?' day':' days');
+  var pr=new Intl.PluralRules('ru').select(count);
+  return count+' '+(pr==='one'?'день':pr==='few'?'дня':'дней');
+ }
+ function pluralEvery(count){
+  count=Number(count)||1;
+  if(window.lang==='en')return count===1?'every day':'every '+count+' d';
+  if(count===1)return 'каждый день';
+  var pr=new Intl.PluralRules('ru').select(count);
+  return 'каждые '+count+' '+(pr==='one'?'день':pr==='few'?'дня':'дней');
+ }
+ function pluralPaid(count){
+  count=Number(count)||0;
+  if(window.lang==='en')return t(count===1?'rtSummarySingle':'rtSummaryLeft',{n:count});
+  var pr=new Intl.PluralRules('ru').select(count);
+  return pr==='one'?t('rtSummarySingle',{n:count}):pr==='few'?t('rtSummaryFew',{n:count}):t('rtSummaryLeft',{n:count});
+ }
+ function format(fmt,v){
+  if(fmt==='count')return t('bpCountValue',{n:v});
+  if(fmt==='every')return pluralEvery(v);
+  return pluralDays(v);
+ }
  function percent(v,min,max){return max>min?Math.round((v-min)*1000/(max-min))/10:100;}
  function slider(f,v,min,max,labelKey,fmt){
   v=Math.min(max,Math.max(min,v));
-  return '<div class="lcw-slider"><div class="lcw-slider-head"><span>'+e(t(labelKey))+'</span><output>'+e(format(fmt,v))+'</output></div>'+
-   '<input type="range" class="lcw-range" data-lcw-input="'+f+'" data-lcw-fmt="'+(fmt||'days')+'" min="'+min+'" max="'+max+'" step="1" value="'+v+'" aria-label="'+e(t(labelKey))+'"'+(min>=max?' disabled':'')+' style="--p:'+percent(v,min,max)+'%">'+
+  return '<div class="lcw-slider rt-slider"><div class="lcw-slider-head"><span>'+e(t(labelKey))+'</span><output>'+e(format(fmt,v))+'</output></div>'+
+   '<input type="range" class="lcw-range rt-range" data-lcw-input="'+f+'" data-lcw-fmt="'+(fmt||'days')+'" min="'+min+'" max="'+max+'" step="1" value="'+v+'" aria-label="'+e(t(labelKey))+'"'+(min>=max?' disabled':'')+' style="--p:'+percent(v,min,max)+'%">'+
    '<div class="lcw-slider-scale" aria-hidden="true"><span>'+e(format(fmt,min))+'</span><span>'+e(format(fmt,max))+'</span></div></div>';
  }
  function sliderValues(d){
   var r=d.retention,days=r.days,limit=Math.max(1,Math.min(59,days-1));
-  return {retention:[r.days,r.min_days||r.days,r.max_days||r.days],minDays:[r.min_days||r.days,3,60],maxDays:[r.max_days||r.days,3,60],
+  return {retention:[r.days,r.min_days||r.days,r.max_days||r.days],fixedDays:[r.days,3,60],minDays:[r.min_days||r.days,3,60],maxDays:[r.max_days||r.days,3,60],
    checkpointCount:[r.checkpoint_count||r.checkpoints.length-1,1,limit],checkpointInterval:[r.checkpoint_interval||7,1,limit]};
  }
  function syncRanges(root,d){
@@ -51,6 +74,11 @@
   var config=window.ProjectFeedback?.cachedSettings(d.appId)?.impression, end=d.retention.days;
   return config&&config.mode!=='off'?Math.min(end,config.day||Math.max(2,end-4)):null;
  }
+ var TL_ICONS={
+  target:'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>',
+  star:'<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1-4.4-4.3 6.1-.9Z"/></svg>',
+  down:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+ };
  function timeline(d, compact){
   var r=d.retention,length=Math.max(2,r.days),points=new Map(),day=opening(d);
   function mark(at,kind){if(!points.has(at))points.set(at,[]);points.get(at).push(kind);}
@@ -59,7 +87,7 @@
   if(scenario)Array.from({length:d.activity.iterations_count||1},function(_,i){return scenario+i*(d.activity.iterations_interval_days||1);}).filter(function(v){return v<=r.days;}).forEach(function(v){mark(v,'scenario');});
   if(day)mark(day,'feedback');
   function pos(at){return Math.round((at-1)*1000/(length-1))/10;}
-  var sorted=Array.from(points.keys()).sort(function(a,b){return a-b;}),gap=compact?17:13,first=sorted[0],last=sorted[sorted.length-1],kept=[first];
+  var sorted=Array.from(points.keys()).sort(function(a,b){return a-b;}),gap=compact?17:15,first=sorted[0],last=sorted[sorted.length-1],kept=[first];
   sorted.slice(1,-1).forEach(function(at){
    if(pos(at)-pos(kept[kept.length-1])>=gap&&pos(last)-pos(at)>=gap)kept.push(at);
   });
@@ -67,38 +95,59 @@
   var dots=sorted.map(function(at){
    var kinds=points.get(at),base=kinds.find(function(k){return ['start','check','final'].includes(k);});
    return (base?'<span class="bp-tl-dot is-'+base+'" style="left:'+pos(at)+'%"></span>':'')+kinds.filter(function(k){return k==='scenario'||k==='feedback';}).map(function(k,j){
-    return '<span class="bp-tl-flag is-'+k+'" style="left:'+pos(at)+'%;--row:'+j+'">'+(k==='scenario'?'🎯':'⭐')+'</span>';
+    return '<span class="bp-tl-flag is-'+k+'" style="left:'+pos(at)+'%;--row:'+j+'" title="'+e(t(k==='scenario'?'rtLegendScenario':'rtLegendFeedback'))+'">'+TL_ICONS[k==='scenario'?'target':'star']+'</span>';
    }).join('');
   }).join('');
   var labels=kept.map(function(at,i){
    var kinds=points.get(at),paid=kinds.some(function(k){return k==='check'||k==='final';});
-   return '<span class="'+(i===0?'is-first':i===kept.length-1?'is-last':'')+'" style="left:'+pos(at)+'%"><b>D'+at+'</b>'+(!compact&&kinds.some(function(k){return ['start','check','final'].includes(k);})?'<small>'+e(paid?'10 $BUST':t('bpFree'))+'</small>':'')+'</span>';
+   return '<span class="'+(i===0?'is-first':i===kept.length-1?'is-last':'')+'" style="left:'+pos(at)+'%"><b>D'+at+'</b>'+(!compact&&kinds.some(function(k){return ['start','check','final'].includes(k);})?'<small>'+e(paid?'10 $BUST':t('rtFreeShort'))+'</small>':'')+'</span>';
   }).join('');
   var legend=compact?'':'<ul class="bp-tl-legend"><li><i class="is-start"></i>'+e(t('bpLegendStart'))+'</li><li><i class="is-check"></i>'+e(t('bpLegendCheck'))+'</li>'+
-   (scenario?'<li><i class="is-scenario"></i>'+e(t('bpScenarioMarker'))+'</li>':'')+(day?'<li><i class="is-feedback"></i>'+e(t('bpFeedbackMarker'))+'</li>':'')+'</ul>';
-  return '<div class="bp-timeline'+(compact?' is-mini':'')+'" role="img" aria-label="'+e(sorted.map(function(at){return 'D'+at;}).join(', '))+'"><div class="bp-tl-track"><i></i>'+dots+'</div><div class="bp-tl-labels">'+labels+'</div>'+legend+'</div>';
+   (scenario?'<li class="is-icon-item is-scenario">'+TL_ICONS.target+e(t('rtLegendScenario'))+'</li>':'')+(day?'<li class="is-icon-item is-feedback">'+TL_ICONS.star+e(t('rtLegendFeedback'))+'</li>':'')+'</ul>';
+  return '<div class="bp-timeline is-calm'+(compact?' is-mini':'')+'" role="img" aria-label="'+e(sorted.map(function(at){return 'D'+at;}).join(', '))+'"><div class="bp-tl-track"><i></i>'+dots+'</div><div class="bp-tl-labels">'+labels+'</div>'+legend+'</div>';
  }
  function retention(d){
-  var r=d.retention,[min,max]=days(d),presets=[[7,14],[7,28],[14,35]];
+  var r=d.retention,[min,max]=days(d),isFixed=min===max,presets=[[7,14],[7,28],[14,35]];
   var interval=r.checkpoint_mode==='interval',values=sliderValues(d);
   ['checkpointCount','checkpointInterval'].forEach(function(k){values[k][0]=Math.min(values[k][0],values[k][2]);});
-  var duration=section(e(t('bpDurationTitle')),
-   '<p class="bp-sec-lead">'+e(t('bpRangeHelp'))+'</p>'+
-   '<div class="lcw-seg" role="group" aria-label="'+e(t('bpPresets'))+'">'+presets.map(function([a,b]){
-    return '<button type="button" class="lcw-seg-btn" data-lcw-range="'+a+':'+b+'" aria-pressed="'+(min===a&&max===b)+'">'+e(a+'–'+b)+'</button>';
-   }).join('')+'<button type="button" class="lcw-seg-btn" data-lcw-range="fixed" aria-pressed="'+(min===max)+'">'+e(t('bpFixed'))+'</button></div>'+
-   slider('minDays',min,3,60,'ldMinDays')+slider('maxDays',max,3,60,'ldMaxDays'),
-   e(rangeLabel(d)));
-  var preferred=section('⭐ '+e(t('bpPreferredTitle')),
-   (min===max?'<p class="bp-sec-lead">'+e(t('lcwDays',{n:r.days}))+'</p>':slider('retention',r.days,min,max,'ldPreferredDays'))+
-   '<p class="bp-sec-note">'+e(t('bpPreferredHelp'))+'</p>');
   var paid=r.checkpoints.length-1;
-  var checkpoints=section(e(t('lcwCheckpoints')),
-   segGroup(t('lcwCheckpoints'),[seg('checkpointCount',values.checkpointCount[0],t('bpByCount'),!interval),seg('checkpointInterval',values.checkpointInterval[0],t('bpByInterval'),interval)])+
-   (interval?slider('checkpointInterval',values.checkpointInterval[0],1,values.checkpointInterval[2],'ldCheckpointInterval','every'):slider('checkpointCount',values.checkpointCount[0],1,values.checkpointCount[2],'ldCheckpointCount','count'))+
-   timeline(d,false)+'<p class="bp-kd-summary">'+e(t('bpSummaryKD',{n:r.checkpoints.length,price:paid*10}))+'</p><small class="bp-sec-note">'+e(t('ldCheckpointsHint'))+'</small>',
-   e(t('bpCountValue',{n:paid})),' data-bp-timeline');
-  return duration+preferred+checkpoints;
+  var rangeBadge=isFixed?pluralDays(min):(min+'–'+max+' '+(window.lang==='en'?'d':'дн.'));
+  var scenarioNote=d.activity&&d.activity.enabled?'<p class="rt-inline-note">'+e(t('rtScenarioNote',{day:d.activity.open_day||1}))+'</p>':'';
+  var durCard='<div class="rt-group">'
+   +'<div class="rt-group-head"><span>'+e(t('rtGroupDuration'))+'</span><b data-rt-range-badge>'+e(rangeBadge)+'</b></div>'
+   +'<div class="rt-card">'
+   +'<div class="rt-seg" role="group" aria-label="'+e(t('bpPresets'))+'">'+presets.map(function([a,b]){
+    return '<button type="button" class="rt-seg-btn" data-lcw-range="'+a+':'+b+'" aria-pressed="'+(!isFixed&&min===a&&max===b)+'">'+e(a+'–'+b)+'</button>';
+   }).join('')+'<button type="button" class="rt-seg-btn" data-lcw-range="fixed" aria-pressed="'+isFixed+'">'+e(t('rtFixedLabel'))+'</button></div>'
+   +(isFixed
+     ? '<div class="rt-sliders">'+slider('fixedDays',r.days,3,60,'rtFixedSlider')+'</div>'
+     : '<div class="rt-sliders">'+slider('minDays',min,3,60,'ldMinDays')+slider('maxDays',max,3,60,'ldMaxDays')+'</div>'
+       +'<div class="rt-divider"></div>'
+       +'<div class="rt-default-block">'+slider('retention',r.days,min,max,'ldPreferredDays')
+       +'<small class="rt-hint">'+e(t('rtDefaultHint'))+'</small></div>')
+   +scenarioNote
+   +'</div></div>';
+  var chips=r.checkpoints.map(function(at){
+   var cls=at===1?' is-free':at===r.days?' is-final':'';
+   return '<span class="rt-kd-chip'+cls+'">D'+at+'</span>';
+  }).join('');
+  var kdCard='<div class="rt-group" data-bp-timeline>'
+   +'<div class="rt-group-head"><span>'+e(t('rtGroupCheckpoints'))+'</span><b data-rt-paid-badge>'+e(t('rtPaidShort',{n:paid}))+'</b></div>'
+   +'<div class="rt-card">'
+   +'<div class="rt-seg" role="group" aria-label="'+e(t('lcwCheckpoints'))+'">'
+   +'<button type="button" class="rt-seg-btn" data-lcw-field="checkpointCount" data-value="'+values.checkpointCount[0]+'" aria-pressed="'+(!interval)+'">'+e(t('bpByCount'))+'</button>'
+   +'<button type="button" class="rt-seg-btn" data-lcw-field="checkpointInterval" data-value="'+values.checkpointInterval[0]+'" aria-pressed="'+interval+'">'+e(t('bpByInterval'))+'</button>'
+   +'</div>'
+   +'<div class="rt-sliders">'
+   +(interval?slider('checkpointInterval',values.checkpointInterval[0],1,values.checkpointInterval[2],'ldCheckpointInterval','every'):slider('checkpointCount',values.checkpointCount[0],1,values.checkpointCount[2],'ldCheckpointCount','count'))
+   +'</div>'
+   +'<div class="rt-tl-wrap">'+timeline(d,false)+'</div>'
+   +'<details class="rt-kd-details"><summary><span>'+e(t('rtAllDaysToggle',{n:r.checkpoints.length}))+'</span>'+TL_ICONS.down+'</summary>'
+   +'<div class="rt-kd-chips" data-rt-kd-chips>'+chips+'</div></details>'
+   +'<div class="rt-summary-bar" data-rt-kd-summary><span>'+e(pluralPaid(paid))+'</span><strong>'+e(n(paid*10,0))+' $BUST</strong></div>'
+   +'<small class="rt-hint">'+e(t('ldCheckpointsHint'))+'</small>'
+   +'</div></div>';
+  return '<div class="rt-view"><p class="bp-sec-lead">'+e(t('bpRangeHelp'))+'</p>'+durCard+kdCard+'</div>';
  }
  function scenarios(d){
   var refs=d.activity.screenshots||[];
@@ -203,5 +252,5 @@
    (c.saveError?'<p class="lcw-input-error" role="alert">'+e(c.saveError)+'</p>':'')+'<div class="lcw-nav"><button type="button" class="gtw-continue-btn" data-lcw-action="save"'+
    (!LiveCampaignDraft.valid(d,4)||c.saving||!c.projectControl?' disabled':'')+'>'+e(t(c.saving?'lcgSaving':c.editing?'lceSave':active?'lcwLaunch':'lcgCreatePaused'))+'</button></div>';
  }
- window.LiveCampaignWizardView={body:body,header:header,title:title,timeline:timeline,progress:progress,syncRanges:syncRanges,order:ORDER,sourceLabel:sourceLabel,sourcePrice:sourcePrice,section:section,segGroup:segGroup,seg:seg,text:t,number:n,footer:footer,controls:{counter:counter,chip:chip,toggle:toggle,seg:seg,slider:slider}};
+ window.LiveCampaignWizardView={body:body,header:header,title:title,timeline:timeline,progress:progress,syncRanges:syncRanges,order:ORDER,sourceLabel:sourceLabel,sourcePrice:sourcePrice,section:section,segGroup:segGroup,seg:seg,text:t,number:n,formatDays:pluralDays,formatPaid:pluralPaid,footer:footer,controls:{counter:counter,chip:chip,toggle:toggle,seg:seg,slider:slider}};
 })();

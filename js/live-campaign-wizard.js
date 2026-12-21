@@ -175,7 +175,25 @@
         var balance=s.layer.querySelector('[data-lcw-balance]');if(balance)balance.innerHTML=LiveCampaignSourcesView.balance(s.draft,s.context);
         var timeline=s.layer.querySelector('.bp-sheet-body .bp-timeline');if(timeline)timeline.outerHTML=LiveCampaignWizardView.timeline(s.draft,false);
         LiveCampaignWizardView.syncRanges(s.layer,s.draft);
-        var checkpoints=s.layer.querySelector('[data-bp-timeline] > p');if(checkpoints){var n=s.draft.retention.checkpoints.length;checkpoints.textContent=text('bpSummaryKD',{n:n,price:(n-1)*10});}
+        var cpDays=s.draft.retention.checkpoints,cpPaid=cpDays.length-1;
+        var rMin=s.draft.retention.min_days||s.draft.retention.days,rMax=s.draft.retention.max_days||s.draft.retention.days;
+        var rangeBadge=s.layer.querySelector('[data-rt-range-badge]');
+        if(rangeBadge)rangeBadge.textContent=rMin===rMax?LiveCampaignWizardView.formatDays(rMin):(rMin+'–'+rMax+' '+(window.lang==='en'?'d':'дн.'));
+        var paidBadge=s.layer.querySelector('[data-rt-paid-badge]');
+        if(paidBadge)paidBadge.textContent=text('rtPaidShort',{n:cpPaid});
+        var kdSummary=s.layer.querySelector('[data-rt-kd-summary]');
+        if(kdSummary){
+            var sp=kdSummary.querySelector('span'),st=kdSummary.querySelector('strong');
+            if(sp)sp.textContent=LiveCampaignWizardView.formatPaid(cpPaid);
+            if(st)st.textContent=LiveCampaignWizardView.number(cpPaid*10,0)+' $BUST';
+        }
+        var kdChips=s.layer.querySelector('[data-rt-kd-chips]');
+        if(kdChips){
+            kdChips.innerHTML=cpDays.map(function(at){return '<span class="rt-kd-chip'+(at===1?' is-free':at===s.draft.retention.days?' is-final':'')+'">D'+at+'</span>';}).join('');
+            var kdSumTitle=kdChips.closest('details')?.querySelector('summary span');
+            if(kdSumTitle)kdSumTitle.textContent=text('rtAllDaysToggle',{n:cpDays.length});
+        }
+        var checkpoints=s.layer.querySelector('[data-bp-timeline] > p');if(checkpoints){checkpoints.textContent=text('bpSummaryKD',{n:cpDays.length,price:cpPaid*10});}
         var validation=s.layer.querySelector('[data-lcw-validation]');
         if(validation)validation.textContent=invalid(s)?text('lcwInvalidCount'):!LiveCampaignDraft.valid(s.draft,1)?text(LiveCampaignDraft.allowed(s.draft).includes('keywords')&&!s.draft.keywords.length?'lcgNeedKey':'lcwQueryRequired'):'';
     }
@@ -187,10 +205,12 @@
         var identity=attrs.map(function(k){return focused&&focused.dataset[k];});
         var start=focused&&focused.selectionStart,end=focused&&focused.selectionEnd;
         s.context.descriptionOpen=!!panel.querySelector('.lcw-description[open]');
+        var kdOpen=!!panel.querySelector('.rt-kd-details[open]');
         var interval=!!panel.querySelector('[data-bp-checkpoint-interval][open]');
         canvas.innerHTML=LiveCampaignWizardView.body(s.draft,0,s.context);
         panel.innerHTML=s.step===0?'':LiveCampaignWizardView.body(s.draft,s.step,s.context);
-        if(interval&&s.step===2)panel.querySelector('[data-bp-checkpoint-interval]').open=true;
+        if(kdOpen&&s.step===2){var kdEl=panel.querySelector('.rt-kd-details');if(kdEl)kdEl.open=true;}
+        if(interval&&s.step===2){var ivEl=panel.querySelector('[data-bp-checkpoint-interval]');if(ivEl)ivEl.open=true;}
         if(window.LiveScenarioEditor)LiveScenarioEditor.refresh(s.draft.activity,panel);
         if(window.LiveScenarioUI&&panel.querySelector('.lse-editor'))LiveScenarioUI.addInherited(panel.querySelector('.lse-editor'),s.draft.appId);
         shell(s);
@@ -298,13 +318,17 @@
             }else if(errEl)errEl.remove();
             return;
         }
-        if(['daily','period','target','retention','minDays','maxDays','checkpointCount','checkpointInterval','pauseHours'].includes(field)||field.indexOf('cap:')===0||field.indexOf('plan:')===0){
+        if(['daily','period','target','retention','fixedDays','minDays','maxDays','checkpointCount','checkpointInterval','pauseHours'].includes(field)||field.indexOf('cap:')===0||field.indexOf('plan:')===0){
             var min=Number(el.min),max=Number(el.max),value=Number(el.value);
             var ok=/^\d+$/.test(el.value) && Number.isSafeInteger(value) && value>=min && value<=max;
             el.setAttribute('aria-invalid',String(!ok));el.setCustomValidity(ok?'':text('lcwInvalidCount'));
             if(field==='pauseHours'&&ok){s.draft=LiveCampaignDraft.change(s.draft,field,value);s.edited=true;LiveCampaignPaceView.refreshHours(s.layer,s.draft.volume);refresh(s);return;}
             if(!ok){refresh(s);return;}
-            if(field.indexOf('cap:')===0){LiveProjectControl.change(s.context.projectControl,field.slice(4),value);s.context.allocationEdited=true;}else s.draft=LiveCampaignDraft.change(s.draft,field,value);
+            if(field==='fixedDays'){
+                s.draft=LiveCampaignDraft.change(s.draft,'minDays',value);
+                s.draft=LiveCampaignDraft.change(s.draft,'maxDays',value);
+                s.draft=LiveCampaignDraft.change(s.draft,'retention',value);
+            }else if(field.indexOf('cap:')===0){LiveProjectControl.change(s.context.projectControl,field.slice(4),value);s.context.allocationEdited=true;}else s.draft=LiveCampaignDraft.change(s.draft,field,value);
             // Keep adjacent +/- buttons current while typing without replacing the input/keyboard.
             if(el.type!=='range'&&el.parentElement){
                 var buttons=el.parentElement.querySelectorAll('button');
@@ -325,7 +349,7 @@
         if(LiveProjectControl.toggleDisclosure(event))return;
         if(event.target.matches('.bp-sheet')){if(s.direct)return close();finishSheet(s);return;}
         var obsSummary=event.target.closest('summary');
-        if(obsSummary&&obsSummary.parentElement&&obsSummary.parentElement.matches('.sw-obs-details,.sw-listing-ref,.lcw-description')){
+        if(obsSummary&&obsSummary.parentElement&&obsSummary.parentElement.matches('.sw-obs-details,.sw-listing-ref,.lcw-description,.rt-kd-details')){
             event.preventDefault();haptic('select');animateDetails(obsSummary);return;
         }
         var button=event.target.closest('button');if(!button || button.disabled)return;event.stopPropagation();if(s.confirming||s.saving)return;
@@ -416,6 +440,7 @@
         if(action==='step'||action==='next')return showSheet(s,['feedback','geo','volume','contracts'].includes(button.dataset.step)?button.dataset.step:Number(button.dataset.step));
         if(action==='done')return finishSheet(s);
         if(button.dataset.lcwRange){
+            haptic('select');
             var range=button.dataset.lcwRange==='fixed'?[s.draft.retention.days,s.draft.retention.days]:button.dataset.lcwRange.split(':').map(Number);
             s.draft=LiveCampaignDraft.change(s.draft,'minDays',range[0]);
             s.draft=LiveCampaignDraft.change(s.draft,'maxDays',range[1]);
@@ -481,7 +506,7 @@
                     newlyExpandedSource=value;
                     s.context.expandedSource='';
                 }else if(had&&!has&&s.context.expandedSource===value)s.context.expandedSource='';
-            }else if(field==='webMode'||field==='preferredSource'){haptic('select');}
+            }else if(field==='webMode'||field==='preferredSource'||field==='checkpointCount'||field==='checkpointInterval'){haptic('select');}
             if(field==='checkpoint' && next===s.draft){toast('lcwMinimum');return;}s.draft=next;s.edited=true;
             if(newlyExpandedSource){
                 render(s,false);
@@ -561,7 +586,7 @@
                 return;
             }
             if(e.target.dataset.lcwFile)fileInput(s,e.target);
-            else if(['retention','minDays','maxDays','checkpointCount','checkpointInterval'].includes(e.target.dataset.lcwInput)&&!invalid(s))render(s,false);
+            else if(['retention','fixedDays','minDays','maxDays','checkpointCount','checkpointInterval'].includes(e.target.dataset.lcwInput)&&!invalid(s))render(s,false);
         });
         layer.addEventListener('keydown',keydown);
         window.addEventListener('beforeunload',beforeUnload);render(session,true);syncBack();

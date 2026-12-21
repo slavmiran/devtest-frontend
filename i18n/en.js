@@ -5250,7 +5250,7 @@ Object.assign(window.I18NEN, {
   "ldPreferredDays": "Preferred duration",
   "ldPreferredSource": "Preferred source",
   "ldCheckpointCount": "Paid checkpoints",
-  "ldCheckpointInterval": "Or set a checkpoint interval",
+  "ldCheckpointInterval": "Interval between checkpoints",
   "ldCheckpointsHint": "D1 is free. The final day is required. Other checkpoints are spread across the chosen duration and cost 10 $BUST each.",
   "ldSourcesHint": "Allow one or more sources. The tester chooses one track; sources have no quotas. A multi-source distribution cannot be predicted in advance.",
   "ldReview_off": "No review",
@@ -6839,5 +6839,20 @@ Object.assign(window.I18NEN,{
     lseBaseQuotaLine:'Base execution ({n} round(s)): {q} ⚡',
     lsePolicyWarnTitle:'Check Google Play policy compliance',
     lsePolicyWarnBody:'This scenario appears to ask for a public Google Play review. Public reviews and prewritten positive text cannot be incentivized LIVE scenarios. Use Internal Experience Rating or the private Closed/Bridge flow instead.',
-    lseOutOfRangeSuggest:'The last repeat (D{day}) exceeds the minimum retention (D{limit}). Lower open day, repeat count or interval.'
+    lseOutOfRangeSuggest:'The last repeat (D{day}) exceeds the minimum retention (D{limit}). Lower open day, repeat count or interval.',
+    // LF-RETENTION-01
+    rtGroupDuration:'Retention period',
+    rtGroupCheckpoints:'Checkpoints',
+    rtFixedLabel:'Exact',
+    rtFixedSlider:'Exact duration',
+    rtDefaultHint:'Offered first to candidates; exchange estimates use this duration.',
+    rtPaidShort:'{n} paid',
+    rtFreeShort:'Free',
+    rtAllDaysToggle:'All checkpoint days ({n})',
+    rtSummaryLeft:'D1 free · {n} paid checkpoints',
+    rtSummarySingle:'D1 free · {n} paid checkpoint',
+    rtSummaryFew:'D1 free · {n} paid checkpoints',
+    rtLegendScenario:'Scenario',
+    rtLegendFeedback:'Feedback',
+    rtScenarioNote:'Scenario opens on D{day} — duration keeps its schedule aligned.'
 });

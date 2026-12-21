@@ -5265,7 +5265,7 @@ Object.assign(window.I18NRU, {
   "ldPreferredDays": "Предпочтительный срок",
   "ldPreferredSource": "Предпочтительный источник",
   "ldCheckpointCount": "Платных контрольных дней",
-  "ldCheckpointInterval": "Или задайте интервал между КД",
+  "ldCheckpointInterval": "Интервал между КД",
   "ldCheckpointsHint": "D1 бесплатный. Финальный день обязателен. Остальные КД распределяются по сроку выбранного трека; каждый стоит 10 $BUST.",
   "ldSourcesHint": "Разрешите один или несколько источников. Тестер выберет один трек; квот по источникам нет. Для нескольких источников прогноз распределения заранее неизвестен.",
   "ldReview_off": "Без отзывов",
@@ -6854,5 +6854,20 @@ Object.assign(window.I18NRU,{
     lseBaseQuotaLine:'Базовое выполнение ({n} прох.): {q} ⚡',
     lsePolicyWarnTitle:'Проверьте соответствие правилам Google Play',
     lsePolicyWarnBody:'В тексте сценария обнаружен запрос публичного отзыва Google Play. Публичные отзывы и заготовленные положительные тексты нельзя оформлять как вознаграждаемое задание LIVE. Используйте «Внутреннюю оценку опыта» или приватный контур Closed/Bridge.',
-    lseOutOfRangeSuggest:'Последний повтор (D{day}) выходит за минимальный срок (D{limit}). Уменьшите день открытия, число повторов или интервал.'
+    lseOutOfRangeSuggest:'Последний повтор (D{day}) выходит за минимальный срок (D{limit}). Уменьшите день открытия, число повторов или интервал.',
+    // LF-RETENTION-01
+    rtGroupDuration:'Срок удержания',
+    rtGroupCheckpoints:'Контрольные дни',
+    rtFixedLabel:'Точный',
+    rtFixedSlider:'Точный срок',
+    rtDefaultHint:'Предлагается кандидатам первым; по нему считается смета взаимки.',
+    rtPaidShort:'{n} платн.',
+    rtFreeShort:'Беспл.',
+    rtAllDaysToggle:'Все контрольные дни ({n})',
+    rtSummaryLeft:'D1 бесплатно · {n} платных КД',
+    rtSummarySingle:'D1 бесплатно · {n} платный КД',
+    rtSummaryFew:'D1 бесплатно · {n} платных КД',
+    rtLegendScenario:'Сценарий',
+    rtLegendFeedback:'Отклик',
+    rtScenarioNote:'Сценарий открывается на D{day} — срок учитывает его график.'
 });
