@@ -30,9 +30,36 @@
         s.confirming=true;var accepted=await confirm(text('lcwExit'));s.confirming=false;
         if(session===s && (accepted || !accessible(s)))dispose(s);
     }
+    function activeSubView(s){
+        if(!s)return null;
+        if(s.step===1&&s.context.sourceSubView)return {kind:'source',sub:s.context.sourceSubView};
+        if(s.step===3&&window.LiveScenarioEditor&&LiveScenarioEditor.getSubView){
+            var sub=LiveScenarioEditor.getSubView(s.draft.activity);
+            if(sub)return {kind:'scenario',sub:sub};
+        }
+        return null;
+    }
+    function popSubView(s){
+        var cur=activeSubView(s);
+        if(!cur)return false;
+        if(cur.kind==='source'){
+            if(cur.sub.type==='research'&&cur.sub.mode!=='menu'&&cur.sub.mode!=='web'){
+                s.context.sourceSubView={type:'research',mode:'menu'};
+            }else{
+                s.context.sourceSubView=null;
+                s.context.editKeywordText=null;
+                s.context.keyError='';
+            }
+        }else if(cur.kind==='scenario'){
+            LiveScenarioEditor.setSubView(s.draft.activity,null);
+        }
+        render(s,true);
+        return true;
+    }
     function back(){
         var s=session;if(!s)return false;if(!accessible(s)){dispose(s);return true;}if(s.confirming)return true;
         if(s.saving){toast('lcgSaving');return true;}
+        if(popSubView(s))return true;
         if(s.step!==0){if(s.direct){close();return true;}finishSheet(s);return true;}
         close();return true;
     }
@@ -44,10 +71,16 @@
         drawer.hidden=s.step===0;
         page.hidden=!!s.direct;
         page.inert=s.step!==0||!!s.direct;
-        drawer.querySelector('h2').textContent=view.title(s.step);
-        drawer.querySelector('[data-bp-progress]').innerHTML=s.step===0||s.direct?'':view.progress(s.step);
-        drawer.querySelector('footer').innerHTML=s.step===0?'':view.footer(s.draft,s.step,false,s.context);
-        if(s.direct)drawer.querySelector('[data-lcw-action="next"]')?.remove();
+        var sub=activeSubView(s);
+        var backBtn=drawer.querySelector('[data-lcw-action="sub-back"]');
+        if(backBtn)backBtn.hidden=!sub;
+        var titleText=sub?(sub.kind==='source'?LiveCampaignSourcesView.subTitle(sub.sub):LiveScenarioEditor.subTitle(s.draft.activity,sub.sub)):view.title(s.step);
+        drawer.querySelector('h2').textContent=titleText;
+        drawer.querySelector('[data-bp-progress]').innerHTML=s.step===0||s.direct||sub?'':view.progress(s.step);
+        var foot=drawer.querySelector('footer');
+        foot.hidden=!!sub;
+        foot.innerHTML=s.step===0||sub?'':view.footer(s.draft,s.step,false,s.context);
+        if(s.direct&&!sub)drawer.querySelector('[data-lcw-action="next"]')?.remove();
         page.querySelector('.lcw-footer').innerHTML=view.footer(s.draft,0,s.estimateOpen,s.context);
         var wallet=window.ReviewCredits&&ReviewCredits.get(),quota=page.querySelector('[data-bp-wallet]');
         quota.textContent='⚡ '+(wallet&&Number.isFinite(Number(wallet.available))?view.number(wallet.available,2):'…');
@@ -186,6 +219,24 @@
         if(field==='scenarioLimit'){var limit=el.value===''?null:Number(el.value),valid=limit===null||Number.isInteger(limit)&&limit>=1&&limit<=100000;el.setAttribute('aria-invalid',String(!valid));if(valid){s.draft=LiveCampaignDraft.change(s.draft,field,limit);s.edited=true;}refresh(s);return;}
         if(field==='scenarioTitle'){s.draft=LiveCampaignDraft.change(s.draft,field,el.value);s.edited=true;refresh(s);return;}
         if(field==='manualKey'){s.context.manualKey=el.value;return;}
+        if(field==='editKeywordText'){
+            var keyId=el.dataset.keyword;
+            s.context.editKeywordText=el.value;
+            var renamed=LiveCampaignDraft.keyword(s.draft,keyId,'keyword',el.value);
+            if(renamed===s.draft){
+                s.context.keyError=text('swKeyDuplicate');
+            }else{
+                s.draft=renamed;
+                s.context.keyError='';
+                s.edited=true;
+            }
+            var errEl=s.layer.querySelector('.sw-inline-error');
+            if(s.context.keyError){
+                if(errEl)errEl.textContent=s.context.keyError;
+                else{var p=document.createElement('p');p.className='sw-inline-error';p.setAttribute('role','alert');p.textContent=s.context.keyError;el.closest('.sw-field')?.after(p);}
+            }else if(errEl)errEl.remove();
+            return;
+        }
         if(['daily','period','target','retention','minDays','maxDays','checkpointCount','checkpointInterval','pauseHours'].includes(field)||field.indexOf('cap:')===0||field.indexOf('plan:')===0){
             var min=Number(el.min),max=Number(el.max),value=Number(el.value);
             var ok=/^\d+$/.test(el.value) && Number.isSafeInteger(value) && value>=min && value<=max;
@@ -216,6 +267,55 @@
         var action=button.dataset.lcwAction,field=button.dataset.lcwField,id=button.dataset.keyword;if(window.LiveScenarioEditor&&LiveScenarioEditor.click(s.draft.activity,button,s.media)){s.edited=true;render(s,false);return;}
         if(button.hasAttribute('data-ct-enable')){s.draft.contracts.enabled=!s.draft.contracts.enabled;s.edited=true;render(s,false);return;}
         if(button.dataset.ctMode){s.draft.contracts.payout_mode=button.dataset.ctMode;s.edited=true;render(s,false);return;}
+        if(action==='sub-back'){popSubView(s);return;}
+        if(action==='edit-key'){
+            var editRow=s.draft.keywords.find(function(k){return k.id===id;});if(!editRow)return;
+            s.context.sourceSubView={type:'keyword',id:id};s.context.editKeywordText=editRow.keyword;s.context.keyError='';render(s,true);return;
+        }
+        if(action==='new-reserve-key'){
+            var nextReserve=LiveCampaignDraft.addKeyword(s.draft,window.lang==='en'?'Reserve query':'Резервный запрос',{is_fallback:true});
+            if(nextReserve===s.draft){
+                var idx=1,candidate='';
+                while(idx<=25){candidate=(window.lang==='en'?'Reserve query ':'Резервный запрос ')+idx;nextReserve=LiveCampaignDraft.addKeyword(s.draft,candidate,{is_fallback:true});if(nextReserve!==s.draft)break;idx++;}
+            }
+            if(nextReserve===s.draft){toast('lcwKeyInvalid');return;}
+            s.draft=nextReserve;s.edited=true;
+            var created=s.draft.keywords[s.draft.keywords.length-1];
+            s.context.sourceSubView={type:'keyword',id:created.id,isNewReserve:true};s.context.editKeywordText=created.keyword;s.context.keyError='';render(s,true);return;
+        }
+        if(action==='open-research'){
+            var rMode=button.dataset.research||'menu';
+            if(rMode==='passport'&&!s.context.market)readData(s,'market');
+            s.context.sourceSubView={type:'research',mode:rMode};s.context.passportPicked=[];s.context.csvPicked=[];render(s,true);return;
+        }
+        if(action==='passport-more'){s.context.passportShowAll=!s.context.passportShowAll;render(s,false);return;}
+        if(action==='passport-pick'||action==='csv-pick'){
+            var pKey=action==='passport-pick'?'passportPicked':'csvPicked';
+            var list=s.context[pKey]||[],phrase=button.dataset.keywordText;
+            if(!phrase)return;
+            if(list.includes(phrase))s.context[pKey]=list.filter(function(x){return x!==phrase;});
+            else s.context[pKey]=list.concat(phrase);
+            render(s,false);return;
+        }
+        if(action==='passport-add-selected'||action==='csv-add-selected'){
+            var srcKey=action==='passport-add-selected'?'passportPicked':'csvPicked';
+            var chosen=s.context[srcKey]||[],added=0;
+            chosen.forEach(function(phrase){var nx=LiveCampaignDraft.addKeyword(s.draft,phrase);if(nx!==s.draft){s.draft=nx;added++;}});
+            s.context[srcKey]=[];if(added){s.edited=true;if(window.showToast)showToast(text('swResAddedBatch',{n:added}));}
+            s.context.sourceSubView=null;s.context.expandedSource='keywords';render(s,true);return;
+        }
+        if(action==='csv-attach'){var csvEl=s.layer.querySelector('[data-lcw-csv]');if(csvEl)csvEl.click();return;}
+        if(action==='key-enabled'){
+            var enRow=s.draft.keywords.find(function(k){return k.id===id;});if(!enRow)return;
+            s.draft=LiveCampaignDraft.keyword(s.draft,id,'enabled',enRow.enabled===false);s.edited=true;render(s,false);return;
+        }
+        if(action==='key-type'){
+            s.draft=LiveCampaignDraft.keyword(s.draft,id,'is_fallback',button.dataset.reserve==='true');s.edited=true;render(s,false);return;
+        }
+        if(action==='remove-key-close'){
+            s.media.remove('keyword:'+id);s.draft=LiveCampaignDraft.keyword(s.draft,id,'remove');s.edited=true;
+            s.context.sourceSubView=null;s.context.editKeywordText=null;s.context.keyError='';render(s,true);return;
+        }
         if(action==='key-geo'){var row=s.draft.keywords.find(function(k){return k.id===id;});if(!row)return;ShowcaseGeo.openPicker({value:null,titleKey:'kwGeo',hintKey:'kwGeoHint',anyKey:'lcGeoAny',onChoose:function(code){if(!accessible(s))return;var countries=code?Array.from(new Set((row.geo_countries||[]).concat(code))).slice(0,50):[];s.draft=LiveCampaignDraft.keyword(s.draft,id,'geo_countries',countries);s.edited=true;render(s,false);}});return;}
         if(action==='key-geo-remove'){var row=s.draft.keywords.find(function(k){return k.id===id;});s.draft=LiveCampaignDraft.keyword(s.draft,id,'geo_countries',(row.geo_countries||[]).filter(function(code){return code!==button.dataset.country;}));s.edited=true;render(s,false);return;}
         if(action==='key-fallback'){var row=s.draft.keywords.find(function(k){return k.id===id;});s.draft=LiveCampaignDraft.keyword(s.draft,id,'is_fallback',!row.is_fallback);s.edited=true;render(s,false);return;}
@@ -327,7 +427,7 @@
         if(event)event.stopPropagation();if(session){if(!accessible(session))dispose(session);else return;}
         var p=project(id),signed=actor();if(!p || !signed){toast('lcwNoAccess');return;}
         var layer=document.createElement('div');layer.id='live-campaign-wizard';layer.className='modal-overlay active gtw-overlay';
-        layer.innerHTML='<section class="lcw-page" role="dialog" aria-modal="true" aria-labelledby="lcw-title"><header class="gtw-header"><button type="button" class="gtw-back-btn" data-lcw-action="back" aria-label="'+text('lcwBack')+'">‹</button><div class="lcw-header-center">'+LiveCampaignWizardView.header()+'</div><div class="lcw-header-actions"><button type="button" class="meta-chip bp-wallet" data-lcw-action="wallet" data-bp-wallet aria-label="'+text('growthWallet')+'"></button><button type="button" class="gtw-forward-btn lcw-learn-btn" data-lcw-action="learn" data-topic="spikes" aria-haspopup="dialog" aria-label="'+text('lcpLearn')+'" title="'+text('lcpLearn')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16M12 5C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z"/></svg></button><button type="button" class="gtw-forward-btn" data-lcw-action="close" aria-label="'+text('lcwClose')+'">×</button></div></header><main class="lcw-scroll gtw-body"></main><footer class="lcw-footer"></footer></section><div class="bp-sheet" hidden><section role="dialog" aria-modal="true" aria-labelledby="bp-sheet-title" class="bp-sheet-dialog"><header><div class="bp-sheet-heading"><div data-bp-progress></div><h2 id="bp-sheet-title" tabindex="-1"></h2></div><button type="button" class="bp-sheet-close" data-lcw-action="done" aria-label="'+text('lcwClose')+'">×</button></header><div class="bp-sheet-body"></div><footer></footer></section></div>';
+        layer.innerHTML='<section class="lcw-page" role="dialog" aria-modal="true" aria-labelledby="lcw-title"><header class="gtw-header"><button type="button" class="gtw-back-btn" data-lcw-action="back" aria-label="'+text('lcwBack')+'">‹</button><div class="lcw-header-center">'+LiveCampaignWizardView.header()+'</div><div class="lcw-header-actions"><button type="button" class="meta-chip bp-wallet" data-lcw-action="wallet" data-bp-wallet aria-label="'+text('growthWallet')+'"></button><button type="button" class="gtw-forward-btn lcw-learn-btn" data-lcw-action="learn" data-topic="spikes" aria-haspopup="dialog" aria-label="'+text('lcpLearn')+'" title="'+text('lcpLearn')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16M12 5C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z"/></svg></button><button type="button" class="gtw-forward-btn" data-lcw-action="close" aria-label="'+text('lcwClose')+'">×</button></div></header><main class="lcw-scroll gtw-body"></main><footer class="lcw-footer"></footer></section><div class="bp-sheet" hidden><section role="dialog" aria-modal="true" aria-labelledby="bp-sheet-title" class="bp-sheet-dialog"><header><button type="button" class="bp-sheet-back" data-lcw-action="sub-back" aria-label="'+text('lcwBack')+'" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><div class="bp-sheet-heading"><div data-bp-progress></div><h2 id="bp-sheet-title" tabindex="-1"></h2></div><button type="button" class="bp-sheet-close" data-lcw-action="done" aria-label="'+text('lcwClose')+'">×</button></header><div class="bp-sheet-body"></div><footer></footer></section></div>';
         function asset(assetId){return assetId?{assetId:assetId,name:text('lcwReference'),url:String(window.API_BASE||'/api').replace(/\/$/,'')+'/apps/'+Number(id)+'/campaigns/'+Number(campaign.id)+'/assets/'+Number(assetId)+'?init_data='+encodeURIComponent(signed)}:null;}
         var draft=campaign?LiveCampaignDraft.fromCampaign(p,campaign,asset):LiveCampaignDraft.create(p);
         session={draft:draft,editing:campaign||null,step:0,actor:signed,layer:layer,initial:fingerprint(draft),edited:false,webEdited:!!campaign,confirming:false,estimateOpen:false,
@@ -335,7 +435,25 @@
             readers:[],media:LiveCampaignWizardMedia.create(),focus:event && event.target && event.target.closest('button') || document.activeElement,overflow:document.body.style.overflow};
         document.body.style.overflow='hidden';document.body.appendChild(layer);
         layer.addEventListener('click',click);layer.addEventListener('input',input);
-        layer.addEventListener('change',function(e){var s=session;if(!s)return;if(!accessible(s)){dispose(s);return;}if(e.target.dataset.lcwFile)fileInput(s,e.target);else if(['retention','minDays','maxDays','checkpointCount','checkpointInterval'].includes(e.target.dataset.lcwInput)&&!invalid(s))render(s,false);});
+        layer.addEventListener('change',function(e){
+            var s=session;if(!s)return;if(!accessible(s)){dispose(s);return;}
+            if(e.target.hasAttribute('data-lcw-csv')){
+                var csvFile=e.target.files[0];if(!csvFile)return;
+                var reader=new FileReader();
+                reader.onload=function(){
+                    if(!accessible(s))return;
+                    var parsed=LiveCampaignSourcesView.parseCsvQueries(String(reader.result||''));
+                    s.context.csvRows=parsed;s.context.csvPicked=[];
+                    s.context.csvError=parsed.length?'':text('swCsvEmpty');
+                    render(s,false);
+                };
+                reader.readAsText(csvFile);
+                e.target.value='';
+                return;
+            }
+            if(e.target.dataset.lcwFile)fileInput(s,e.target);
+            else if(['retention','minDays','maxDays','checkpointCount','checkpointInterval'].includes(e.target.dataset.lcwInput)&&!invalid(s))render(s,false);
+        });
         layer.addEventListener('keydown',keydown);
         window.addEventListener('beforeunload',beforeUnload);render(session,true);syncBack();
         var s=session;s.campaignRead=readData(s,'campaigns');

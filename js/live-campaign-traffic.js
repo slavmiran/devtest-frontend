@@ -12,6 +12,17 @@
         if(!Number.isSafeInteger(total))return null;
         return {counts:counts,total:total,asOf:data.as_of || null};
     }
+    function observed(existing) {
+        if (!existing || !existing.counts) {
+            return { available:false, total:0, asOf:null, channels:KEYS.map(function(k){return {key:k,count:0,percent:0};}) };
+        }
+        var total = Number.isSafeInteger(existing.total) ? existing.total : KEYS.reduce(function(sum,k){return sum+(existing.counts[k]||0);},0);
+        var channels = KEYS.map(function(k){
+            var count = existing.counts[k] || 0;
+            return { key:k, count:count, percent:total ? count * 100 / total : 0 };
+        });
+        return { available:true, total:total, asOf:existing.asOf || null, channels:channels };
+    }
     function mix(draft, existing) {
         var added=LiveCampaignDraft.counts(draft),before=existing && existing.counts;
         var counts={},total=0;
@@ -21,5 +32,5 @@
         return {total:total,channels:channels,dominant:dominant,unknown:counts.unknown,
             status:!total?'empty':dominant?'warning':counts.unknown*100>total*20?'uncertain':'balanced'};
     }
-    window.LiveCampaignTraffic={baseline:baseline,mix:mix};
+    window.LiveCampaignTraffic={baseline:baseline,observed:observed,mix:mix};
 })();

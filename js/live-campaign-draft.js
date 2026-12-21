@@ -85,15 +85,21 @@
   else return d;
   return n;
  }
- function addKeyword(d,value){
+ function addKeyword(d,value,opts){
   var phrase=LiveCampaignKeywords.clean(value);
   if(!phrase||phrase.length>80||/[\p{Cc}]/u.test(phrase)||d.keywords.length>=20||d.keywords.some(function(k){return LiveCampaignKeywords.identity(k.keyword)===LiveCampaignKeywords.identity(phrase);}))return d;
-  var n=clone(d);n.keywords.push({id:'k'+n.nextKeywordId++,keyword:phrase,position:'',enabled:true,screenshot:null});return n;
+  var n=clone(d);n.keywords.push({id:'k'+n.nextKeywordId++,keyword:phrase,position:'',enabled:true,is_fallback:!!(opts&&opts.is_fallback),geo_countries:[],screenshot:null});return n;
  }
  function keyword(d,id,f,v){
   if(!d.keywords.some(function(k){return k.id===id;}))return d;
   var n=clone(d),row=n.keywords.find(function(k){return k.id===id;});
   if(f==='remove')n.keywords=n.keywords.filter(function(k){return k.id!==id;});
+  else if(f==='keyword'){
+   var phrase=LiveCampaignKeywords.clean(v);
+   if(!phrase||phrase.length>80||/[\p{Cc}]/u.test(phrase)||n.keywords.some(function(k){return k.id!==id&&LiveCampaignKeywords.identity(k.keyword)===LiveCampaignKeywords.identity(phrase);}))return d;
+   row.keyword=phrase;
+  }
+  else if(f==='enabled'&&typeof v==='boolean')row.enabled=v;
   else if(f==='position'&&typeof v==='string'&&v.length<=80)row.position=v;
   else if(f==='geo_countries'&&Array.isArray(v))row.geo_countries=v;
   else if(f==='is_fallback'&&typeof v==='boolean')row.is_fallback=v;

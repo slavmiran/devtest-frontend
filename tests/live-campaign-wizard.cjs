@@ -121,13 +121,29 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   assert.equal(await layer.locator('.lcw-page').evaluate(el=>el.inert),true);
   await drawer.locator('[data-lcw-field="allowedSource"][data-value="keywords"]').click();
   assert.equal(await drawer.locator('[data-lcw-action="next"]').isDisabled(),true);
+  // Observed Sources must show ONLY real baseline (100 installs from analytics), NOT planned volume
+  assert.match(await drawer.locator('[data-lcw-balance]').innerText(),/100/);
   await field('manualKey').fill('family budget');await field('manualKey').press('Enter');
   assert.equal(await drawer.locator('[data-keyword-row]').count(),1);
+  // Open Research Hub and verify Passport Ideas noise filtering & back nav
+  await drawer.locator('[data-lcw-action="open-research"][data-research="menu"]').click();
+  await drawer.locator('[data-sw-research="menu"]').waitFor();
+  await drawer.locator('[data-lcw-action="open-research"][data-research="passport"]').click();
+  await drawer.locator('[data-sw-research="passport"]').waitFor();
+  await drawer.locator('[data-lcw-action="sub-back"]').click();
+  await drawer.locator('[data-sw-research="menu"]').waitFor();
+  await drawer.locator('[data-lcw-action="sub-back"]').click();
+  // Open Single Keyword Editor for k1 and attach reference screenshot
+  await drawer.locator('[data-keyword-row="k1"]').click();
+  await drawer.locator('[data-sw-keyword-editor="k1"]').waitFor();
   await drawer.locator('[data-lcw-file="keyword:k1"]').setInputFiles({name:'reference.png',mimeType:'image/png',buffer:png});
-  await drawer.locator('.lcw-attachment figure').waitFor();
+  await drawer.locator('.sw-media-preview').waitFor();
+  await screenshot('blueprint_keyword_editor');
+  await drawer.locator('.sw-primary-btn[data-lcw-action="sub-back"]').click();
   const keywordDefault=drawer.locator('[data-lcw-field="preferredSource"][data-value="keywords"]');
   await keywordDefault.click();
   assert.equal(await keywordDefault.getAttribute('aria-pressed'),'true');
+  await screenshot('blueprint_sources');
   await done();
 
   await block('geo');

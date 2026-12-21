@@ -47,6 +47,13 @@ const project={id:42,name:'Family Budget Planner',live_metrics:{source:'devtesth
  const unknown=traffic.baseline({source:'devtesthub_live',source_counts:{link:0,browser:0,key:0,unknown:100}});assert.equal(traffic.mix(custom,unknown).status,'uncertain');
  const keys=ideas.suggest({title:'Family Budget Planner',summary:'Track family budget and travel expenses',description:'<script>evil script()</script> Family budget for everyone.'});
  assert.ok(keys.includes('family budget'));assert.equal(keys.some(k=>k.includes('evil')),false);assert.ok(keys.every(k=>k.split(' ').length<=3));assert.equal(keys.includes('and'),false);
+ const ruKeys=ideas.suggest({title:'Habit Flow',summary:'Поможем вам наладить их привычки на OS Android',description:'Простое приложение для вас и их задач. Бесплатно скачать.'});
+ assert.equal(ruKeys.includes('их'),false,'No RU pronoun noise');assert.equal(ruKeys.includes('вам'),false,'No RU pronoun noise');assert.equal(ruKeys.includes('os'),false,'No short OS noise');assert.equal(ruKeys.includes('приложение'),false,'No store boilerplate');
+ const obs=traffic.observed(base);assert.equal(obs.available,true);assert.equal(obs.total,100,'Observed counts must NOT mix planned installs');assert.equal(traffic.observed(null).available,false);
+ let renamed=model.addKeyword(model.create(project),'Alpha Key',{is_fallback:true});
+ assert.equal(renamed.keywords[0].is_fallback,true);
+ renamed=model.keyword(renamed,renamed.keywords[0].id,'enabled',false);assert.equal(renamed.keywords[0].enabled,false);
+ renamed=model.keyword(renamed,renamed.keywords[0].id,'keyword','Beta Key');assert.equal(renamed.keywords[0].keyword,'Beta Key');
  for(const rate of [null,NaN,Infinity,-1,'12']){const empty=model.create({...project,live_metrics:{...project.live_metrics,installs:{per_day:rate}}});assert.equal(empty.baseline.available,false);assert.equal(model.applyStrategy(empty,'aso').volume.dailyInstalls,1);}
  const monthly=model.create({...project,live_metrics:{...project.live_metrics,installs:{per_day:0,baseline:{available:true,days:28,per_day:.5}}}});assert.equal(monthly.baseline.available,true);assert.equal(monthly.baseline.perDay,.5);assert.equal(monthly.baseline.days,28);
  const inactive=model.create({...project,live_metrics:{...project.live_metrics,installs:{per_day:0,baseline:{available:false,days:null,per_day:null}}}});assert.equal(inactive.baseline.available,false);
