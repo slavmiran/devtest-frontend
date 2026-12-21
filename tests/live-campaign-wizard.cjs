@@ -156,8 +156,16 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 
   await block(3);
   await field('scenarioTitle').fill(language==='ru'?'Проверка бюджета':'Budget workflow');
+  await drawer.locator('[data-lse-toggle="advancedOpen"]').click();
   await field('scenarioLimit').fill('8');
+  await drawer.locator('[data-lse-edit-step]').first().click();
   await drawer.locator('[data-lse-field="text"]').first().fill(language==='ru'?'Создать семейный бюджет':'Create a family budget');
+  await screenshot('blueprint_scenario_step');
+  await drawer.locator('[data-lse-sub-back]').click();
+  await drawer.locator('[data-lse-open-preview]').click();
+  await drawer.locator('[data-lse-preview]').waitFor();
+  await screenshot('blueprint_scenario_preview');
+  await drawer.locator('[data-lse-sub-back]').click();
   await fit();await screenshot('blueprint_scenario');
   await drawer.locator('[data-lcw-action="next"]').click();
   await drawer.locator('[data-pf-campaign-mutual]').check();

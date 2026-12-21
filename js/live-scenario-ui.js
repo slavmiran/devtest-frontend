@@ -18,7 +18,14 @@
     '<p class="lm-error" role="alert"></p>',{onclose:function(){media.clear();}});
   var save=layer.querySelector('[data-lrs-save]'), error=layer.querySelector('[role=alert]');
   function validate(){save.disabled=!LiveScenarioEditor.valid(activity,maxDay)||!!layer.querySelector('[aria-invalid="true"]');}
-  function paint(){layer.querySelector('[data-lrs-editor]').innerHTML=LiveScenarioEditor.body(activity,maxDay);LiveScenarioEditor.refresh(activity,layer);validate();}
+  function paint(){
+   var sub=LiveScenarioEditor.getSubView?.(activity);
+   var headTitle=layer.querySelector('.lm-sheet-header h2');
+   if(headTitle)headTitle.textContent=sub?LiveScenarioEditor.subTitle(activity,sub):t('lrAddScenario');
+   save.hidden=!!sub;
+   layer.querySelector('[data-lrs-editor]').innerHTML=LiveScenarioEditor.body(activity,maxDay);
+   LiveScenarioEditor.refresh(activity,layer);validate();
+  }
   addInherited(layer.querySelector('[data-lrs-editor]'),app);
   paint();
   layer.addEventListener('input',function(ev){

@@ -103,7 +103,9 @@
  function scenarios(d){
   var refs=d.activity.screenshots||[];
   var gallery=refs.length?'<details class="lr-scenario-preview"><summary>'+e(t('lseLegacyMedia'))+'</summary>'+Array.from({length:refs.length},function(_,i){return LiveCampaignSourcesView.screenshot('scenario:'+i,refs[i]);}).join('')+'</details>':'';
-  return toggle('activity','lcwActivity',d.activity.enabled,false,'bpScenarioHint')+(d.activity.enabled?LiveScenarioEditor.body(d.activity,d.retention.min_days||d.retention.days)+gallery:'');
+  return d.activity.enabled
+   ? LiveScenarioEditor.body(d.activity,d.retention.min_days||d.retention.days,{showEnableSwitch:true})+gallery
+   : toggle('activity','lcwActivity',false,false,'bpScenarioHint');
  }
  function volumeOnly(d,c){
   var finite=d.volume.limit_mode!=='budget';

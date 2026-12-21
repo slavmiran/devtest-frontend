@@ -264,7 +264,12 @@
         if(LiveProjectControl.toggleDisclosure(event))return;
         if(event.target.matches('.bp-sheet')){if(s.direct)return close();finishSheet(s);return;}
         var button=event.target.closest('button');if(!button || button.disabled)return;event.stopPropagation();if(s.confirming||s.saving)return;
-        var action=button.dataset.lcwAction,field=button.dataset.lcwField,id=button.dataset.keyword;if(window.LiveScenarioEditor&&LiveScenarioEditor.click(s.draft.activity,button,s.media)){s.edited=true;render(s,false);return;}
+        var action=button.dataset.lcwAction,field=button.dataset.lcwField,id=button.dataset.keyword;
+        if(window.LiveScenarioEditor&&LiveScenarioEditor.click(s.draft.activity,button,s.media)){
+            var isUiOnly='lseToggle' in button.dataset||'lseEditStep' in button.dataset||'lseOpenPreview' in button.dataset||'lseSubBack' in button.dataset||'lseAcc' in button.dataset;
+            if(!isUiOnly)s.edited=true;
+            render(s,'lseEditStep' in button.dataset||'lseOpenPreview' in button.dataset||'lseSubBack' in button.dataset);return;
+        }
         if(button.hasAttribute('data-ct-enable')){s.draft.contracts.enabled=!s.draft.contracts.enabled;s.edited=true;render(s,false);return;}
         if(button.dataset.ctMode){s.draft.contracts.payout_mode=button.dataset.ctMode;s.edited=true;render(s,false);return;}
         if(action==='sub-back'){popSubView(s);return;}
