@@ -30,6 +30,7 @@
         eyeOff:'<path d="m3 3 18 18M10 6l2 0c6.5 0 10 6 10 6a17 17 0 0 1-3 3M6 7.5A16 16 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 4-1"/>',
         lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
         pin:'<path d="m16 3 5 5-4 1-3 5 1 3-3 1-3-3-6 6m6-6-3-3 1-3 3 1 5-3z"/>',
+        close:'<path d="M6 6l12 12M18 6 6 18"/>',
         route:'<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h10a4 4 0 0 1 0 8H7a3 3 0 0 0 0 6h10"/>',
         link:'<path d="m10 13 4-4M8 16l-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 4a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-2 2" transform="translate(1 2) scale(.9)"/>',
         globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
@@ -457,12 +458,17 @@
         const layer = document.createElement('div');
         layer.className = 'modal-overlay active project-instructions-overlay lf-project-picker';
         layer.style.zIndex = '12000';
-        layer.innerHTML = '<section class="project-instructions-sheet lm-sheet" role="dialog" aria-modal="true" aria-label="' + e(t('lfSwitch')) + '">' +
-            '<header class="lm-sheet-header"><h2>' + e(t('lfSwitch')) + '</h2><button type="button" data-lf-picker-close aria-label="' + e(t('lmClose')) + '">×</button></header>' +
+        layer.innerHTML = '<section class="lf-picker-sheet" role="dialog" aria-modal="true" aria-label="' + e(t('lfSwitch')) + '">' +
+            '<div class="lf-picker-handle" aria-hidden="true"></div>' +
+            '<header class="lf-picker-head"><h2>' + e(t('lfSwitch')) + '</h2><button type="button" class="lf-picker-close" data-lf-picker-close aria-label="' + e(t('lmClose')) + '">' + icon('close') + '</button></header>' +
             (projects.length > 6 ? '<input type="search" data-lf-picker-search placeholder="' + e(t('mkSearch')) + '">' : '') +
-            '<div class="lf-picker-list">' + projects.map(project => '<button type="button" data-lf-pick="' + idOf(project) + '"' +
-                (idOf(project) === selected.id ? ' aria-current="true"' : '') + '>' + avatar(project) +
-                '<span><strong class="notranslate">' + e(nameOf(project)) + '</strong><small>LIVE</small></span></button>').join('') + '</div></section>';
+            '<div class="lf-picker-list">' + projects.map(project => {
+                const current = idOf(project) === selected.id;
+                return '<button type="button" class="lf-picker-row" data-lf-pick="' + idOf(project) + '"' +
+                    (current ? ' aria-current="true"' : '') + '>' + avatar(project) +
+                    '<span class="lf-picker-copy"><strong class="notranslate">' + e(nameOf(project)) + '</strong><small>LIVE</small></span>' +
+                    (current ? icon('check') : '<span class="lf-picker-mark"></span>') + '</button>';
+            }).join('') + '</div></section>';
         document.body.appendChild(layer);
         const close = () => layer.remove();
         layer.addEventListener('click', event => {
