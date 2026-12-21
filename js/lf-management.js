@@ -152,20 +152,20 @@
         }
 
         const results = panel(e(t('mgGroupResults')),
-            (route ? row(t('mgScenario'), t('mgScenarioHint'), 'target', 'mg-scenario', false, scenarioText) : '') +
-            row(t('pfModule'), t('mgImpressionHint'), 'star', 'mg-feedback', false, impText) +
-            row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports'));
+            (route ? row(t('mgScenario'), t('mgScenarioHint'), 'target', 'mg-scenario', false, scenarioText, '', scenario.enabled ? 'active-dot' : 'muted') : '') +
+            row(t('pfModule'), t('mgImpressionHint'), 'star', 'mg-feedback', false, impText, '', impSettings && impSettings.mode !== 'off' ? 'active' : 'muted') +
+            row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports', false, '', '', 'muted'));
 
         const info = panel(e(t('mgGroupParticipant')),
-            row(t('mgOwnerComment'), t('mgOwnerCommentHint'), 'message', 'mg-comment', false, t(hasComment ? 'mgEnabled' : 'mgDisabled')) +
-            row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, accessValue) +
+            row(t('mgOwnerComment'), t('mgOwnerCommentHint'), 'message', 'mg-comment', false, t(hasComment ? 'mgEnabled' : 'mgDisabled'), '', hasComment ? 'active' : 'muted') +
+            row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, accessValue, '', hasAccessData && accessEnabled ? 'active' : 'muted') +
             row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, project.target_lang && project.target_lang !== 'ALL' ? project.target_lang : t('mgAnyLanguage')));
 
         const audience = panel(e(t('mgGroupAudience')),
-            (route ? row(t('mgGeography'), t('mgGeographyHint'), 'globe', 'mg-geo', false, geo) : '') +
-            row(t('pcParamsAndroid'), t('mgAndroidHint'), 'phone', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : '') +
-            row(t('lseBrandFilter'), t('mgBrandsHint'), 'shield', 'mg-brands') +
-            row(t('mgReputation'), t('mgReputationHint'), 'shield', 'mg-reputation', false, relText));
+            (route ? row(t('mgGeography'), '', '', 'mg-geo', false, geo) : '') +
+            row(t('pcParamsAndroid'), '', '', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : t('mgAnyVersion')) +
+            row(t('lseBrandFilter'), '', '', 'mg-brands', false, t('mgAnyBrands')) +
+            row(t('mgReputation'), '', '', 'mg-reputation', false, relText));
 
         const activeTab = previewTabs.get(appId) || 'market';
         const previewCard = window.LFManagementEditors
@@ -188,8 +188,8 @@
             '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + results + info + audience;
         return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p>' +
             panel(e(t('mgPrimaryRoute')),
-                row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, route.status === 'active', 'switch') +
-                row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText) +
+                row(t('mgMutualChannel'), t('mgMutualHint'), 'repeat', 'mg-route-status', false, route.status === 'active', 'switch', route.status === 'active' ? 'active' : 'muted') +
+                row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText, '', issue ? 'warn' : 'active') +
                 row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText) +
                 row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText),
                 readinessBadge) +
@@ -338,8 +338,20 @@
         else if (section === 'contracts') body = renderContracts(project, routes, row, t, e, number);
         else if (section === 'flow') body = renderFlow(project, row, t, e, number);
         else if (section === 'campaigns') body = renderCampaigns(project, routes, row, t, e, number);
-        return '<button class="lf-return" data-lf-action="exit-detail" type="button">‹ ' + e(t('lfManage')) +
-            '</button><section class="lf-section lf-management"><h3 class="lf-mg-title" tabindex="-1">' + e(t('lf_' + section)) + '</h3>' + body + '</section>';
+        const appId = Number(project.id || project.app_id);
+        const iconFn = window.LFProjectSpace?.icon;
+        const backIcon = iconFn ? iconFn('back') : '‹';
+        const settingsIcon = iconFn ? iconFn('settings') : '⚙';
+        const pinned = document.getElementById('project-card-' + appId)?.querySelector('[data-pp-pin][aria-pressed="true"]');
+        const pinBadge = pinned && iconFn ? '<span class="lf-header-pin" role="img" aria-label="' + e(t('ppUnpin')) + '">' + iconFn('pin') + '</span>' : '';
+        const projectName = project.name || project.package_name || 'LIVE';
+        return '<section class="lf-section lf-management">' +
+            '<header class="lf-project-head lf-sub-head">' +
+            '<button class="lf-icon-button lf-sub-back" data-lf-action="exit-detail" type="button" aria-label="' + e(t('lfManage')) + '">' + backIcon + '</button>' +
+            '<div class="lf-sub-title"><h3 class="lf-mg-title" tabindex="-1">' + e(t('lf_' + section)) + '</h3>' +
+            '<small>' + e(projectName) + ' · ' + e(t('lfManage')) + '</small></div>' +
+            '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + settingsIcon + pinBadge + '</button>' +
+            '</header>' + body + '</section>';
     }
 
     for (const [action, step] of [['mg-route', 1], ['mg-geo', 'geo'], ['mg-retention', 2], ['mg-scenario', 3], ['mg-volume', 'volume'], ['mg-contract-route', 'contracts']]) {

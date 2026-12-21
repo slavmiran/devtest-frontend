@@ -93,15 +93,17 @@
             .replace(/^[\p{Extended_Pictographic}\p{Variation_Selector}\s]+/u, '');
         return project.is_accepting_new_testers === true ? t('lwsIntakeEnabled') : t('lwsIntakeUnknown');
     }
-    function row(title, description, glyph, action, disabled = false, value = '', mode = '') {
+    function row(title, description, glyph, action, disabled = false, value = '', mode = '', tone = '') {
         const switched = mode === 'switch';
-        return '<button type="button" class="lf-row' + (switched ? ' is-switch' : '') + '" data-lf-action="' + action + '"' +
+        const toneCls = tone ? ' is-tone-' + tone : '';
+        const dot = (tone === 'active-dot' || tone === 'warn') ? '<i class="lf-state-dot" aria-hidden="true"></i>' : '';
+        return '<button type="button" class="lf-row' + (switched ? ' is-switch' : '') + toneCls + '" data-lf-action="' + action + '"' +
             (disabled ? ' disabled' : '') + (switched ? ' aria-pressed="' + (value ? 'true' : 'false') + '"' : '') + '>' +
             (glyph ? icon(glyph) : '') + '<span class="lf-row-copy"><strong>' + e(title) + '</strong>' +
             (description ? '<small>' + e(description) + '</small>' : '') +
             (disabled ? '<small>' + e(t('lfUnavailable')) + '</small>' : '') + '</span>' +
             (switched ? '<i class="lf-switch' + (value ? ' is-on' : '') + '" aria-hidden="true"></i>' :
-                (value ? '<em class="lf-value">' + e(value) + '</em>' : '') + (disabled ? '' : icon('chev'))) + '</button>';
+                (value ? '<em class="lf-value">' + e(value) + '</em>' : '') + dot + (disabled ? '' : icon('chev'))) + '</button>';
     }
     function sectionRows(tab, project) {
         if (tab === 'manage' && window.LFManagement) {
@@ -259,13 +261,13 @@
             '</div></section><section class="lf-panel is-danger"><div>' +
             row(t('pcQuickSettingsArchive'), t('mgArchiveHint'), 'inbox', 'settings-archive') +
             '</div></section></section>' : '';
-        const management = selected.management && window.LFManagement;
+        const management = selected.management && !selected.settings && window.LFManagement;
         const content = management ? management.render(selected.management, project, row, t, e, number) : selected.legacy ? '<button class="lf-return" data-lf-action="exit-detail" type="button">' +
             icon('back') + e(t('lfBackSection')) + '</button>' +
             (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
                 '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
             selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab, project);
-        const markup = projectHeader(project) + settings + (selected.settings ? '' : selected.welcome ? welcome() : (management ? '' : projectNav(project)) + content);
+        const markup = (management ? '' : projectHeader(project)) + settings + (selected.settings ? '' : selected.welcome ? welcome() : (management ? '' : projectNav(project)) + content);
         if (shell._lfMarkup !== markup) {
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
             const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);

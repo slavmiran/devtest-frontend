@@ -6778,5 +6778,6 @@ Object.assign(window.I18NRU,{
     lseShareLabel:'Доля участников со сценарием',
     lseShareExplain:'Вероятностное назначение: остальные участники проходят основной маршрут без сценария.',
     lseMoveUp:'Выше', lseMoveDown:'Ниже',
-    lseQuickCopyExamples:'Примеры: тестовый промокод, данные формы, поисковый запрос, тестовый ID.'
+    lseQuickCopyExamples:'Примеры: тестовый промокод, данные формы, поисковый запрос, тестовый ID.',
+    mgAnyVersion:'Любая', mgAnyBrands:'Любые'
 });

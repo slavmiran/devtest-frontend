@@ -6763,5 +6763,6 @@ Object.assign(window.I18NEN,{
     lseShareLabel:'Share of participants with scenario',
     lseShareExplain:'Probabilistic assignment: remaining participants follow the standard route without the scenario.',
     lseMoveUp:'Move up', lseMoveDown:'Move down',
-    lseQuickCopyExamples:'Examples: test promo code, form input, search query, test ID.'
+    lseQuickCopyExamples:'Examples: test promo code, form input, search query, test ID.',
+    mgAnyVersion:'Any', mgAnyBrands:'Any'
 });
