@@ -78,7 +78,7 @@
         return '<div class="sw-subview" data-sw-research="menu">' +
             '<div class="sw-group-card si-context"><div class="si-app">' + icon(market.icon || market.icon_url || ctx.appIcon) +
             '<div><strong>' + esc(market.title || draft.appTitle) + '</strong>' +
-            (ws ? '<small>' + esc(t(ws.mode === 'sandbox' ? 'sandbox' : ws.mode === 'live' ? 'activeSource' : 'inactiveSource')) +
+            (ws ? '<small>' + esc(t(ws.mode === 'sandbox' ? 'sandboxMode' : ws.mode === 'live' ? 'activeSource' : 'inactiveSource')) +
                 '</small>' + (ws.history.some(job => ['pending','submitting'].includes(job.state)) ?
                     '<small role="status">' + esc(t('pending')) + '</small>' :
                     ['provider_access','account_verification'].includes(ws.history[0]?.state)

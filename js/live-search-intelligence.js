@@ -32,6 +32,8 @@
         cloudRemaining: ['Файлов осталось', 'Files remaining'],
         cloud_cooldown: ['Следующая синхронизация доступна позже.', 'Sync will be available later.'],
         sandbox: ['Sandbox · демонстрационные данные', 'Sandbox · demonstration data'],
+        sandboxMode: ['Новые проверки в Sandbox', 'New checks run in Sandbox'],
+        savedLive: ['Сохранённое реальное измерение', 'Saved live measurement'],
         observed: ['Наблюдаемая выдача для выбранной страны и языка. Порядок на устройстве может отличаться.', 'Observed results for the selected country and language. Results on a device can differ.'],
         estimated: ['Семантика и пересечения по данным внешнего исследования.', 'Keywords and overlaps from external research.'],
         query: ['Поисковый запрос', 'Search query'],
@@ -279,14 +281,15 @@
               esc(input.query) + '"></label>' : '') +
             marketControls(si) + '</div>' +
             (input.target ? note(input.target) : '') +
-            (workspace.mode === 'sandbox' ? note(t('sandbox')) :
+            (workspace.mode === 'sandbox' ? note(t('sandboxMode')) :
                 ['rank', 'web', 'related', 'apps'].includes(mode)
                     ? note(t(mode === 'rank' || mode === 'web' ? 'observed' : 'estimated')) : '') +
             (workspace.mode === 'off' ? note(t('unavailable')) : active(job) ? note(t('pending')) :
                 button('measure', 'run', si.busy, true)) +
             (input.error ? note(t(input.error), true) : '') + rankView +
             (job && !active(job) ? result(job) : '') + (previous ? result(previous) : '') +
-            (retained ? result(retained) : '');
+            (retained ? '<div class="sw-group-head"><span>' + esc(t('savedLive')) +
+                '</span></div>' + result(retained) : '');
     }
 
     function waiting(si) {
