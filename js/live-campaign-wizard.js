@@ -102,7 +102,9 @@
         var cur=activeSubView(s);
         if(!cur)return false;
         if(cur.kind==='source'){
-            if(cur.sub.type==='research'&&cur.sub.mode!=='menu'&&cur.sub.mode!=='web'){
+            if(cur.sub.returnTo){
+                s.context.sourceSubView=cur.sub.returnTo;
+            }else if(cur.sub.type==='research'&&cur.sub.mode!=='menu'&&cur.sub.mode!=='web'){
                 s.context.sourceSubView={type:'research',mode:'menu'};
             }else{
                 s.context.sourceSubView=null;
@@ -291,6 +293,7 @@
     function input(event){
         var s=session,el=event.target;if(!s)return;if(!accessible(s)){dispose(s);return;}
         if(s.confirming||s.saving)return;
+        if(window.LiveSearchIntelligence&&LiveSearchIntelligence.setInput(s,el,function(){render(s,false);}))return;
         if(el.dataset.ctField){var name=el.dataset.ctField,value=Number(el.value),ok=el.value.trim()!==''&&Number.isInteger(value)&&value>=Number(el.min)&&value<=Number(el.max);el.setAttribute('aria-invalid',String(!ok));if(ok){if(name.startsWith('source_'))s.draft.contracts.source_bonus_bust[name.slice(7)]=value;else s.draft.contracts[name]=value;s.edited=true;}refresh(s);return;}
         if(el.hasAttribute('data-pf-campaign-mutual')){
             s.draft.impression_mutual=el.checked;s.edited=true;refresh(s);return;
@@ -362,6 +365,15 @@
         }
         var button=event.target.closest('button');if(!button || button.disabled)return;event.stopPropagation();if(s.confirming||s.saving)return;
         var action=button.dataset.lcwAction,field=button.dataset.lcwField,id=button.dataset.keyword;
+        function redrawSearch(){if(accessible(s))render(s,false);}
+        if(action==='si-add'){
+            var nextDraft=LiveCampaignDraft.addKeyword(s.draft,button.dataset.keywordText||'');
+            if(nextDraft===s.draft){toast('lcwKeyInvalid');return;}
+            s.draft=nextDraft;s.edited=true;haptic('success');redrawSearch();return;
+        }
+        if(action&&action.startsWith('si-')&&window.LiveSearchIntelligence){
+            await LiveSearchIntelligence.act(s,action.slice(3),redrawSearch);return;
+        }
         if(window.LiveScenarioEditor&&LiveScenarioEditor.click(s.draft.activity,button,s.media)){
             var isUiOnly='lseToggle' in button.dataset||'lseEditStep' in button.dataset||'lseOpenPreview' in button.dataset||'lseSubBack' in button.dataset||'lseAcc' in button.dataset;
             var isNav='lseEditStep' in button.dataset||'lseOpenPreview' in button.dataset||'lseSubBack' in button.dataset;
@@ -395,12 +407,24 @@
         if(action==='open-research'){
             var rMode=button.dataset.research||'menu';
             if(rMode==='passport'&&!s.context.market)readData(s,'market');
+            var previous=s.context.sourceSubView;
+            var fromKey=previous&&previous.type==='keyword';
+            if(fromKey&&rMode==='rank'&&window.LiveSearchIntelligence){
+                var keyRow=s.draft.keywords.find(function(k){return k.id===previous.id;});
+                LiveSearchIntelligence.seed(s,s.context.editKeywordText||keyRow?.keyword||'');
+            }
             haptic('light');
-            s.context.sourceSubView={type:'research',mode:rMode};s.context.passportPicked=[];s.context.csvPicked=[];render(s,'fwd');return;
+            s.context.sourceSubView={type:'research',mode:rMode,
+                returnTo:fromKey||previous?.mode==='play_data'?previous:null};
+            s.context.passportPicked=[];
+            if(!['passport','menu'].includes(rMode)&&window.LiveSearchIntelligence){
+                LiveSearchIntelligence.ensure(s,redrawSearch,rMode==='history');
+            }
+            render(s,'fwd');return;
         }
         if(action==='passport-more'){haptic('select');s.context.passportShowAll=!s.context.passportShowAll;render(s,false);return;}
-        if(action==='passport-pick'||action==='csv-pick'){
-            var pKey=action==='passport-pick'?'passportPicked':'csvPicked';
+        if(action==='passport-pick'){
+            var pKey='passportPicked';
             var list=s.context[pKey]||[],phrase=button.dataset.keywordText;
             if(!phrase)return;
             haptic('select');
@@ -408,8 +432,8 @@
             else s.context[pKey]=list.concat(phrase);
             render(s,false);return;
         }
-        if(action==='passport-add-selected'||action==='csv-add-selected'){
-            var srcKey=action==='passport-add-selected'?'passportPicked':'csvPicked';
+        if(action==='passport-add-selected'){
+            var srcKey='passportPicked';
             var chosen=s.context[srcKey]||[],added=0,addedIds=[];
             chosen.forEach(function(phrase){var nx=LiveCampaignDraft.addKeyword(s.draft,phrase);if(nx!==s.draft){s.draft=nx;added++;addedIds.push(nx.keywords[nx.keywords.length-1].id);}});
             s.context[srcKey]=[];if(added){s.edited=true;haptic('success');if(window.showToast)showToast(text('swResAddedBatch',{n:added}));}
@@ -417,7 +441,6 @@
             addedIds.forEach(function(kid){pulse(s.layer.querySelector('[data-keyword-row="'+kid+'"]'),'is-just-added');});
             return;
         }
-        if(action==='csv-attach'){var csvEl=s.layer.querySelector('[data-lcw-csv]');if(csvEl)csvEl.click();return;}
         if(action==='key-enabled'){
             var enRow=s.draft.keywords.find(function(k){return k.id===id;});if(!enRow)return;
             haptic('select');
@@ -581,16 +604,8 @@
             var s=session;if(!s)return;if(!accessible(s)){dispose(s);return;}
             if(e.target.hasAttribute('data-lcw-csv')){
                 var csvFile=e.target.files[0];if(!csvFile)return;
-                var reader=new FileReader();
-                reader.onload=function(){
-                    if(!accessible(s))return;
-                    var parsed=LiveCampaignSourcesView.parseCsvQueries(String(reader.result||''));
-                    s.context.csvRows=parsed;s.context.csvPicked=[];
-                    s.context.csvError=parsed.length?'':text('swCsvEmpty');
-                    render(s,false);
-                };
-                reader.readAsText(csvFile);
-                e.target.value='';
+                LiveSearchIntelligence.setFile(s,csvFile);
+                render(s,false);
                 return;
             }
             if(e.target.dataset.lcwFile)fileInput(s,e.target);

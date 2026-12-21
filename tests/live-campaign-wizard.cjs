@@ -10,12 +10,34 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
  for(const language of ['ru','en'])for(const width of [360,390,430]){
   const page=await browser.newPage({viewport:{width,height:850}}),errors=[],posts=[],edits=[],slotKeys=new Set();
   let campaigns=[structuredClone(bridge)],limit=3,nextId=10,failSave=false,failEdit=false,loseResponse=false,geoFailure=false;
+  const csvPreviews = [];
+  const searchCalls = [];
+  const reportRow = {query:'imported test phrase',metrics:{visitors:10,acquisitions:3,conversion:0.3}};
   let projectControl={revision:1,pool_available:0,allow_wallet_spending:false,thermal_phase:{code:'stabilizing',B_t:10,L_floor:3,U_opt:20,today_installs_utc:1,stabilization_days_remaining:5,peak_window_days_remaining:1,trend_percent:40},corridor:{day:'2026-10-27',B_t:10,L_floor:3,U_opt:20},auto_daily_cost_bust:0,policy:{mode:'manual',paced:true,dailyInstalls:4,pauseHours:24,rampDays:0,allowContractsDuringPause:true},parameters:{request_reviews:true,target_lang:'ALL',min_android_version:0,instructions:''},allocations:[{campaign_id:3,kind:'closed_bridge',status:'active',limit:1}]};
   const capacity=()=>({active:campaigns.filter(c=>c.kind!=='closed_bridge'&&c.status==='active').length,limit,next_slot:limit+1,next_price:(limit-1)*1000});
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('http://fixture.local/**',async route=>{
-   const url=new URL(route.request().url()),request=route.request(),method=request.method(),body=method==='GET'?null:request.postDataJSON();
+   const url=new URL(route.request().url()),request=route.request(),method=request.method();
+   const body=method==='GET'||url.pathname.endsWith('/console/csv')?null:request.postDataJSON();
    const ok=json=>route.fulfill({json:{status:'success',...json}});
+   if(url.pathname.endsWith('/search-intelligence/workspace'))return ok({package:'test.orbit',mode:'sandbox',
+    markets:{US:['en'],DE:['de','en']},history:[],cloud:{available:false},
+    reports:csvPreviews.includes('confirmed')?[{source:'play_console_csv',period_start:'2026-12-01',period_end:'2026-12-02',
+       imported_at:'2026-12-21T00:00:00Z',rows:[reportRow]}]:[]});
+   if(url.pathname.endsWith('/console/csv')){
+    assert.equal(request.headers()['x-telegram-init-data'],'owner-42');
+    const confirmation=url.searchParams.get('confirmation');
+    csvPreviews.push(confirmation?'confirmed':'preview');
+    if(confirmation)assert.equal(confirmation,'fixture-fingerprint');
+    return ok({package:'test.orbit',start:'2026-12-01',end:'2026-12-02',row_count:1,breakdown:'query',
+       fingerprint:'fixture-fingerprint',rows:[reportRow],changed_periods:1});
+   }
+   if(url.pathname.endsWith('/search-intelligence/measure')){
+    searchCalls.push(body);
+    return ok({state:'complete',request:body,source_mode:'sandbox',
+       observation:{method:'rank',mode:'sandbox',quality:'sandbox',retrieved_at:'2026-12-21T00:00:00Z',
+         observed_depth:1,depth:30,items:[{title:'Sandbox sample',rank:1,package:'test.orbit'}]}});
+   }
    if(url.pathname.endsWith('/live-community/snapshot'))throw Error('Campaign builder must not load community metrics');
    if(url.pathname.endsWith('/project-feedback-settings'))return ok({result:{impression:{mode:'voluntary',bonus:50,day:null},mutual_campaigns:0}});
    if(url.pathname.endsWith('/review-credits'))return ok({wallet:{available:22.25}});
@@ -41,6 +63,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
    return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body><section class="tab-content active" id="tab-projects"><div id="projects-list"></div></section></body></html>'});
   });
   await page.goto('http://fixture.local/');
+  await page.addScriptTag({path:path.join(root,'js/live-search-intelligence.js')});
   for(const file of css)if(fs.existsSync(path.join(root,file)))await page.addStyleTag({path:path.join(root,file)});
   await page.addStyleTag({content:'body{padding:8px}#tab-projects{display:block}'});
   for(const file of ['i18n/ru.js','i18n/en.js','i18n/live-campaigns.js','i18n/live-campaign-wizard.js','i18n/live-campaign-pace.js','i18n/live-campaign-edit.js','i18n/live-campaign-geo.js','i18n/live-project-control.js','i18n/live-guidance.js','i18n/live-smart-pro.js','i18n/live-pace-forecast.js','i18n/core.js','ui/ui-helpers.js','js/project-parameters.js','js/project-contract-pricing.js','js/live-campaign-keywords.js','js/live-campaign-traffic.js','js/live-market-ui.js','js/project-feedback.js','js/live-contracts.js','js/review-credits.js','js/live-pace-forecast.js','js/live-manual-plan.js','js/live-campaign-pace.js','js/live-campaign-pace-view.js','js/live-campaign-learning.js','js/live-scenario-editor.js','js/live-campaign-draft.js','js/live-campaign-wizard-media.js','js/live-campaign-wizard-view.js','js/country-catalog.js','js/showcase-geo.js','js/live-campaign-geo.js','js/live-campaign-sources-view.js','js/live-community.js','js/live-campaign-entry.js','js/live-campaign-wizard.js','js/live-campaign-growth-card.js','js/live-campaign-wallet.js','js/live-campaign-controls.js','js/live-project-control.js','js/live-campaign-growth-card.js','js/live-campaigns.js','js/app-navigation.js'])await page.addScriptTag({path:path.join(root,file)});
@@ -128,6 +151,29 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   // Open Research Hub and verify Passport Ideas noise filtering & back nav
   await drawer.locator('[data-lcw-action="open-research"][data-research="menu"]').click();
   await drawer.locator('[data-sw-research="menu"]').waitFor();
+  if(width===390){
+   await drawer.locator('[data-research="play_data"]').click();
+   await drawer.locator('[data-lcw-csv]').setInputFiles({name:'report.csv',mimeType:'text/csv',
+      buffer:Buffer.from('Search term,Store listing visitors\nimported test phrase,10')});
+   await drawer.locator('[data-lcw-action="si-preview"]').click();
+   await drawer.getByText('imported test phrase',{exact:true}).waitFor();
+   assert.deepEqual(csvPreviews,['preview']);
+   await drawer.locator('[data-lcw-action="si-confirm"]').click();
+   await drawer.getByText(/Отчёт сохранён|Report saved/).waitFor();
+   assert.deepEqual(csvPreviews,['preview','confirmed']);
+   assert.equal(posts.length,0);
+   await drawer.locator('header [data-lcw-action="sub-back"]').click();
+   await drawer.locator('[data-research="rank"]').click();
+   await drawer.locator('[data-si-input="query"]').fill('budget notes');
+   await drawer.locator('[data-si-input="country"]').selectOption('DE');
+   await drawer.locator('[data-lcw-action="si-measure"]').click();
+   await drawer.getByText(/Sandbox sample/).waitFor();
+   assert.deepEqual(searchCalls.map(({query,country,language,mode})=>({query,country,language,mode})),
+     [{query:'budget notes',country:'DE',language:'de',mode:'sandbox'}]);
+   assert.equal(await drawer.locator('[data-lcw-action="si-add"]').count(),0);
+   await fit();
+   await drawer.locator('header [data-lcw-action="sub-back"]').click();
+  }
   await drawer.locator('[data-lcw-action="open-research"][data-research="passport"]').click();
   await drawer.locator('[data-sw-research="passport"]').waitFor();
   await drawer.locator('[data-lcw-action="sub-back"]').click();

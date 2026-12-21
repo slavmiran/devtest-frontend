@@ -219,11 +219,9 @@
             '<span>' + e(t('lcwCheckPlay').replace(/\s*↗\s*$/, '')) + '</span>' + svg('ext', 15) + '</a>' +
             '</div>' +
 
-            '<div class="sw-group-head"><span>' + e(t('swKeyDataHead')) + '</span></div>' +
-            '<div class="sw-info-card">' +
-            '<div class="sw-info-row"><span>' + e(t('swKeyIndepPos')) + '</span><b>' + e(t('swKeyNoMeasure')) + '</b></div>' +
-            '<div class="sw-info-row"><span>' + e(t('swKeyLastCheck')) + '</span><b>—</b></div>' +
-            '</div>' +
+            '<button type="button" class="sw-tool-row" data-lcw-action="open-research" data-research="rank">' +
+            '<span class="sw-tool-copy"><strong>' + e(t('swResRank')) + '</strong><small>' +
+            e(t('swResRankHint')) + '</small></span>' + svg('chev', 16) + '</button>' +
 
             '<button type="button" class="sw-delete-row" data-lcw-action="remove-key-close" data-keyword="' + e(row.id) + '">' +
             '<span>' + e(t('swKeyDelete')) + '</span>' + svg('trash', 17) + '</button>' +
@@ -296,50 +294,6 @@
             '</div>';
     }
 
-    function researchPlayData(d, ctx) {
-        var rows = ctx.csvRows || [];
-        var picked = ctx.csvPicked || [];
-        var full = d.keywords.length >= LiveCampaignDraft.maxKeywords;
-        return '<div class="sw-subview" data-sw-research="play_data">' +
-            '<p class="bp-sec-lead">' + e(t('swCsvLead')) + '</p>' +
-            '<button type="button" class="sw-attach-card" data-lcw-action="csv-attach">' +
-            svg('upload', 20) + '<span>' + e(t(rows.length ? 'swCsvReplace' : 'swCsvUpload')) + '</span></button>' +
-            '<input type="file" hidden accept=".csv,text/csv,text/tab-separated-values" data-lcw-csv>' +
-            '<p class="sw-hint">' + e(t('swCsvNote')) + '</p>' +
-            (ctx.csvError ? '<p class="sw-inline-error" role="alert">' + e(ctx.csvError) + '</p>' : '') +
-            (rows.length ? '<div class="sw-group-head"><span>' + e(t('swCsvRows', { n: rows.length })) + '</span></div>' +
-                '<div class="sw-group-card sw-idea-list">' + rows.slice(0, 40).map(function (item) {
-                    var exists = d.keywords.some(function (k) { return LiveCampaignKeywords.identity(k.keyword) === LiveCampaignKeywords.identity(item.query); });
-                    var checked = picked.includes(item.query);
-                    return '<button type="button" class="sw-idea-row' + (exists ? ' is-exists' : checked ? ' is-picked' : '') + '" data-lcw-action="csv-pick" data-keyword-text="' + e(item.query) + '"' + (exists || full ? ' disabled' : '') + ' aria-pressed="' + (exists || checked) + '">' +
-                        '<i class="sw-checkbox" aria-hidden="true">' + (exists || checked ? '✓' : '') + '</i>' +
-                        '<span>' + e(item.query) + '</span>' +
-                        (item.metric ? '<small>' + e(item.metric) + '</small>' : '') +
-                        '</button>';
-                }).join('') + '</div>' +
-                '<button type="button" class="sw-primary-btn" data-lcw-action="csv-add-selected"' + (!picked.length || full ? ' disabled' : '') + '>' + e(t('swResAddSelected', { n: picked.length })) + '</button>'
-                : '') +
-            '<div class="sw-info-note is-muted">' + svg('info', 16) + '<p>' + e(t('swCsvCloudStatus')) + '</p></div>' +
-            '</div>';
-    }
-
-    function researchService(mode) {
-        var meta = {
-            related: ['swResRelated', 'swIndepRelatedDesc'],
-            rank: ['swResRank', 'swIndepRankDesc'],
-            apps: ['swResApps', 'swIndepAppsDesc'],
-            history: ['swResHistory', 'swIndepHistoryDesc'],
-            web: ['swWebResearch', 'swWebResearchBody']
-        }[mode] || ['swResIndepHead', 'swIndepDesc'];
-        return '<div class="sw-subview" data-sw-research="' + e(mode) + '">' +
-            '<div class="sw-status-card">' +
-            '<span class="sw-status-ico">' + svg(mode === 'web' ? 'web' : 'spark', 22) + '</span>' +
-            '<strong>' + e(t(mode === 'web' ? meta[0] : 'swIndepNotConnected')) + '</strong>' +
-            '<p>' + e(t(meta[1])) + '</p>' +
-            (mode === 'web' ? '' : '<small>' + e(t('swIndepDesc')) + '</small>') +
-            '</div></div>';
-    }
-
     function mainBody(d, ctx) {
         var allowed = LiveCampaignDraft.allowed(d), view = LiveCampaignWizardView;
         var expandedSource = ctx.expandedSource != null
@@ -367,52 +321,18 @@
         if (sub && sub.type === 'research') {
             if (sub.mode === 'menu') return researchMenu();
             if (sub.mode === 'passport') return researchPassport(d, ctx);
-            if (sub.mode === 'play_data') return researchPlayData(d, ctx);
-            return researchService(sub.mode);
+            return '<div class="sw-subview" data-sw-research="' + e(sub.mode) + '">' +
+                (sub.mode === 'play_data' ? LiveSearchIntelligence.playData(ctx) :
+                    LiveSearchIntelligence.measureView(ctx, sub.mode)) + '</div>';
         }
         return mainBody(d, ctx);
-    }
-
-    function parseCsvQueries(rawText) {
-        var clean = String(rawText || '').replace(/^\uFEFF/, '');
-        var lines = clean.split(/\r?\n/).filter(function (l) { return l.trim(); });
-        if (!lines.length) return [];
-        var sample = lines[0];
-        var delim = (sample.match(/\t/g) || []).length > (sample.match(/;/g) || []).length && (sample.match(/\t/g) || []).length > (sample.match(/,/g) || []).length
-            ? '\t' : (sample.match(/;/g) || []).length > (sample.match(/,/g) || []).length ? ';' : ',';
-        function splitLine(line) {
-            var out = [], cur = '', q = false;
-            for (var i = 0; i < line.length; i++) {
-                var ch = line[i];
-                if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
-                else if (ch === delim && !q) { out.push(cur.trim()); cur = ''; }
-                else cur += ch;
-            }
-            out.push(cur.trim());
-            return out;
-        }
-        var header = splitLine(lines[0]).map(function (h) { return h.toLowerCase(); });
-        var qIdx = header.findIndex(function (h) { return /query|keyword|search\s*term|term|запрос|ключ/.test(h); });
-        var mIdx = header.findIndex(function (h) { return /install|visitor|acquisition|click|установ|посетит|переход/.test(h); });
-        var startRow = qIdx >= 0 ? 1 : 0;
-        if (qIdx < 0) qIdx = 0;
-        var seen = new Set(), result = [];
-        for (var r = startRow; r < lines.length && result.length < 100; r++) {
-            var cols = splitLine(lines[r]);
-            var phrase = LiveCampaignKeywords.clean(cols[qIdx] || '');
-            if (!phrase || phrase.length > 80 || /^(total|итого|all|все)$/i.test(phrase)) continue;
-            var id = LiveCampaignKeywords.identity(phrase);
-            if (seen.has(id)) continue;
-            seen.add(id);
-            result.push({ query: phrase, metric: mIdx >= 0 && cols[mIdx] ? cols[mIdx] : '' });
-        }
-        return result;
     }
 
     function subTitle(sub) {
         if (!sub) return '';
         if (sub.type === 'keyword') return t(sub.isNewReserve ? 'swKeyNewReserveTitle' : 'swKeyEditorTitle');
         if (sub.type === 'research') {
+            if (sub.mode === 'info' || sub.mode === 'reviews') return LiveSearchIntelligence.label(sub.mode);
             return t({
                 menu: 'swResearchTitle',
                 passport: 'swResPassport',
@@ -427,5 +347,5 @@
         return '';
     }
 
-    window.LiveCampaignSourcesView = { body: body, balance: balance, screenshot: screenshotControl, parseCsvQueries: parseCsvQueries, subTitle: subTitle };
+    window.LiveCampaignSourcesView = { body: body, balance: balance, screenshot: screenshotControl, subTitle: subTitle };
 })();
