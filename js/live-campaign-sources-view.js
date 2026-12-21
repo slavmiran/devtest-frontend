@@ -143,7 +143,7 @@
             '<div class="sw-group-head"><span>' + e(t('swToolsTitle')) + '</span></div>' +
             '<button type="button" class="sw-tool-row" data-lcw-action="open-research" data-research="menu">' +
             '<span class="sw-tool-ico">' + svg('spark', 17) + '</span>' +
-            '<span class="sw-tool-copy"><strong>' + e(t('swResearchEntry')) + '</strong><small>' + e(t('swResearchEntryHint')) + '</small></span>' +
+            '<span class="sw-tool-copy"><strong>' + e(LiveSearchIntelligence.t('research')) + '</strong><small>' + e(t('swResearchEntryHint')) + '</small></span>' +
             svg('chev', 16) + '</button>' +
             '</div>';
     }
@@ -223,35 +223,12 @@
             '<span class="sw-tool-copy"><strong>' + e(t('swResRank')) + '</strong><small>' +
             e(t('swResRankHint')) + '</small></span>' + svg('chev', 16) + '</button>' +
 
+            (window.LiveSearchResearchView ? LiveSearchResearchView.keyInsight(ctx, ctx.editKeywordText ?? row.keyword) : '') +
+
             '<button type="button" class="sw-delete-row" data-lcw-action="remove-key-close" data-keyword="' + e(row.id) + '">' +
             '<span>' + e(t('swKeyDelete')) + '</span>' + svg('trash', 17) + '</button>' +
             '<button type="button" class="sw-primary-btn" data-lcw-action="sub-back">' + e(t('swKeySave')) + '</button>' +
             '</div>';
-    }
-
-    /* Sub-view: Research Hub & Directions (Image 1.3) */
-    function researchMenu() {
-        return '<div class="sw-subview" data-sw-research="menu">' +
-            '<p class="bp-sec-lead">' + e(t('swResearchLead')) + '</p>' +
-            '<div class="sw-group-card">' +
-            '<button type="button" class="sw-tool-row" data-lcw-action="open-research" data-research="passport">' +
-            '<span class="sw-tool-ico">' + svg('spark', 18) + '</span>' +
-            '<span class="sw-tool-copy"><strong>' + e(t('swResPassport')) + '</strong><small>' + e(t('swResPassportHint')) + '</small></span>' + svg('chev', 16) + '</button>' +
-            '<button type="button" class="sw-tool-row" data-lcw-action="open-research" data-research="play_data">' +
-            '<span class="sw-tool-ico">' + svg('chart', 18) + '</span>' +
-            '<span class="sw-tool-copy"><strong>' + e(t('swResPlayData')) + '</strong><small>' + e(t('swResPlayDataHint')) + '</small><em class="sw-tool-meta">' + e(t('swResPlayConnect')) + '</em></span>' + svg('chev', 16) + '</button>' +
-            '</div>' +
-            '<div class="sw-group-head"><span>' + e(t('swResIndepHead')) + '</span></div>' +
-            '<div class="sw-group-card">' +
-            [['related', 'swResRelated', 'swResRelatedHint'],
-             ['rank', 'swResRank', 'swResRankHint'],
-             ['apps', 'swResApps', 'swResAppsHint'],
-             ['history', 'swResHistory', 'swResHistoryHint']].map(function (item) {
-                return '<button type="button" class="sw-tool-row is-plain" data-lcw-action="open-research" data-research="' + item[0] + '">' +
-                    '<span class="sw-tool-copy"><strong>' + e(t(item[1])) + '</strong><small>' + e(t(item[2])) + '</small></span>' +
-                    svg('chev', 16) + '</button>';
-            }).join('') +
-            '</div></div>';
     }
 
     function researchPassport(d, ctx) {
@@ -273,11 +250,11 @@
                 ? '<div class="sw-group-card sw-idea-list">' + visible.map(function (phrase) {
                     var exists = d.keywords.some(function (k) { return LiveCampaignKeywords.identity(k.keyword) === LiveCampaignKeywords.identity(phrase); });
                     var checked = picked.includes(phrase);
-                    return '<button type="button" class="sw-idea-row' + (exists ? ' is-exists' : checked ? ' is-picked' : '') + '" data-lcw-action="passport-pick" data-keyword-text="' + e(phrase) + '"' + (exists || full ? ' disabled' : '') + ' aria-pressed="' + (exists || checked) + '">' +
+                    return '<div class="si-passport-idea"><button type="button" class="sw-idea-row' + (exists ? ' is-exists' : checked ? ' is-picked' : '') + '" data-lcw-action="passport-pick" data-keyword-text="' + e(phrase) + '"' + (exists || full ? ' disabled' : '') + ' aria-pressed="' + (exists || checked) + '">' +
                         '<i class="sw-checkbox" aria-hidden="true">' + (exists || checked ? '✓' : '') + '</i>' +
                         '<span>' + e(phrase) + '</span>' +
                         (exists ? '<small>' + e(window.lang === 'en' ? 'Added' : 'Добавлен') + '</small>' : '') +
-                        '</button>';
+                        '</button>' + LiveSearchIntelligence.watchButton(phrase) + '</div>';
                 }).join('') +
                 (ideas.length > 8 ? '<button type="button" class="sw-more-row" data-lcw-action="passport-more">' + e(expanded ? t('swResShowLess') : t('swResShowMore', { n: ideas.length - 8 })) + '</button>' : '') +
                 '</div>' +
@@ -319,7 +296,7 @@
         var sub = ctx && ctx.sourceSubView;
         if (sub && sub.type === 'keyword') return keywordEditor(d, ctx, sub.id);
         if (sub && sub.type === 'research') {
-            if (sub.mode === 'menu') return researchMenu();
+            if (sub.mode === 'menu') return LiveSearchResearchView.dashboard(d, ctx);
             if (sub.mode === 'passport') return researchPassport(d, ctx);
             return '<div class="sw-subview" data-sw-research="' + e(sub.mode) + '">' +
                 (sub.mode === 'play_data' ? LiveSearchIntelligence.playData(ctx) :
@@ -332,6 +309,7 @@
         if (!sub) return '';
         if (sub.type === 'keyword') return t(sub.isNewReserve ? 'swKeyNewReserveTitle' : 'swKeyEditorTitle');
         if (sub.type === 'research') {
+            if (sub.mode === 'menu') return LiveSearchIntelligence.t('research');
             if (sub.mode === 'info' || sub.mode === 'reviews') return LiveSearchIntelligence.label(sub.mode);
             return t({
                 menu: 'swResearchTitle',
