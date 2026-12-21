@@ -731,8 +731,8 @@ button.bp-node-head{cursor:pointer}
 #live-campaign-wizard .pf-bonus-presets button[aria-pressed=true],.lm-sheet .pf-bonus-presets button[aria-pressed=true]{border-color:var(--lf-accent-soft-border);background:var(--lf-accent-soft-surface);color:var(--text-primary)}
 /* Calm jitter pills */
 #live-campaign-wizard .lse-jitter-pills button[aria-pressed=true],.lm-sheet .lse-jitter-pills button[aria-pressed=true]{border-color:var(--lf-accent-soft-border);background:var(--lf-accent-soft-surface);color:var(--text-primary)}
-#live-campaign-wizard .lse-window-bar span.is-in i,.lm-sheet .lse-window-bar span.is-in i{background:var(--lf-accent-soft-border)}
-#live-campaign-wizard .lse-window-bar span.is-center i,.lm-sheet .lse-window-bar span.is-center i{background:var(--lf-switch-on)}
+#live-campaign-wizard .lse-window-bar span.is-in i,.lm-sheet .lse-window-bar span.is-in i{background:rgba(107,164,217,.42)}
+#live-campaign-wizard .lse-window-bar span.is-center i,.lm-sheet .lse-window-bar span.is-center i{background:#6BA4D9}
 #live-campaign-wizard .lse-window-head b,.lm-sheet .lse-window-head b{color:var(--lf-accent-soft)}
 .lse-error{color:var(--danger)!important}
 [data-lrs-inherited]{display:block;margin:0 0 10px;color:var(--text-secondary);font:400 12px/16px Commissioner,sans-serif}
@@ -833,18 +833,29 @@ button.bp-node-head{cursor:pointer}
   .rt-seg-btn,.rt-range.lcw-range::-webkit-slider-thumb,.rt-range.lcw-range::-moz-range-thumb,.rt-kd-details > summary svg{transition:none!important}
   .rt-default-block{animation:none!important}
 }
-.lse-jitter-field{display:grid;gap:5px;font:500 11.5px/15px Commissioner,sans-serif;color:var(--text-secondary)}
+.lse-jitter-field{display:grid;gap:6px;font:500 11.5px/15px Commissioner,sans-serif;color:var(--text-secondary)}
 .lse-jitter-field .lse-jitter-pills{display:flex;flex-wrap:wrap;gap:6px}
-.lse-jitter-pills button{min-height:32px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-surface-3);color:var(--text-secondary);font:500 12px/14px "Source Code Pro",monospace;cursor:pointer}
-.lse-jitter-pills button:disabled{opacity:.38;cursor:default;text-decoration:line-through}
-.lse-window-box{padding:9px 10px;border-radius:10px;background:var(--bg-app);display:grid;gap:6px}
-.lse-window-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 11.5px/15px Commissioner,sans-serif;color:var(--text-secondary)}
-.lse-window-head b{font:600 11.5px/15px "Source Code Pro",monospace;color:var(--lf-accent-soft)}
-.lse-window-bar{display:flex;gap:3px;align-items:flex-end}
-.lse-window-bar span{flex:1;display:grid;justify-items:center;gap:2px;min-width:0}
-.lse-window-bar span i{display:block;width:100%;height:5px;border-radius:3px;background:var(--bg-surface-3)}
-.lse-window-bar span.is-in i{background:var(--lf-accent-soft-border)}
-.lse-window-bar span.is-center i{background:var(--lf-switch-on);height:7px}
-.lse-window-bar span small{font:500 9.5px/11px "Source Code Pro",monospace;color:var(--text-tertiary)}
-.lse-window-bar span.is-in small,.lse-window-bar span.is-center small{color:var(--lf-accent-soft)}
+.lse-jitter-pills button{min-height:32px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-surface-3);color:var(--text-secondary);font:500 12px/14px Commissioner,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .11s ease}
+.lse-jitter-pills button[aria-pressed=true]{background:rgba(107,164,217,.22);border-color:rgba(139,186,230,.58);color:#fff;font-weight:600}
+.lse-jitter-pills button:active{transform:scale(.96)}
+.lse-jitter-pills button:disabled{opacity:.35;cursor:default;text-decoration:line-through}
+.lse-window-box{padding:11px 12px 10px;border-radius:11px;background:var(--bg-app);display:grid;gap:9px}
+.lse-window-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 12px/15px Commissioner,sans-serif;color:var(--text-secondary)}
+.lse-window-head b{font:600 12.5px/15px Commissioner,sans-serif;font-variant-numeric:tabular-nums;color:#A9CBEB}
+.lse-window-bar{display:flex;gap:2px;align-items:flex-end;padding-top:2px}
+.lse-window-bar span{flex:1;display:grid;grid-template-rows:20px auto;align-items:center;justify-items:center;gap:4px;min-width:0}
+.lse-window-bar span i{display:block;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.08);align-self:center;transition:height .18s ease,background-color .18s ease}
+.lse-window-bar span.is-in i{height:12px;border-radius:0;background:rgba(107,164,217,.42);border-top:1px solid rgba(155,198,238,.65);border-bottom:1px solid rgba(155,198,238,.65)}
+.lse-window-bar span.is-in.is-lo i{border-top-left-radius:5px;border-bottom-left-radius:5px;border-left:1px solid rgba(155,198,238,.65)}
+.lse-window-bar span.is-in.is-hi i{border-top-right-radius:5px;border-bottom-right-radius:5px;border-right:1px solid rgba(155,198,238,.65)}
+.lse-window-bar span.is-center i{height:20px;border-radius:5px;background:#6BA4D9;border:1px solid #9EC7ED;box-shadow:0 0 0 2px rgba(107,164,217,.22)}
+.lse-window-bar span small{font:500 10px/12px Commissioner,sans-serif;font-variant-numeric:tabular-nums;color:var(--text-tertiary)}
+.lse-window-bar span.is-in small{color:#BFD7EE;font-weight:600}
+.lse-window-bar span.is-center small{color:#FFFFFF;font-weight:700}
+.lse-window-legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding-top:7px;border-top:1px solid var(--border-subtle);font:400 11px/14px Commissioner,sans-serif;color:var(--text-secondary)}
+.lse-window-legend span{display:inline-flex;align-items:center;gap:6px}
+.lse-window-legend .is-open i{display:inline-block;width:9px;height:9px;border-radius:3px;background:#6BA4D9;border:1px solid #9EC7ED}
+.lse-window-legend .is-spread i{display:inline-block;width:16px;height:8px;border-radius:3px;background:rgba(107,164,217,.42);border:1px solid rgba(155,198,238,.68)}
+/* Jitter spread band on shared Cooperation Schedule / Retention timeline */
+.bp-timeline.is-calm .bp-tl-jitter{position:absolute;bottom:4px;height:12px;border-radius:6px;background:rgba(107,164,217,.28);border:1px solid rgba(148,192,232,.55);pointer-events:none;z-index:0}
 

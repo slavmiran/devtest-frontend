@@ -175,28 +175,51 @@
 
     function windowStrip(activity, maxDay) {
         var allowed = maxDay || 14;
-        var total = Math.max(2, Math.min(14, allowed));
         var windows = roundWindows(activity, allowed);
-        var inDays = new Set(), centerDays = new Set(), overDays = new Set();
+        var jitter = Number(activity.jitter_days) || 0;
+        var inDays = new Set(), centerDays = new Set(), overDays = new Set(), loDays = new Set(), hiDays = new Set();
+        var minD = allowed, maxD = 1;
         windows.forEach(function (w) {
             centerDays.add(w.center);
+            if (w.lo < minD) minD = w.lo;
+            if (w.hi > maxD) maxD = w.hi;
             for (var d = w.lo; d <= w.hi; d++) {
                 if (d > allowed) overDays.add(d);
                 else inDays.add(d);
             }
+            if (w.lo >= 1 && w.lo <= allowed) loDays.add(w.lo);
+            var clampedHi = Math.min(w.hi, allowed);
+            if (clampedHi >= 1) hiDays.add(clampedHi);
         });
+        var start = 1, end = Math.max(2, allowed);
+        if (end > 16) {
+            start = Math.max(1, minD - 2);
+            end = Math.min(allowed, Math.max(maxD + 2, start + 11));
+            if (end - start > 15) start = Math.max(1, end - 15);
+            if (end - start < 9) start = Math.max(1, end - 9);
+        }
         var summaryText = windows.map(function (w) {
             var range = w.lo === w.hi ? 'D' + w.lo : 'D' + w.lo + '–D' + w.hi;
             return windows.length > 1 ? '#' + w.round + ' ' + range : range;
         }).join(' · ');
         var cells = '';
-        for (var d = 1; d <= total; d++) {
-            var cls = centerDays.has(d) ? 'is-center' : inDays.has(d) ? 'is-in' : '';
+        for (var d = start; d <= end; d++) {
+            var isC = centerDays.has(d), isIn = inDays.has(d);
+            var cls = isC ? 'is-center' : '';
+            if (isIn) cls += (cls ? ' ' : '') + 'is-in';
+            if (isIn && !inDays.has(d - 1)) cls += ' is-lo';
+            if (isIn && !inDays.has(d + 1)) cls += ' is-hi';
+            if (isIn && loDays.has(d) && hiDays.has(d) && isC) cls += ' is-solo';
             cells += '<span class="' + cls + '"><i></i><small>' + d + '</small></span>';
         }
+        var legend = '<div class="lse-window-legend">' +
+            '<span class="is-open"><i></i>' + e(t('lseLegendOpen')) + '</span>' +
+            (jitter > 0 ? '<span class="is-spread"><i></i>' + e(t('lseLegendSpread', { n: jitter })) + '</span>' : '') +
+            '</div>';
         return '<div class="lse-window-box">' +
             '<div class="lse-window-head"><span>' + e(t('lseWindowLabel')) + '</span><b>' + e(summaryText) + '</b></div>' +
-            '<div class="lse-window-bar">' + cells + '</div>' +
+            '<div class="lse-window-bar' + (jitter > 0 ? ' has-jitter' : '') + '">' + cells + '</div>' +
+            legend +
             (overDays.size ? '<small class="lse-error">' + e(t('lseOutOfRangeSuggest', { day: lastDay(activity), limit: allowed })) + '</small>' : '') +
             '</div>';
     }

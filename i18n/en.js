@@ -6758,6 +6758,8 @@ Object.assign(window.I18NEN,{
     lseRepeatLabel:'Repeat completions',
     lseRepeatInterval:'Interval between repeats',
     lseWindowLabel:'Possible opening days',
+    lseLegendOpen:'Opening day',
+    lseLegendSpread:'Spread ±{n} d',
     lseFinalProofLabel:'Final confirmation',
     lseFinalProofHint:'Submitted after completing all steps. Separate from per-step screenshots and references.',
     lseShareLabel:'Share of participants with scenario',

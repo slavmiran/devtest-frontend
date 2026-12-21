@@ -84,7 +84,15 @@
   function mark(at,kind){if(!points.has(at))points.set(at,[]);points.get(at).push(kind);}
   r.checkpoints.forEach(function(at){mark(at,at===1?'start':at===r.days?'final':'check');});
   var scenario=d.activity.enabled?Math.min(r.days,d.activity.open_day||1):null;
-  if(scenario)Array.from({length:d.activity.iterations_count||1},function(_,i){return scenario+i*(d.activity.iterations_interval_days||1);}).filter(function(v){return v<=r.days;}).forEach(function(v){mark(v,'scenario');});
+  var jitter=d.activity.enabled?Math.max(0,Number(d.activity.jitter_days)||0):0;
+  var jitterBands='';
+  if(scenario)Array.from({length:d.activity.iterations_count||1},function(_,i){return scenario+i*(d.activity.iterations_interval_days||1);}).filter(function(v){return v<=r.days;}).forEach(function(v){
+   mark(v,'scenario');
+   if(jitter>0){
+    var lo=Math.max(1,v-jitter),hi=Math.min(r.days,v+jitter);
+    if(hi>lo){var left=Math.round((lo-1)*1000/(length-1))/10,right=Math.round((hi-1)*1000/(length-1))/10;jitterBands+='<span class="bp-tl-jitter" style="left:'+left+'%;width:'+(right-left)+'%" aria-hidden="true"></span>';}
+   }
+  });
   if(day)mark(day,'feedback');
   function pos(at){return Math.round((at-1)*1000/(length-1))/10;}
   var sorted=Array.from(points.keys()).sort(function(a,b){return a-b;}),gap=compact?17:15,first=sorted[0],last=sorted[sorted.length-1],kept=[first];
@@ -103,8 +111,8 @@
    return '<span class="'+(i===0?'is-first':i===kept.length-1?'is-last':'')+'" style="left:'+pos(at)+'%"><b>D'+at+'</b>'+(!compact&&kinds.some(function(k){return ['start','check','final'].includes(k);})?'<small>'+e(paid?'10 $BUST':t('rtFreeShort'))+'</small>':'')+'</span>';
   }).join('');
   var legend=compact?'':'<ul class="bp-tl-legend"><li><i class="is-start"></i>'+e(t('bpLegendStart'))+'</li><li><i class="is-check"></i>'+e(t('bpLegendCheck'))+'</li>'+
-   (scenario?'<li class="is-icon-item is-scenario">'+TL_ICONS.target+e(t('rtLegendScenario'))+'</li>':'')+(day?'<li class="is-icon-item is-feedback">'+TL_ICONS.star+e(t('rtLegendFeedback'))+'</li>':'')+'</ul>';
-  return '<div class="bp-timeline is-calm'+(compact?' is-mini':'')+'" role="img" aria-label="'+e(sorted.map(function(at){return 'D'+at;}).join(', '))+'"><div class="bp-tl-track"><i></i>'+dots+'</div><div class="bp-tl-labels">'+labels+'</div>'+legend+'</div>';
+   (scenario?'<li class="is-icon-item is-scenario">'+TL_ICONS.target+e(t('rtLegendScenario'))+(jitter>0?' (±'+jitter+')':'')+'</li>':'')+(day?'<li class="is-icon-item is-feedback">'+TL_ICONS.star+e(t('rtLegendFeedback'))+'</li>':'')+'</ul>';
+  return '<div class="bp-timeline is-calm'+(compact?' is-mini':'')+'" role="img" aria-label="'+e(sorted.map(function(at){return 'D'+at;}).join(', '))+'"><div class="bp-tl-track"><i></i>'+jitterBands+dots+'</div><div class="bp-tl-labels">'+labels+'</div>'+legend+'</div>';
  }
  function retention(d){
   var r=d.retention,[min,max]=days(d),isFixed=min===max,presets=[[7,14],[7,28],[14,35]];

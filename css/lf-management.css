@@ -364,7 +364,6 @@ output[data-pf-day-output] { margin-left:8px; color:var(--lf-accent,var(--accent
 .lf-panel .lf-row:active,.lf-preview-details > summary:active,.lf-sheet-v5 .lf-switch-row:active,.lf-picker-row:active{transform:scale(.99)}
 .lf-sheet-v5 .lf-save-btn:active,.lf-sheet-v5 .lf-danger-btn:active,.lf-finance-btn:active,.lf-chip-btn:active,.lf-bridge-days button:active,.lf-preview-tabs button:active,.lf-sub-head .lf-sub-back:active{transform:scale(.96)}
 .lf-panel .lf-row > .lf-icon:first-child{transition:color .2s ease,opacity .2s ease}
-.lf-preview-details[open] > .lf-preview-inner{animation:lf-mgmt-fade .2s cubic-bezier(.22,1,.36,1)}
 .lf-preview-details .lf-chev,.lf-mg-details .lf-chev{transition:transform .24s cubic-bezier(.22,1,.36,1)}
 @media(prefers-reduced-motion:reduce){
   .lf-switch,.lf-switch:after,.lf-panel .lf-row,.lf-preview-details .lf-chev,.lf-mg-details .lf-chev,.lf-management.is-enter-fwd,.lf-settings.is-enter-fwd,.lf-section.is-enter-back,.lf-preview-card.is-fade,.lm-sheet-overlay:has(.lf-sheet-v5),.lm-sheet-overlay:has(.lf-sheet-v5) .lf-sheet-v5,.lf-project-picker.active,.lf-project-picker .lf-picker-sheet{animation:none!important;transition:none!important}

@@ -272,10 +272,10 @@
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
             const target = focused && ['lfAction', 'lfTab', 'lfSwitch', 'lfWidget'].find(key => key in focused.dataset);
             const priorValue = target == null ? null : focused.dataset[target];
-            const openDetails = Array.from(shell.querySelectorAll('details.lf-preview-details')).map(d => d.open);
+            const openDetails = Array.from(shell.querySelectorAll('details.lf-preview-details, details.lf-mg-details')).map(d => d.open);
             shell.innerHTML = markup;
             shell._lfMarkup = markup;
-            Array.from(shell.querySelectorAll('details.lf-preview-details')).forEach((d, idx) => {
+            Array.from(shell.querySelectorAll('details.lf-preview-details, details.lf-mg-details')).forEach((d, idx) => {
                 if (openDetails[idx]) d.open = true;
             });
             const animDir = selected._lfAnimDir;
@@ -389,24 +389,45 @@
         if (!details || details.tagName !== 'DETAILS' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return false;
         const body = Array.from(details.children).find(n => n !== summary);
         if (!body || typeof body.animate !== 'function') return false;
+        const opening = details._lfState ? details._lfState === 'closed' : !details.open;
         if (details._lfAnim) { details._lfAnim.cancel(); details._lfAnim = null; }
-        if (!details.open) {
+        details._lfState = opening ? 'open' : 'closed';
+        const prevOverflow = body.style.overflow;
+        body.style.overflow = 'hidden';
+        if (opening) {
             details.open = true;
             const h = body.scrollHeight;
-            const a = body.animate([{height:'0px',opacity:0,transform:'translateY(-4px)'},{height:h+'px',opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
-            details._lfAnim = a; a.onfinish = a.oncancel = () => { body.style.height = ''; if (details._lfAnim === a) details._lfAnim = null; };
+            const a = body.animate([{height:'0px',opacity:0,transform:'translateY(-4px)'},{height:h+'px',opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.22,1,.36,1)'});
+            details._lfAnim = a;
+            a.onfinish = () => {
+                if (details._lfAnim !== a) return;
+                body.style.height = ''; body.style.overflow = prevOverflow; details._lfAnim = null;
+            };
+            a.oncancel = () => {
+                if (details._lfAnim !== a) return;
+                body.style.height = ''; body.style.overflow = prevOverflow; details._lfAnim = null;
+            };
         } else {
             const h = body.offsetHeight;
-            const c = body.animate([{height:h+'px',opacity:1,transform:'translateY(0)'},{height:'0px',opacity:0,transform:'translateY(-4px)'}],{duration:190,easing:'cubic-bezier(.4,0,1,1)'});
-            details._lfAnim = c; c.onfinish = () => { details.open = false; body.style.height = ''; if (details._lfAnim === c) details._lfAnim = null; };
-            c.oncancel = () => { body.style.height = ''; if (details._lfAnim === c) details._lfAnim = null; };
+            const c = body.animate([{height:h+'px',opacity:1,transform:'translateY(0)'},{height:'0px',opacity:0,transform:'translateY(-4px)'}],{duration:180,easing:'cubic-bezier(.4,0,1,1)'});
+            details._lfAnim = c;
+            c.onfinish = () => {
+                if (details._lfAnim !== c) return;
+                details.open = false; body.style.height = ''; body.style.overflow = prevOverflow; details._lfAnim = null;
+            };
+            c.oncancel = () => {
+                if (details._lfAnim !== c) return;
+                body.style.height = ''; body.style.overflow = prevOverflow; details._lfAnim = null;
+            };
         }
         return true;
     }
     function clicked(event) {
         const sum = event.target.closest('summary');
         if (sum && sum.parentElement?.matches('details.lf-preview-details, details.lf-mg-details')) {
-            event.preventDefault(); lfHaptic('select'); lfAnimateDetails(sum); return;
+            lfHaptic('select');
+            if (lfAnimateDetails(sum)) { event.preventDefault(); event.stopPropagation(); }
+            return;
         }
         const button = event.target.closest('button');
         if (!button || !selected) return;

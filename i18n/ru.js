@@ -6773,6 +6773,8 @@ Object.assign(window.I18NRU,{
     lseRepeatLabel:'Повторные прохождения',
     lseRepeatInterval:'Интервал повторных прохождений',
     lseWindowLabel:'Возможные дни открытия',
+    lseLegendOpen:'День открытия',
+    lseLegendSpread:'Разброс ±{n} дн.',
     lseFinalProofLabel:'Итоговое подтверждение',
     lseFinalProofHint:'Материал после выполнения всех шагов. Отдельно от промежуточных скриншотов и референсов.',
     lseShareLabel:'Доля участников со сценарием',
