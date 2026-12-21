@@ -278,6 +278,15 @@
             Array.from(shell.querySelectorAll('details.lf-preview-details')).forEach((d, idx) => {
                 if (openDetails[idx]) d.open = true;
             });
+            const animDir = selected._lfAnimDir;
+            selected._lfAnimDir = '';
+            if (animDir && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+                const targetEl = animDir === 'fwd'
+                    ? shell.querySelector('.lf-management, .lf-settings')
+                    : shell.querySelector('.lf-mg-lead, .lf-section');
+                if (targetEl) targetEl.classList.add(animDir === 'fwd' ? 'is-enter-fwd' : 'is-enter-back');
+                if (animDir === 'fade') shell.querySelector('.lf-preview-card')?.classList.add('is-fade');
+            }
             if (target) Array.from(shell.querySelectorAll('button,select')).find(node =>
                 node.dataset[target] === priorValue)?.focus({preventScroll:true});
         }
@@ -312,7 +321,7 @@
         if (selected?.settings) {
             window.closeAllSettingsDrawers?.();
             const returnTo = selected.settingsReturn;
-            Object.assign(selected, {management:returnTo.management, legacy:returnTo.legacy, settings:false, settingsReturn:null});
+            Object.assign(selected, {management:returnTo.management, legacy:returnTo.legacy, settings:false, settingsReturn:null, _lfAnimDir:'back'});
             window.LiveProjectWorkspace?.open(selected.id, ['campaigns','team','results','parameters'].includes(selected.legacy) ? selected.legacy : '');
             paint();
             window.scrollTo(0, returnTo.scrollY);
@@ -325,6 +334,7 @@
         selected.management = '';
         const area = selected.legacy;
         selected.legacy = '';
+        selected._lfAnimDir = 'back';
         if (area !== 'search') window.LiveProjectWorkspace?.open(selected.id, '');
         paint();
         window.scrollTo(0, scrollY);
@@ -366,28 +376,67 @@
             if (target) target.open = true;
         });
     }
+    function lfHaptic(kind) {
+        try {
+            const h = (window.Telegram?.WebApp || window.tg)?.HapticFeedback;
+            if (!h) return;
+            if (kind === 'select' && h.selectionChanged) h.selectionChanged();
+            else if (h.impactOccurred) h.impactOccurred('light');
+        } catch (_) {}
+    }
+    function lfAnimateDetails(summary) {
+        const details = summary?.parentElement;
+        if (!details || details.tagName !== 'DETAILS' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return false;
+        const body = Array.from(details.children).find(n => n !== summary);
+        if (!body || typeof body.animate !== 'function') return false;
+        if (details._lfAnim) { details._lfAnim.cancel(); details._lfAnim = null; }
+        if (!details.open) {
+            details.open = true;
+            const h = body.scrollHeight;
+            const a = body.animate([{height:'0px',opacity:0,transform:'translateY(-4px)'},{height:h+'px',opacity:1,transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
+            details._lfAnim = a; a.onfinish = a.oncancel = () => { body.style.height = ''; if (details._lfAnim === a) details._lfAnim = null; };
+        } else {
+            const h = body.offsetHeight;
+            const c = body.animate([{height:h+'px',opacity:1,transform:'translateY(0)'},{height:'0px',opacity:0,transform:'translateY(-4px)'}],{duration:190,easing:'cubic-bezier(.4,0,1,1)'});
+            details._lfAnim = c; c.onfinish = () => { details.open = false; body.style.height = ''; if (details._lfAnim === c) details._lfAnim = null; };
+            c.oncancel = () => { body.style.height = ''; if (details._lfAnim === c) details._lfAnim = null; };
+        }
+        return true;
+    }
     function clicked(event) {
+        const sum = event.target.closest('summary');
+        if (sum && sum.parentElement?.matches('details.lf-preview-details, details.lf-mg-details')) {
+            event.preventDefault(); lfHaptic('select'); lfAnimateDetails(sum); return;
+        }
         const button = event.target.closest('button');
         if (!button || !selected) return;
         if (button.dataset.lfTab) {
+            lfHaptic('select');
             selected.tab = button.dataset.lfTab;
             selected.management = '';
             selected.legacy = '';
             selected.settings = false;
+            selected._lfAnimDir = 'fade';
             paint();
             return;
         }
         const action = button.dataset.lfAction;
         const id = selected.id;
         if (action === 'back') back();
-        else if (action === 'switch-project') { event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
+        else if (action === 'switch-project') { lfHaptic('light'); event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
-        else if (action?.startsWith('mg-')) window.LFManagement?.act(action, id, button, event, cardOf(id));
+        else if (action?.startsWith('mg-')) {
+            if (action === 'mg-preview-market' || action === 'mg-preview-activity') { lfHaptic('select'); selected._lfAnimDir = 'fade'; }
+            else if (action === 'mg-route-status') lfHaptic('select');
+            window.LFManagement?.act(action, id, button, event, cardOf(id));
+        }
         else if (window.LFManagement?.sections.has(action)) {
+            lfHaptic('light');
             selected.tab = 'manage';
             selected.settings = false;
             selected.managementScroll = window.scrollY;
             selected.management = action;
+            selected._lfAnimDir = 'fwd';
             const area = window.LFManagement.area(action);
             if (area) detail(area, action);
             else { selected.legacy = ''; paint(); }
@@ -472,7 +521,12 @@
                     (current ? icon('check') : '<span class="lf-picker-mark"></span>') + '</button>';
             }).join('') + '</div></section>';
         document.body.appendChild(layer);
-        const close = () => layer.remove();
+        const close = () => {
+            if (layer.classList.contains('is-closing')) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { layer.remove(); return; }
+            layer.classList.add('is-closing');
+            setTimeout(() => layer.remove(), 165);
+        };
         layer.addEventListener('click', event => {
             if (event.target === layer || event.target.closest('[data-lf-picker-close]')) { close(); return; }
             const pick = event.target.closest('[data-lf-pick]');

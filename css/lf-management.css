@@ -129,8 +129,8 @@
 .lf-row-copy strong { font:600 14px/20px Commissioner,sans-serif; }
 .lf-row-copy small { font:400 12px/16px Commissioner,sans-serif; color:var(--lf-muted); }
 .lf-value { max-width:42%; margin-left:auto; text-align:end; color:var(--lf-muted); font:500 12px/16px Commissioner,sans-serif; font-style:normal; overflow-wrap:anywhere; }
-.lf-switch { width:36px; height:21px; border-radius:20px; background:var(--bg-surface-3); position:relative; flex:none; }
-.lf-switch:after { content:""; position:absolute; left:3px; top:3px; width:15px; height:15px; border-radius:50%; background:var(--text-primary); }
+.lf-switch { width:36px; height:21px; border-radius:20px; background:var(--bg-surface-3); position:relative; flex:none; transition:background-color .2s ease; }
+.lf-switch:after { content:""; position:absolute; left:3px; top:3px; width:15px; height:15px; border-radius:50%; background:var(--text-primary); transition:transform .22s cubic-bezier(.34,1.3,.64,1), background-color .2s ease; }
 .lf-switch.is-on { background:var(--lf-switch-on, #507B9F); }
 .lf-switch.is-on:after { transform:translateX(15px); }
 .lf-project-head .lf-title strong, .lf-picker { font-family:"Wix Madefor Display",sans-serif; font-size:18px; font-weight:600; line-height:24px; }
@@ -342,4 +342,31 @@ output[data-pf-day-output] { margin-left:8px; color:var(--lf-accent,var(--accent
 .lf-sheet-v5 .lf-seg-v5 button[aria-pressed=true] { background:var(--lf-accent-soft-surface); color:var(--text-primary); }
 .lf-space button:focus-visible,
 .lf-sheet-v5 button:focus-visible { outline:2px solid var(--lf-accent-soft,var(--accent-primary)); outline-offset:2px; }
+
+/* LF-MOTION-01: Management section transitions, bottom sheet enter/exit & tactile presses */
+@keyframes lf-mgmt-in-fwd{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes lf-mgmt-in-back{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes lf-mgmt-fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lf-sheet-overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes lf-sheet-up{from{transform:translateY(28px);opacity:.65}to{transform:translateY(0);opacity:1}}
+.lf-management.is-enter-fwd,.lf-settings.is-enter-fwd{animation:lf-mgmt-in-fwd .22s cubic-bezier(.22,1,.36,1)}
+.lf-section.is-enter-back,.lf-space .lf-mg-lead.is-enter-back{animation:lf-mgmt-in-back .2s cubic-bezier(.22,1,.36,1)}
+.lf-preview-card.is-fade{animation:lf-mgmt-fade .2s cubic-bezier(.22,1,.36,1)}
+.lm-sheet-overlay:has(.lf-sheet-v5){animation:lf-sheet-overlay-in .2s ease-out;transition:opacity .18s ease}
+.lm-sheet-overlay:has(.lf-sheet-v5) .lf-sheet-v5{animation:lf-sheet-up .24s cubic-bezier(.22,1,.36,1);transition:transform .18s cubic-bezier(.4,0,1,1),opacity .18s ease}
+.lm-sheet-overlay.is-closing{opacity:0!important;pointer-events:none}
+.lm-sheet-overlay.is-closing .lf-sheet-v5{transform:translateY(24px)!important;opacity:.4!important}
+.lf-project-picker.active{animation:lf-sheet-overlay-in .18s ease-out}
+.lf-project-picker .lf-picker-sheet{animation:lf-sheet-up .24s cubic-bezier(.22,1,.36,1)}
+.lf-project-picker.is-closing{opacity:0;transition:opacity .16s ease;pointer-events:none}
+.lf-project-picker.is-closing .lf-picker-sheet{transform:translateY(22px);transition:transform .16s ease}
+.lf-panel .lf-row,.lf-preview-details > summary,.lf-sheet-v5 .lf-save-btn,.lf-sheet-v5 .lf-danger-btn,.lf-sheet-v5 .lf-switch-row,.lf-finance-btn,.lf-chip-btn,.lf-bridge-days button,.lf-preview-tabs button,.lf-sub-head .lf-sub-back,.lf-picker-row{transition:transform .11s ease,background-color .16s ease,color .16s ease,border-color .16s ease}
+.lf-panel .lf-row:active,.lf-preview-details > summary:active,.lf-sheet-v5 .lf-switch-row:active,.lf-picker-row:active{transform:scale(.99)}
+.lf-sheet-v5 .lf-save-btn:active,.lf-sheet-v5 .lf-danger-btn:active,.lf-finance-btn:active,.lf-chip-btn:active,.lf-bridge-days button:active,.lf-preview-tabs button:active,.lf-sub-head .lf-sub-back:active{transform:scale(.96)}
+.lf-panel .lf-row > .lf-icon:first-child{transition:color .2s ease,opacity .2s ease}
+.lf-preview-details[open] > .lf-preview-inner{animation:lf-mgmt-fade .2s cubic-bezier(.22,1,.36,1)}
+.lf-preview-details .lf-chev,.lf-mg-details .lf-chev{transition:transform .24s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){
+  .lf-switch,.lf-switch:after,.lf-panel .lf-row,.lf-preview-details .lf-chev,.lf-mg-details .lf-chev,.lf-management.is-enter-fwd,.lf-settings.is-enter-fwd,.lf-section.is-enter-back,.lf-preview-card.is-fade,.lm-sheet-overlay:has(.lf-sheet-v5),.lm-sheet-overlay:has(.lf-sheet-v5) .lf-sheet-v5,.lf-project-picker.active,.lf-project-picker .lf-picker-sheet{animation:none!important;transition:none!important}
+}
 

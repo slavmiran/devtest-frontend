@@ -49,7 +49,19 @@
   });
   layer.addEventListener('click',function(ev){
    var b=ev.target.closest('.lse-editor button');
-   if(b&&LiveScenarioEditor.click(activity,b,media))paint();
+   if(b&&LiveScenarioEditor.click(activity,b,media)){
+    var isFwd='lseEditStep' in b.dataset||'lseOpenPreview' in b.dataset;
+    var isBack='lseSubBack' in b.dataset;
+    paint();
+    var host=layer.querySelector('[data-lrs-editor]');
+    if((isFwd||isBack)&&host&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+     var cls=isBack?'is-enter-back':'is-enter-fwd';
+     host.classList.remove('is-enter-fwd','is-enter-back');
+     void host.offsetWidth;
+     host.classList.add(cls);
+     setTimeout(function(){host.classList.remove(cls);},260);
+    }
+   }
   });
   save.onclick=async function(){
    if(save.disabled)return;

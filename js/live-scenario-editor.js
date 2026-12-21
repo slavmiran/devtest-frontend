@@ -36,6 +36,7 @@
                 advancedOpen: false,
                 importOpen: false,
                 estimateOpen: false,
+                lastAnim: '',
                 stepOpen: {}
             });
         }
@@ -290,7 +291,7 @@
             '<button type="button" class="lse-add-link" data-lse-add' + (steps.length >= 12 ? ' disabled' : '') + '>' + svg('plus', 15) + '<span>' + e(t('lseAdd').replace(/^\+\s*/, '')) + '</span></button>' +
             '<button type="button" class="lse-paste-link" data-lse-toggle="importOpen">' + e(t('lsePasteList')) + '</button>' +
             '</div>' +
-            (st.importOpen ? '<div class="lse-inline-panel lse-import"><textarea class="gtw-textarea" maxlength="5000" aria-label="' + e(t('lseImport')) + '" placeholder="' + e(t('lseImportHint')) + '" data-lse-import-text></textarea>' +
+            (st.importOpen ? '<div class="lse-inline-panel lse-import' + (st.lastAnim === 'importOpen' ? ' is-anim' : '') + '"><textarea class="gtw-textarea" maxlength="5000" aria-label="' + e(t('lseImport')) + '" placeholder="' + e(t('lseImportHint')) + '" data-lse-import-text></textarea>' +
                 '<div class="lse-import-actions"><button type="button" class="lse-chip-primary" data-lse-import>' + e(t('lsePasteAdd')) + '</button></div>' +
                 '<small data-lse-import-error class="lse-error" role="alert"></small></div>' : '') +
             '</div></div>' +
@@ -305,7 +306,7 @@
             '<span><strong>' + e(t('lseRepeatLabel')) + '</strong></span>' +
             '<b>' + e(repeatRight) + '</b>' + svg(st.scheduleOpen ? 'up' : 'chev', 16) + '</button>' +
             '<div class="lse-window-wrap">' + windowStrip(activity, allowed) + '</div>' +
-            (st.scheduleOpen ? '<div class="lse-inline-panel">' +
+            (st.scheduleOpen ? '<div class="lse-inline-panel' + (st.lastAnim === 'scheduleOpen' ? ' is-anim' : '') + '">' +
                 select(t('growthOpenDay'), 'data-lse-setting="open_day"', opt(Array.from({ length: Math.max(day, Math.min(14, allowed)) }, function (_, i) { return i + 1; }), day, function (v) { return 'D' + v; })) +
                 (day > 1 ? '<div class="lse-jitter-field"><span>' + e(t('growthJitter')) + '</span><div class="lse-jitter-pills" role="group">' + jitterButtons + '</div></div>' : '') +
                 select(t('lseRepeatLabel'), 'data-lse-setting="iterations_count"', opt([1, 2, 3, 4], n, function (v) { return v === 1 ? t('lseOnce') : t('lseRepeat', { n: v }); })) +
@@ -321,7 +322,7 @@
             '<button type="button" class="lse-kv-btn" data-lse-toggle="proofOpen" aria-expanded="' + !!st.proofOpen + '">' +
             svg('file', 17) + '<span><strong>' + e(t('lseFinalProofLabel')) + '</strong><small>' + e(t('lseFinalProofShort')) + '</small></span>' +
             '<b>' + e(finalMode) + '</b>' + svg(st.proofOpen ? 'up' : 'chev', 16) + '</button>' +
-            (st.proofOpen ? '<div class="lse-inline-panel">' +
+            (st.proofOpen ? '<div class="lse-inline-panel' + (st.lastAnim === 'proofOpen' ? ' is-anim' : '') + '">' +
                 '<div class="sw-seg" role="group">' +
                 '<button type="button" data-lse-proof="screenshot" aria-pressed="' + (activity.proof_mode !== 'video') + '">' + e(t('growthScreenshot')) + '</button>' +
                 '<button type="button" data-lse-proof="video" aria-pressed="' + (activity.proof_mode === 'video') + '">' + e(t('growthVideo')) + ' · +15 BUST</button>' +
@@ -330,7 +331,7 @@
             '<button type="button" class="lse-kv-btn" data-lse-toggle="bonusOpen" aria-expanded="' + !!st.bonusOpen + '">' +
             '<span><strong>' + e(t('lseBonusLabel')) + '</strong></span>' +
             '<b class="is-money">' + fmtNum(activity.owner_bonus_bust || 0) + ' BUST</b>' + svg(st.bonusOpen ? 'up' : 'chev', 16) + '</button>' +
-            (st.bonusOpen ? '<div class="lse-inline-panel">' +
+            (st.bonusOpen ? '<div class="lse-inline-panel' + (st.lastAnim === 'bonusOpen' ? ' is-anim' : '') + '">' +
                 '<div class="pf-bonus-stepper">' +
                 '<button type="button" data-lse-bonus-step="-5" aria-label="−5">−</button>' +
                 '<input type="number" min="0" max="300" inputmode="numeric" data-lse-setting="owner_bonus_bust" value="' + e(activity.owner_bonus_bust || 0) + '">' +
@@ -347,7 +348,7 @@
             '<button type="button" class="lse-kv-btn" data-lse-toggle="advancedOpen" aria-expanded="' + !!st.advancedOpen + '">' +
             svg('sliders', 17) + '<span><strong>' + e(t('lseGroupAdvanced')) + '</strong><small>' + e(advSummary) + '</small></span>' +
             svg(st.advancedOpen ? 'up' : 'down', 16) + '</button>' +
-            (st.advancedOpen ? '<div class="lse-inline-panel">' +
+            (st.advancedOpen ? '<div class="lse-inline-panel' + (st.lastAnim === 'advancedOpen' ? ' is-anim' : '') + '">' +
                 '<label class="lse-checkbox"><input type="checkbox" data-lse-setting="dose"' + (share < 100 ? ' checked' : '') + '> <span>' + e(t('lseShareLabel')) + '</span></label>' +
                 '<small class="lse-explain">' + e(t('lseShareExplain')) + '</small>' +
                 (share < 100 ? '<div class="lse-dose"><div class="pf-bonus-presets">' + [10, 15, 25, 35, 50].map(function (v) {
@@ -371,7 +372,7 @@
             '<strong data-lse-total>' + fmtNum(price.total) + ' $BUST</strong></div>' +
             '<div class="lse-estimate-right"><span data-lse-fee aria-live="polite">' + e(feeLabel(activity)) + '</span>' + svg(st.estimateOpen ? 'up' : 'down', 16) + '</div>' +
             '</button>' +
-            '<div class="lse-estimate-body"' + (st.estimateOpen ? '' : ' hidden') + '>' +
+            '<div class="lse-estimate-body' + (st.lastAnim === 'estimateOpen' ? ' is-anim' : '') + '"' + (st.estimateOpen ? '' : ' hidden') + '>' +
             '<div class="lse-economy-lines" data-lse-breakdown></div>' +
             '<small data-lse-reward aria-live="polite"></small>' +
             '<small data-lse-cost></small>' +
@@ -406,7 +407,7 @@
                 svg(iconName, 17) + '<span>' + e(title) + '</span>' +
                 (hasValue && !isOpen ? '<i class="lse-acc-dot" aria-hidden="true"></i>' : '') +
                 svg(isOpen ? 'up' : 'plus', 16) + '</button>' +
-                (isOpen ? '<div class="lse-acc-body">' + bodyHtml + '</div>' : '') +
+                (isOpen ? '<div class="lse-acc-body' + (st.lastAnim === 'acc:' + optName ? ' is-anim' : '') + '">' + bodyHtml + '</div>' : '') +
                 '</div>';
         }
 
@@ -607,16 +608,18 @@
             if (window.showToast) window.showToast(t('lcwCopied'));
             return false; // no re-render / no dirty edit
         }
-        if (d.lseSubBack !== undefined) { st.subView = null; return true; }
-        if (d.lseOpenPreview !== undefined) { st.subView = { type: 'preview' }; return true; }
-        if (d.lseEditStep !== undefined && step) { st.subView = { type: 'step', key: step._key }; return true; }
-        if (d.lseToggle) { st[d.lseToggle] = !st[d.lseToggle]; return true; }
+        if (d.lseSubBack !== undefined) { st.subView = null; st.lastAnim = ''; return true; }
+        if (d.lseOpenPreview !== undefined) { st.subView = { type: 'preview' }; st.lastAnim = ''; return true; }
+        if (d.lseEditStep !== undefined && step) { st.subView = { type: 'step', key: step._key }; st.lastAnim = ''; return true; }
+        if (d.lseToggle) { st[d.lseToggle] = !st[d.lseToggle]; st.lastAnim = st[d.lseToggle] ? d.lseToggle : ''; return true; }
         if (d.lseAcc && step) {
             var map = st.stepOpen[step._key] = st.stepOpen[step._key] || {};
             var curOpen = map[d.lseAcc] ?? (d.lseAcc === 'media' ? !!step.media?.asset : d.lseAcc === 'question' ? !!step.question : d.lseAcc === 'proof' ? !!step.require_proof : !!(step[d.lseAcc] && String(step[d.lseAcc]).trim()));
             map[d.lseAcc] = !curOpen;
+            st.lastAnim = map[d.lseAcc] ? 'acc:' + d.lseAcc : '';
             return true;
         }
+        st.lastAnim = '';
         if (d.lseProof) { activity.proof_mode = d.lseProof; activity.screenshot = d.lseProof === 'screenshot'; return true; }
         if (d.lseStepProof !== undefined && step) { step.require_proof = d.lseStepProof === 'true'; return true; }
         if (d.lseBonusStep !== undefined) {

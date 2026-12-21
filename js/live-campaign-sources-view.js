@@ -165,9 +165,12 @@
                 : t('bpPerInstall', { n: n(0.25, 2) });
         }
         var expandable = on && (source === 'web' || source === 'keywords');
-        var inner = expandable ? '<div class="bp-source-body"' + (expanded ? '' : ' hidden') + '>' + (source === 'web' ? webPanel(d) : keywordsPanel(d, ctx)) + '</div>' : '';
+        var inner = expandable
+            ? '<div class="bp-source-body" aria-hidden="' + (!expanded) + '"' + (expanded ? '' : ' inert') + '><div class="bp-source-body-inner">' +
+                (source === 'web' ? webPanel(d) : keywordsPanel(d, ctx)) + '</div></div>'
+            : '';
         var expandLabel = source === 'web' ? t('mgSourcesSearchSettings') : t('mgSourcesManage');
-        return '<article class="bp-source-card" data-source-card="' + source + '">' +
+        return '<article class="bp-source-card' + (expandable && expanded ? ' is-expanded' : '') + '" data-source-card="' + source + '">' +
             '<button type="button" class="bp-source-tile' + (on ? ' is-on' : '') + '" data-lcw-field="allowedSource" data-value="' + source + '" aria-pressed="' + on + '">' +
             '<span class="bp-source-icon" aria-hidden="true">' + svg(source) + '</span>' +
             '<span class="bp-source-copy"><strong>' + e(t(name)) + '</strong><small>' + e(hint) + '</small></span>' +

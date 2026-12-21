@@ -10,6 +10,15 @@
     function e(v) { return window.escapeHTML(String(v ?? '')); }
     function toast(k) { if (typeof window.showToast === 'function') window.showToast(t(k)); }
 
+    function haptic(kind) {
+        try {
+            var h = (window.Telegram && window.Telegram.WebApp || window.tg)?.HapticFeedback;
+            if (!h) return;
+            if (kind === 'select' && h.selectionChanged) h.selectionChanged();
+            else if (kind === 'success' && h.notificationOccurred) h.notificationOccurred('success');
+            else if (h.impactOccurred) h.impactOccurred('light');
+        } catch (_) {}
+    }
     function sheet(title, inner) {
         var overlay = document.createElement('div');
         overlay.className = 'modal-overlay active lm-sheet-overlay';
@@ -17,10 +26,17 @@
             '<header class="lm-sheet-header"><h2>' + e(title) + '</h2><button type="button" data-lfe-close aria-label="' + e(t('mgClose')) + '">×</button></header>' +
             '<div class="lf-sheet-v5-body">' + inner + '</div></section>';
         document.body.appendChild(overlay);
+        haptic('light');
+        var closed = false;
         function close() {
+            if (closed) return;
+            closed = true;
             document.removeEventListener('keydown', onKey);
-            overlay.remove();
+            var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
             if (typeof window.syncTelegramBackButton === 'function') window.syncTelegramBackButton();
+            if (reduced) { overlay.remove(); return; }
+            overlay.classList.add('is-closing');
+            setTimeout(function () { overlay.remove(); }, 185);
         }
         function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); } }
         overlay.addEventListener('click', function (ev) { if (ev.target === overlay || ev.target.closest('[data-lfe-close]')) close(); });
@@ -68,6 +84,7 @@
         var save = modal.body.querySelector('[data-lfe-save]');
         sw.onclick = function () {
             visible = !visible;
+            haptic('select');
             sw.setAttribute('aria-checked', String(visible));
             sw.querySelector('.lf-switch').classList.toggle('is-on', visible);
         };
@@ -84,6 +101,7 @@
             try {
                 await putProject(appId, { instructions: text, owner_comment_visible: visible });
                 syncLocal(appId, { instructions: text, owner_comment_visible: visible });
+                haptic('success');
                 toast('mgOwnerCommentSaved');
                 modal.close();
             } catch (_) {
@@ -120,6 +138,7 @@
         var del = modal.body.querySelector('[data-lfe-delete]');
         sw.onclick = function () {
             enabled = !enabled;
+            haptic('select');
             sw.setAttribute('aria-checked', String(enabled));
             sw.querySelector('.lf-switch').classList.toggle('is-on', enabled);
         };
@@ -134,6 +153,7 @@
             try {
                 await putProject(appId, patch);
                 syncLocal(appId, patch);
+                haptic('success');
                 toast(enabled ? 'mgTestAccessSaved' : 'mgTestAccessPaused');
                 modal.close();
             } catch (_) {
@@ -193,6 +213,7 @@
             try {
                 await putProject(appId, { min_reliability: val });
                 syncLocal(appId, { min_reliability: val });
+                haptic('success');
                 toast('mgReputationSaved');
                 modal.close();
             } catch (_) {
