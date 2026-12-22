@@ -131,13 +131,13 @@ fs.mkdirSync(out,{recursive:true});
   assert.equal(branch.steps[0].question.correct_index,0);assert.equal(branch.steps.length,4);
   assert.equal(branch.steps[1].description,'');
   await page.evaluate(()=>LiveScenarioUI.brandSettings(42));
-  await page.locator('[data-lrs-brands] select').waitFor();
-  await page.locator('[data-lrs-brands] select').selectOption('allow');
-  assert.equal(await page.locator('[data-lrs-brands] button').isDisabled(),true);
-  await page.locator('[data-lrs-brands] input[value="samsung"]').check();
+  await page.locator('[data-lrs-mode-pick="allow"]').waitFor();
+  await page.locator('[data-lrs-mode-pick="allow"]').click();
+  assert.equal(await page.locator('[data-lrs-brand-save]').isDisabled(),true);
+  await page.locator('[data-lrs-brand-row] input[value="samsung"]').check({force:true});
   await fits();
   await page.screenshot({path:path.join(out,'device-brands-'+language+'-'+width+'.png')});
-  await page.locator('[data-lrs-brands] button').click();
+  await page.locator('[data-lrs-brand-save]').click();
   assert.equal(posts.at(-1).body.mode,'allow');
   await page.evaluate(()=>{
    document.getElementById('tab-tests').classList.add('active');

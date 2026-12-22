@@ -3,6 +3,19 @@
     'use strict';
     const areas = new Map([['publication',''], ['cooperation',''], ['bridge',''], ['contracts',''], ['flow',''], ['campaigns','']]);
     const previewTabs = new Map();
+    const draftsByApp = new Map();
+    function draftFor(project) {
+        const appId = Number(project.id || project.app_id);
+        if (!draftsByApp.has(appId) && window.LiveCampaignDraft) {
+            draftsByApp.set(appId, window.LiveCampaignDraft.create(project));
+        }
+        return draftsByApp.get(appId) || null;
+    }
+    function setDraft(appId, draft) {
+        if (draft) draftsByApp.set(Number(appId), draft);
+        else draftsByApp.delete(Number(appId));
+        window.LFProjectSpace?.paint?.();
+    }
     const settingActions = {
         'mg-admission': id => window.LiveCampaigns?.openAdmission(id),
         'mg-pace': (id, button) => window.LiveCampaigns?.openPace(id, button),
@@ -58,7 +71,8 @@
 
     function menu(project, entries, row, t, e, number) {
         const groups = [
-            ['mgGroupCooperation', ['cooperation','bridge','contracts','flow']],
+            ['mgGroupCooperation', ['cooperation','bridge','contracts']],
+            ['mgGroupIntake', ['flow']],
             ['mgGroupPresentation', ['publication']],
             ['mgGroupAdvanced', ['campaigns']]
         ];
@@ -105,7 +119,21 @@
         const route = mainRoute(project);
         const loaded = Array.isArray(campaignRows);
         const appId = Number(project.id || project.app_id);
-        const definition = route?.definition || {};
+        if (!loaded) return '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
+
+        const isDraft = !route;
+        const draft = isDraft ? draftFor(project) : null;
+        const definition = route?.definition || (draft ? {
+            allowed_sources: window.LiveCampaignDraft ? window.LiveCampaignDraft.allowed(draft) : ['link'],
+            source: draft.source,
+            retention: draft.retention,
+            activity: draft.activity,
+            country: draft.country,
+            volume: draft.volume,
+            keywords: draft.keywords,
+            web: draft.web,
+            contracts: draft.contracts
+        } : {});
         const sources = definition.allowed_sources || (definition.source ? [definition.source] : []);
         const sourceLabels = window.lang === 'en' ? {link:'Link', web:'Web', keywords:'Keywords'} : {link:'Ссылка', web:'Web', keywords:'Ключи'};
         const retention = definition.retention || {};
@@ -123,7 +151,7 @@
         const sourceText = sources.map(source => sourceLabels[source] || source).join(' · ') || '—';
         const volume = definition.volume || {};
         const limit = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ? number(volume.totalInstalls) : null;
-        const volumeText = volume.limit_mode === 'budget' ? t('mgByBudget') :
+        const volumeText = volume.limit_mode === 'budget' ? t('volModeUnlimited') :
             (limit && route?.confirmed_installs != null ? number(route.confirmed_installs) + ' / ' + limit : limit || '—');
         const scenarioText = scenario.enabled && Array.isArray(scenario.steps) ?
             t('mgScenarioSteps', {n:scenario.steps.length}) : t(scenario.enabled ? 'mgEnabled' : 'mgDisabled');
@@ -135,16 +163,18 @@
         const accessValue = !hasAccessData ? t('mgAccessNotSet') : accessEnabled ? t('mgEnabled') : t('mgAccessPausedSaved');
         const minRel = Number(project.min_reliability || 0);
         const relText = minRel > 0 ? minRel + '%+' : t('mgNoThreshold');
-        const issue = routeIssue(route, t);
-        const routeActive = !!(route && route.status === 'active');
-        const readinessBadge = route
-            ? '<span class="lf-readiness' + (!routeActive ? ' is-paused' : issue ? ' is-warn' : '') + '">' +
-                (routeActive && issue ? '<i class="lf-attention-dot" aria-hidden="true"></i>' : '') +
-                e(!routeActive ? t('mgMutualPausedBadge') : (issue || t('mgReady'))) + '</span>'
-            : '';
+        const issue = route ? routeIssue(route, t) : '';
+        const mutualOn = isDraft ? draft?.draftMutual !== false : route.status === 'active';
+        const contractsOn = isDraft ? !!draft?.contracts?.enabled : !!route.contracts_enabled;
+        const anyFormatOn = mutualOn || contractsOn;
+        const readinessBadge = isDraft
+            ? '<span class="lf-readiness is-draft">' + e(t('mgDraftBadge')) + '</span>'
+            : '<span class="lf-readiness' + (!anyFormatOn ? ' is-paused' : issue ? ' is-warn' : '') + '">' +
+                (anyFormatOn && issue ? '<i class="lf-attention-dot" aria-hidden="true"></i>' : '') +
+                e(!anyFormatOn ? t('mgMutualPausedBadge') : (issue || t('mgReady'))) + '</span>';
 
         let timeline = '';
-        if (route && preferredDays && Array.isArray(checkpoints) && checkpoints.length >= 2 && window.LiveCampaignWizardView) {
+        if (preferredDays && Array.isArray(checkpoints) && checkpoints.length >= 2 && window.LiveCampaignWizardView) {
             timeline = '<div class="lf-route-timeline">' + window.LiveCampaignWizardView.timeline({
                 appId,
                 retention:{...retention, days:preferredDays, checkpoints},
@@ -152,8 +182,26 @@
             }, true) + '</div>';
         }
 
+        const formatPanel = '<section class="lf-panel">' +
+            '<div class="lf-mg-ghead"><span>' + e(t('mgGroupFormat')) + '</span>' + readinessBadge + '</div>' +
+            '<div class="lf-panel-body">' +
+            row(t('mgMutualChannel'), t('mgFormatMutualSub'), 'repeat', 'mg-route-status', false, mutualOn, 'switch', mutualOn ? 'active' : 'muted') +
+            row(t('mgContractChannel'), t('mgContractChannelSub'), 'wallet', 'mg-contracts-toggle', false, contractsOn, 'switch', contractsOn ? 'active' : 'muted') +
+            row(t('mgContractPayTitle'), t('mgContractPayHint'), '', 'mg-contract-route', false, '', '', 'link-row') +
+            '</div></section>' +
+            '<p class="lf-note lf-format-note">' + e(t('mgFormatSharedNote')) + '</p>';
+
+        const basePanel = '<section class="lf-panel' + (anyFormatOn ? '' : ' is-route-paused') + '">' +
+            '<div class="lf-mg-ghead"><span>' + e(t('mgGroupBaseTerms')) + '</span></div>' +
+            '<div class="lf-panel-body">' +
+            (!anyFormatOn ? '<p class="lf-route-paused-note">' + e(t('mgMutualPausedBanner')) + '</p>' : '') +
+            row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText, '', !anyFormatOn ? 'muted' : issue ? 'warn' : 'active') +
+            row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText, '', anyFormatOn ? '' : 'muted') +
+            row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText, '', anyFormatOn ? '' : 'muted') +
+            '</div></section>';
+
         const results = panel(e(t('mgGroupResults')),
-            (route ? row(t('mgScenario'), t('mgScenarioHint'), 'target', 'mg-scenario', false, scenarioText, '', scenario.enabled ? 'active-dot' : 'muted') : '') +
+            row(t('mgScenario'), t('mgScenarioHint'), 'target', 'mg-scenario', false, scenarioText, '', scenario.enabled ? 'active-dot' : 'muted') +
             row(t('pfModule'), t('mgImpressionHint'), 'star', 'mg-feedback', false, impText, '', impSettings && impSettings.mode !== 'off' ? 'active' : 'muted') +
             row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports', false, '', '', 'muted'));
 
@@ -166,43 +214,34 @@
             row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, langDisplay, '', project.target_lang && project.target_lang !== 'ALL' ? 'active' : 'muted'));
 
         const audience = panel(e(t('mgGroupAudience')),
-            (route ? row(t('mgGeography'), '', '', 'mg-geo', false, geo) : '') +
+            row(t('mgGeography'), '', '', 'mg-geo', false, geo) +
             row(t('pcParamsAndroid'), '', '', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : t('mgAnyVersion')) +
             row(t('lseBrandFilter'), '', '', 'mg-brands', false, t('mgAnyBrands')) +
             row(t('mgReputation'), '', '', 'mg-reputation', false, relText));
 
         const activeTab = previewTabs.get(appId) || 'market';
         const previewCard = window.LFManagementEditors
-            ? window.LFManagementEditors.participantPreview(project, route, activeTab, t, e)
+            ? window.LFManagementEditors.participantPreview(project, route || (draft ? { definition } : null), activeTab, t, e)
             : '';
         const chevSvg = '<svg class="lf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
         const calSvg = '<svg class="lf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 11h18"/></svg>';
         const storeSvg = '<svg class="lf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 10l2-6h14l2 6M4 10v10h16V10M10 20v-5h4v5"/></svg>';
-        const preview = route ? '<section class="lf-panel lf-preview-panel"><div class="lf-mg-ghead"><span>' + e(t('mgGroupPreview')) + '</span></div><div class="lf-panel-body">' +
+        const preview = '<section class="lf-panel lf-preview-panel"><div class="lf-mg-ghead"><span>' + e(t('mgGroupPreview')) + '</span></div><div class="lf-panel-body">' +
             (timeline ? '<details class="lf-preview-details"><summary>' + calSvg + '<span class="lf-row-copy"><strong>' + e(t('mgSchedule')) + '</strong><small>' + e(durationText) + '</small></span>' + chevSvg + '</summary>' +
                 '<div class="lf-preview-inner">' + timeline + '<p class="lf-note">' + e(t('mgPreviewNote')) + '</p></div></details>' : '') +
             '<details class="lf-preview-details"><summary>' + storeSvg + '<span class="lf-row-copy"><strong>' + e(t('mgParticipantPreview')) + '</strong><small>' + e(t('mgParticipantPreviewHint')) + '</small></span>' + chevSvg + '</summary>' +
                 '<div class="lf-preview-inner"><div class="lf-preview-tabs">' +
                 '<button type="button" data-lf-action="mg-preview-market" aria-pressed="' + (activeTab !== 'activity') + '">' + e(t('mgTabMarket')) + '</button>' +
                 '<button type="button" data-lf-action="mg-preview-activity" aria-pressed="' + (activeTab === 'activity') + '">' + e(t('mgTabActivity')) + '</button></div>' +
-                previewCard + '</div></details></div></section>' : '';
+                previewCard + '</div></details></div></section>';
 
-        if (!loaded) return '<p class="lf-note">' + e(t('lmLoading')) + '</p>';
-        if (!route) return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p><p class="lf-note">' + e(t('mgNoRoute')) + '</p>' +
-            '<button type="button" class="lf-route-cta" data-lf-action="mg-wizard">' + e(t('mgCreateRoute')) + '</button>' + results + info + audience;
-        const routePanel = '<section class="lf-panel' + (routeActive ? '' : ' is-route-paused') + '">' +
-            '<div class="lf-mg-ghead"><span>' + e(t('mgPrimaryRoute')) + '</span>' + readinessBadge + '</div>' +
-            '<div class="lf-panel-body">' +
-            row(t('mgMutualChannel'), t(routeActive ? 'mgMutualHint' : 'mgMutualPausedHint'), 'repeat', 'mg-route-status', false, routeActive, 'switch', routeActive ? 'active' : 'muted') +
-            (!routeActive ? '<p class="lf-route-paused-note">' + e(t('mgMutualPausedBanner')) + '</p>' : '') +
-            row(t('mgSourcesEntry'), t('mgSourcesHint'), 'route', 'mg-route', false, sourceText, '', !routeActive ? 'muted' : issue ? 'warn' : 'active') +
-            row(t('mgRetention'), t('mgRetentionHint'), 'calendar', 'mg-retention', false, durationText, '', routeActive ? '' : 'muted') +
-            row(t('mgVolume'), t('mgVolumeHint'), 'chart', 'mg-volume', false, volumeText, '', routeActive ? '' : 'muted') +
-            '</div></section>';
+        const saveBar = isDraft
+            ? '<button type="button" class="lf-route-cta" data-lf-action="mg-save-draft">' + e(t('mgSaveMainRoute')) + '</button>'
+            : '';
+
         return '<p class="lf-mg-lead">' + e(t('mgTermsLead')) + '</p>' +
-            routePanel +
-            results + info + audience + preview +
-            '<p class="lf-note">' + e(t('mgTermsNewOnly')) + '</p>';
+            formatPanel + basePanel + results + info + audience + preview + saveBar +
+            '<p class="lf-note">' + e(t(isDraft ? 'mgDraftExplain' : 'mgTermsNewOnly')) + '</p>';
     }
 
     function renderBridge(project, bridge, row, t, e, number) {
@@ -264,10 +303,11 @@
                     .map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>' : '') +
             '</section>' +
             panel(e(t('mgContractRoutes')),
-                mainRoutes.map(route => row(route.name || t('mgPrimaryRoute'),
-                    t('mgContractRoute'), 'sliders', 'mg-contract-edit-' + Number(route.id), false,
+                mainRoutes.map((route, idx) => row(route.name || t('mgPrimaryRoute'),
+                    idx === 0 ? t('mgContractMainHint') : t('mgContractExtraHint'), 'sliders', 'mg-contract-edit-' + Number(route.id), false,
                     t(route.contracts_enabled ? 'mgEnabled' : 'mgDisabled'))).join('') ||
                 '<p class="lf-note" style="padding:12px">' + e(t('mgNoContractRoutes')) + '</p>') +
+            panel('', row(t('mgSeparateContractTitle'), t('mgSeparateContractHint'), 'layers', 'campaigns')) +
             '<p class="lf-note">' + e(t('mgAccounting')) + '</p>' +
             '<p class="lf-note">' + e(t('mgHiring')) + '</p>';
     }
@@ -365,16 +405,28 @@
     for (const [action, step] of [['mg-route', 1], ['mg-geo', 'geo'], ['mg-retention', 2], ['mg-scenario', 3], ['mg-volume', 'volume'], ['mg-contract-route', 'contracts']]) {
         settingActions[action] = id => {
             const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+            if (!project) return;
             const route = mainRoute(project);
             if (route) window.LiveCampaignWizard?.editAt(id, route, step);
-            else if (step === 1 && project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
+            else if (window.LiveCampaignWizard?.editDraftAt) {
+                const draft = draftFor(project);
+                if (draft) window.LiveCampaignWizard.editDraftAt(id, draft, step, updated => setDraft(id, updated));
+            }
         };
     }
 
     settingActions['mg-route-status'] = async (id, button) => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        if (!project) return;
         const route = mainRoute(project);
-        if (!route) return;
+        if (!route) {
+            const draft = draftFor(project);
+            if (draft) {
+                draft.draftMutual = draft.draftMutual === false;
+                setDraft(id, draft);
+            }
+            return;
+        }
         if (button) button.disabled = true;
         try {
             await window.LiveCampaigns?.ownerCampaignAction(id, Number(route.id), 'toggle-status', button);
@@ -382,11 +434,48 @@
             if (button && button.isConnected) button.disabled = false;
         }
     };
+    settingActions['mg-contracts-toggle'] = async (id, button) => {
+        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        if (!project) return;
+        const route = mainRoute(project);
+        if (!route) {
+            const draft = draftFor(project);
+            if (draft) {
+                draft.contracts = Object.assign({ enabled: false, limit: 10, daily_rate_bust: 10, kd_rate_bust: 10, source_bonus_bust: { link: 0, web: 20, keywords: 40 }, scenario_bonus_bust: 30, required_review_bonus_bust: 70, payout_mode: 'daily' }, draft.contracts || {});
+                draft.contracts.enabled = !draft.contracts.enabled;
+                setDraft(id, draft);
+            }
+            return;
+        }
+        if (button) button.disabled = true;
+        try {
+            await window.LiveContracts?.toggleOwner?.(Number(route.id), id);
+        } finally {
+            if (button && button.isConnected) button.disabled = false;
+        }
+    };
+    settingActions['mg-save-draft'] = async (id, button) => {
+        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
+        if (!project || !window.LiveCampaignWizard?.createRouteFromDraft) return;
+        const draft = draftFor(project);
+        if (!draft) return;
+        if (button) button.disabled = true;
+        try {
+            await window.LiveCampaignWizard.createRouteFromDraft(id, draft, {
+                status: 'paused',
+                enableContracts: !!draft.contracts?.enabled
+            });
+            draftsByApp.delete(id);
+            if (window.showToast) window.showToast(window.t('lcgCreatedPaused', {}, window.lang === 'en' ? 'en' : 'ru'));
+        } catch (_) {
+            if (window.showToast) window.showToast(window.t('lcgSaveFailed', {}, window.lang === 'en' ? 'en' : 'ru'));
+        } finally {
+            if (button && button.isConnected) button.disabled = false;
+        }
+    };
     settingActions['mg-wizard'] = id => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
-        const route = mainRoute(project);
-        if (route) window.LiveCampaignWizard?.edit(id, route);
-        else if (project?.live_campaign_rows) window.LiveCampaignWizard?.open(id);
+        if (project && window.LFOnboarding?.openStartCooperation) return window.LFOnboarding.openStartCooperation(project);
     };
     settingActions['mg-language'] = (id, button, event) => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
@@ -424,6 +513,8 @@
         area: key => areas.get(key),
         render,
         menu,
+        setDraft,
+        draftFor,
         act: (action, id, button, event, card) => {
             const bridgeDay = /^mg-bridge-day-(4|7|10|14)$/.exec(action);
             if (bridgeDay) return window.LiveCampaigns?.ownerBridgeAction(id,'day',button,Number(bridgeDay[1]));

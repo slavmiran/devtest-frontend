@@ -166,30 +166,59 @@
  }
  function volumeOnly(d,c){
   var finite=d.volume.limit_mode!=='budget';
-  var val=Number(d.volume.totalInstalls)||50;
-  var badge=finite?n(val,0)+' '+t('volUnitShort'):t('volBudgetBadge');
+  var minFloor=Math.max(1,Number(c&&c.confirmedInstalls)||0);
+  var val=Math.max(minFloor,Number(d.volume.totalInstalls)||20);
+  var r=d.retention||{},loD=r.min_days||r.days||14,hiD=r.max_days||r.days||14;
+  var cpMin=Math.max(0,(Array.isArray(r.checkpoints)?r.checkpoints.length:1)-1);
+  var kdCost=cpMin*10;
+  var pool=(c&&c.poolAvailable!=null)?Number(c.poolAvailable):(c&&c.projectControl&&c.projectControl.pool_available!=null?Number(c.projectControl.pool_available):null);
+  var scenarioCost=d.activity&&d.activity.enabled&&window.LiveScenarioEditor?(LiveScenarioEditor.cost(d.activity).total||0):0;
+  var contractRange=d.contracts&&d.contracts.enabled&&window.LiveContracts?LiveContracts.range(d):null;
+  var reportText=loD!==hiD
+   ? t('volEstRangeDays',{min:loD,max:hiD,kd:cpMin})
+   : (cpMin>0?t('volEstReports',{n:cpMin,cost:n(kdCost,0)}):t('volEstFreeStart'));
+  var costText=contractRange
+   ? (contractRange.min===contractRange.max?n(contractRange.max,0):n(contractRange.min,0)+'–'+n(contractRange.max,0))+' $BUST'
+   : (kdCost>0?(loD!==hiD?t('volEstByTrack'):n(kdCost,0)+' $BUST / '+t('volPerTrack')):(t('volEstByConditions')));
+  var poolText=pool==null?t('volEstLoading'):n(pool,0)+' $BUST';
+  var extraParts=[];
+  if(scenarioCost>0)extraParts.push(t('mgScenario')+' '+n(scenarioCost,0)+' $BUST');
+  if(d.contracts&&d.contracts.enabled)extraParts.push(t('volExtraContracts'));
+  var extraText=extraParts.length?extraParts.join(' · '):t('volExtraNone');
+  var lowBudget=pool!=null&&((contractRange&&pool<contractRange.min)||(!contractRange&&kdCost>0&&pool<kdCost));
+  var walletSvg='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-5v4h5"/></svg>';
   return '<div class="rt-view vol-view">'
    +'<p class="bp-sec-lead">'+e(t('volLead'))+'</p>'
-   +'<div class="rt-group">'
-   +'<div class="rt-group-head"><span>'+e(t('volGroupMode'))+'</span><b>'+e(badge)+'</b></div>'
-   +'<div class="rt-card">'
-   +'<div class="rt-seg" role="group" aria-label="'+e(t('lbVolume'))+'">'
-   +'<button type="button" class="rt-seg-btn" data-lcw-field="limit_mode" data-value="budget" aria-pressed="'+(!finite)+'">'+e(t('volBudgetShort'))+'</button>'
-   +'<button type="button" class="rt-seg-btn" data-lcw-field="limit_mode" data-value="installs" aria-pressed="'+finite+'">'+e(t('volFiniteShort'))+'</button>'
-   +'</div>'
+   +'<div class="vol-radio-list" role="radiogroup" aria-label="'+e(t('mgVolume'))+'">'
+   +'<div class="vol-radio-card'+(finite?' is-selected':'')+'" data-lcw-field="limit_mode" data-value="installs" role="radio" tabindex="0" aria-checked="'+finite+'">'
+   +'<div class="vol-radio-head"><span class="vol-radio-dot" aria-hidden="true"></span><strong>'+e(t('volModeLimited'))+'</strong></div>'
    +(finite
-     ? '<div class="vol-target-row"><span class="vol-target-label">'+e(t('lcgTarget'))+'</span>'
+     ? '<div class="vol-target-row"><span class="vol-target-label">'+e(t('volTotalNew'))+'</span>'
        +'<div class="vol-stepper" data-increment="1">'
-       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:minus" data-value="'+Math.max(1,val-10)+'"'+(val<=1?' disabled':'')+' aria-label="−10">−</button>'
-       +'<input type="number" inputmode="numeric" min="1" max="100000" value="'+val+'" data-lcw-input="target" aria-label="'+e(t('lcgTarget'))+'">'
-       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:plus" data-value="'+Math.min(100000,val+10)+'"'+(val>=100000?' disabled':'')+' aria-label="+10">+</button>'
+       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:minus" data-value="'+Math.max(minFloor,val-1)+'"'+(val<=minFloor?' disabled':'')+' aria-label="−1">−</button>'
+       +'<input type="number" inputmode="numeric" min="'+minFloor+'" max="100000" value="'+val+'" data-lcw-input="target" aria-label="'+e(t('volTotalNew'))+'">'
+       +'<button type="button" data-lcw-field="target" data-lcw-focus="target:plus" data-value="'+Math.min(100000,val+1)+'"'+(val>=100000?' disabled':'')+' aria-label="+1">+</button>'
        +'</div></div>'
-       +'<div class="vol-presets">'+[50,100,250,500,1000].map(function(v){
-         return '<button type="button" class="vol-preset" data-lcw-field="target" data-value="'+v+'" aria-pressed="'+(val===v)+'">'+e(n(v,0))+'</button>';
-       }).join('')+'</div>'
-       +'<small class="rt-hint">'+e(t('volFiniteHint'))+'</small>'
-     : '<p class="rt-inline-note">'+e(t('lbBudgetHint'))+'</p>')
-   +'</div></div>'
+       +(minFloor>1?'<small class="rt-hint">'+e(t('volFloorHint',{n:n(minFloor,0)}))+'</small>':'')
+     : '<p class="vol-radio-desc">'+e(t('volModeLimitedHint'))+'</p>')
+   +'</div>'
+   +'<div class="vol-radio-card'+(!finite?' is-selected':'')+'" data-lcw-field="limit_mode" data-value="budget" role="radio" tabindex="0" aria-checked="'+(!finite)+'">'
+   +'<div class="vol-radio-head"><span class="vol-radio-dot" aria-hidden="true"></span><strong>'+e(t('volModeUnlimited'))+'</strong></div>'
+   +'<p class="vol-radio-desc">'+e(t('volModeUnlimitedHint'))+'</p>'
+   +'</div>'
+   +'</div>'
+   +'<div class="vol-divider"></div>'
+   +'<section class="vol-estimate">'
+   +'<h4>'+e(t('volEstimateTitle'))+'</h4>'
+   +'<dl class="vol-est-rows">'
+   +'<div><dt>'+e(t('volEstRowReports'))+'</dt><dd>'+e(reportText)+'</dd></div>'
+   +'<div><dt>'+e(t('volEstRowCost'))+'</dt><dd>'+e(costText)+'</dd></div>'
+   +'<div><dt>'+e(t('volEstRowPool'))+'</dt><dd'+(lowBudget?' class="is-warn"':'')+'>'+e(poolText)+'</dd></div>'
+   +'<div><dt>'+e(t('volEstRowExtra'))+'</dt><dd>'+e(extraText)+'</dd></div>'
+   +'</dl>'
+   +(lowBudget?'<p class="vol-low-note">'+e(t('volLowBudgetNote'))+'</p>':'')
+   +'<button type="button" class="vol-resources-link" data-lcw-action="open-resources">'+walletSvg+'<span>'+e(t('volResourcesLink'))+'</span></button>'
+   +'</section>'
    +'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>'
    +'</div>';
  }
@@ -271,7 +300,7 @@
  function footer(d,step,expanded,c){
   if(step!==0){
    var next=ORDER[ORDER.indexOf(step)+1];
-   return '<div class="bp-sheet-nav"><button type="button" class="gtw-continue-btn" data-lcw-action="done">'+e(t('bpDone'))+'</button>'+
+   return '<div class="bp-sheet-nav"><button type="button" class="gtw-continue-btn" data-lcw-action="done">'+e(t(step==='volume'?'lmSave':'bpDone'))+'</button>'+
     (next?'<button type="button" class="bp-next-btn" data-lcw-action="next" data-step="'+next+'">'+e(t('bpNextTo',{name:t('bpShort_'+next)}))+'</button>':'')+'</div>';
   }
   var paid=d.retention.checkpoints.length-1, unit=paid*10;

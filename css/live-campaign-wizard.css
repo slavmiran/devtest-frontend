@@ -870,6 +870,26 @@ button.bp-node-head{cursor:pointer}
 .vol-preset{min-height:32px;padding:4px 11px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-app);color:var(--text-secondary);font:500 12px/14px Commissioner,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .11s ease}
 .vol-preset[aria-pressed=true]{background:var(--lf-accent-soft-surface);border-color:var(--lf-accent-soft-border);color:var(--text-primary);font-weight:600}
 .vol-preset:active{transform:scale(.96)}
+/* LF-ONBOARDING-01 v3: Лимит набора radio cards & Resource estimate (Ref 1) */
+.vol-radio-list{display:grid;gap:10px}
+.vol-radio-card{background:var(--bg-surface-1);border:1px solid var(--border-subtle);border-radius:14px;padding:12px 13px;display:grid;gap:9px;cursor:pointer;transition:border-color .18s ease,background-color .18s ease}
+.vol-radio-card.is-selected{border-color:rgba(139,170,198,.48);background:rgba(139,170,198,.06)}
+.vol-radio-head{display:flex;align-items:center;gap:10px}
+.vol-radio-head strong{font:600 14px/18px "Wix Madefor Display",sans-serif;color:var(--text-primary)}
+.vol-radio-dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--text-tertiary);display:inline-grid;place-items:center;flex:none;box-sizing:border-box;transition:border-color .16s ease}
+.vol-radio-card.is-selected .vol-radio-dot{border-color:#6BA4D9}
+.vol-radio-card.is-selected .vol-radio-dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#6BA4D9}
+.vol-radio-desc{margin:0;padding-left:28px;font:400 12.5px/17px Commissioner,sans-serif;color:var(--text-secondary)}
+.vol-divider{height:1px;background:var(--border-subtle);margin:2px 0}
+.vol-estimate{display:grid;gap:9px}
+.vol-estimate h4{margin:0;font:600 14.5px/19px "Wix Madefor Display",sans-serif;color:var(--text-primary)}
+.vol-est-rows{margin:0;display:grid;gap:8px}
+.vol-est-rows > div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font:400 12.5px/17px Commissioner,sans-serif}
+.vol-est-rows dt{color:var(--text-secondary)}
+.vol-est-rows dd{margin:0;text-align:right;font-weight:500;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.vol-est-rows dd.is-warn{color:var(--lf-warn,#C4A16E)}
+.vol-low-note{margin:0;padding:9px 11px;border-radius:10px;border-left:2px solid var(--lf-warn,#C4A16E);background:rgba(196,161,110,.09);color:var(--lf-warn,#C4A16E);font:400 12px/16px Commissioner,sans-serif}
+.vol-resources-link{display:inline-flex;align-items:center;gap:7px;justify-self:start;padding:4px 0;border:0;background:transparent;color:var(--lf-accent-soft,#8BAAC6);font:500 13px/17px Commissioner,sans-serif;cursor:pointer}
 
 .si-context{padding:12px}
 .si-app{display:flex;align-items:center;gap:10px;padding:2px 4px 10px;min-width:0}

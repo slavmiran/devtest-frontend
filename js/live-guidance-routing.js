@@ -25,7 +25,7 @@
   }
   if(kind==='keys'){
    var candidates=custom.filter(function(c){return ['keywords','web'].includes(c.definition.source);}).sort(function(a,b){return Number(b.status==='active')-Number(a.status==='active');});
-   function create(){return LiveCampaignWizard.openSource(id,'keywords');}
+   function create(){return window.LiveCampaignWizard?.openResearch?LiveCampaignWizard.openResearch(id,'menu'):LiveCampaignWizard.openSource(id,'keywords');}
    if(!candidates.length)return create();
    if(candidates.length===1&&candidates[0].definition.source==='keywords')return reveal(id,candidates[0]);
    return choose(id,candidates,kind,function(c){reveal(id,c);},create);
@@ -33,9 +33,9 @@
   if(kind==='scenario'){
    function open(c){project(id);return LiveCampaignWizard.editAt(id,c,3);}
    if(active.length===1)return open(active[0]);
-   if(active.length>1)return choose(id,active,kind,open,function(){return LiveCampaignWizard.scenario(id);});
-   if(custom.length)return choose(id,custom,kind,open,function(){return LiveCampaignWizard.scenario(id);});
-   return LiveCampaignWizard.scenario(id);
+   if(active.length>1)return choose(id,active,kind,open,function(){return window.LFProjectSpace?.openSection?LFProjectSpace.openSection(id,'cooperation'):LiveCampaignWizard.scenario(id);});
+   if(custom.length)return choose(id,custom,kind,open,function(){return window.LFProjectSpace?.openSection?LFProjectSpace.openSection(id,'cooperation'):LiveCampaignWizard.scenario(id);});
+   return window.LFProjectSpace?.openSection?LFProjectSpace.openSection(id,'cooperation'):LiveCampaignWizard.scenario(id);
   }
   return false;
  }
