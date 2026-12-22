@@ -7,7 +7,7 @@
         const {t} = api();
         if (!point) return t('noObservation');
         if (point.position) return '#' + point.position;
-        return point.observed_depth ? t('missing') + ' ' + point.observed_depth : t('empty');
+        return api().absence(point);
     }
 
     function bars(points) {
@@ -112,7 +112,8 @@
         const time = current && stamp(current.data_at || current.retrieved_at);
         const detail = current ? '<div class="si-observed-position"><strong>' + esc(position(current)) + '</strong>' +
             (row.change != null ? '<span>' + esc(t('improvement') + ' · ' + (row.change > 0 ? '+' : '') + row.change) + '</span>' : '') +
-            '</div>' + note(market.country + ' · ' + market.language + ' · ' + time) + bars(row.positions) + status(row) : '';
+            '</div>' + note(api().marketName(market.country,'region') + ' · ' +
+                api().marketName(market.language,'language') + ' · ' + time) + bars(row.positions) + status(row) : '';
         return '<div class="sw-group-card sw-kv-pad si-key-insight" data-si-key-insight>' + detail + (inDetails ?
             (row.positions.length ? '<details><summary>' + esc(t('details')) + '</summary>' +
                 row.positions.slice().reverse().map(item => note(stamp(item.data_at || item.retrieved_at) + ' · ' + position(item))).join('') +

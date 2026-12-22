@@ -34,6 +34,18 @@
         sandbox: ['Sandbox · демонстрационные данные', 'Sandbox · demonstration data'],
         sandboxMode: ['Новые проверки в Sandbox', 'New checks run in Sandbox'],
         savedLive: ['Сохранённое реальное измерение', 'Saved live measurement'],
+        depth: ['Глубина', 'Depth'],
+        speed: ['Очередь', 'Queue'],
+        standard: ['Стандартная', 'Standard'],
+        priority: ['Приоритетная', 'Priority'],
+        priceUnavailable: ['Тариф в Stars не установлен', 'Stars pricing is unavailable'],
+        checked: ['Не найдено среди', 'Not found among'],
+        checkedEnd: ['результатов', 'results'],
+        coverageLimited: ['Полный порядок на запрошенной глубине не подтверждён.', 'Full ordering at the requested depth is unconfirmed.'],
+        selected: ['Выбранные запросы', 'Selected keywords'],
+        filterQueries: ['Фильтр по словам', 'Filter by words'],
+        sortPopular: ['По оценке спроса', 'By estimated demand'],
+        sortRank: ['По позиции', 'By rank'],
         observed: ['Наблюдаемая выдача для выбранной страны и языка. Порядок на устройстве может отличаться.', 'Observed results for the selected country and language. Results on a device can differ.'],
         estimated: ['Семантика и пересечения по данным внешнего исследования.', 'Keywords and overlaps from external research.'],
         query: ['Поисковый запрос', 'Search query'],
@@ -186,65 +198,95 @@
         return (si.workspace?.history || []).filter(job => {
             const params = job.request || {};
             return params.method === mode && params.country === country && params.language === language &&
-                params.query === query && (mode !== 'related' || params.package === (input.target || si.workspace.package));
+                params.query === query && (mode !== 'related' || params.package === (input.target || si.workspace.package)) &&
+                (mode !== 'rank' || (params.depth || 30) === (input.depth || 30) && (params.priority || 1) === (input.priority || 1));
         });
     }
 
-    function result(job) {
+    function marketName(code, kind) {
+        if (!code) return '';
+        try { return new Intl.DisplayNames([window.lang === 'en' ? 'en' : 'ru'], {type:kind}).of(code) || code; }
+        catch (_) { return code; }
+    }
+
+    function absence(observation) {
+        return observation.observed_depth ? observation.completeness === 'complete'
+            ? t('missing') + ' ' + observation.observed_depth
+            : t('checked') + ' ' + observation.observed_depth + ' ' + t('checkedEnd') : t('empty');
+    }
+
+    function result(job, si) {
         const observation = job.observation;
         const params = job.request || {};
         if (!observation) return '<div data-si-result>' + note(t(job.state), !['submitting', 'pending'].includes(job.state)) + '</div>';
-        const scope = [params.query || label(params.method), params.country, params.language].filter(Boolean).join(' · ');
+        const scope = [params.query || label(params.method), marketName(params.country,'region'), marketName(params.language,'language')].filter(Boolean).join(' · ');
         let detail = observation.quality === 'sandbox' ? t('sandbox') : '';
         if (job.source_mode === 'live' && params.method === 'rank') {
-            detail = job.position ? t('position') + ' #' + job.position : observation.observed_depth
-                ? t('missing') + ' ' + observation.observed_depth : t('empty');
+            detail = job.position ? t('position') + ' #' + job.position : absence(observation);
         }
-        const rows = observation.items || [];
+        const labs = params.method === 'related' && observation.mode === 'live';
+        let rows = observation.items || [];
+        if (labs && si) {
+            const needle = (si.labFilter || '').trim().toLocaleLowerCase();
+            if (needle) rows = rows.filter(row => row.query.toLocaleLowerCase().includes(needle));
+            if (si.labOrder === 'rank') rows = [...rows].sort((a,b) => (a.estimated_rank ?? Infinity) - (b.estimated_rank ?? Infinity));
+            else rows = [...rows].sort((a,b) => (b.popularity_estimate ?? -1) - (a.popularity_estimate ?? -1));
+        }
         const list = rows.map(row => {
             const title = row.query || row.title || row.package || row.domain || (row.rating + ' / 5');
-            const subtitle = [row.package && row.package !== title && row.package,
+            const subtitle = [
                 row.shared_queries != null && t('shared_queries') + ' ' + row.shared_queries,
                 row.shared_top10 != null && t('shared_top10') + ' ' + row.shared_top10,
                 row.estimated_rank != null && t('estimatedRank') + ' #' + row.estimated_rank,
                 row.popularity_estimate != null && t('popularity') + ' ' + row.popularity_estimate.toLocaleString(),
                 row.package && row.rating != null && row.rating + ' / 5'].filter(Boolean).join(' · ');
-            const add = row.query && observation.mode === 'live'
-                ? '<button type="button" class="sw-action-chip" data-lcw-action="si-add" data-keyword-text="' +
-                  esc(row.query) + '">' + esc(t('add')) + '</button>' : '';
-            const watch = row.query && observation.mode === 'live' ? watchButton(row.query) : '';
-            const competitor = params.method === 'apps' && row.package && observation.mode === 'live'
+            const own = observation.mode === 'live' && row.package && row.package === si?.workspace?.package;
+            const competitor = ['apps','rank'].includes(params.method) && row.package && !own && observation.mode === 'live'
                 ? '<button type="button" class="sw-action-chip" data-lcw-action="open-research" data-research="related" data-si-target="' +
                   esc(row.package) + '">' + esc(t('competitorQueries')) + '</button>' : '';
             const updated = [row.rank_at && t('estimatedRank') + ' · ' + stamp(row.rank_at),
                 row.popularity_at && t('popularity') + ' · ' + stamp(row.popularity_at)].filter(Boolean).join(' / ');
             const months = row.monthly_popularity?.filter(item => item.popularity_estimate != null) || [];
-            return '<div class="sw-kv-pad si-result-row"><strong>' + esc((row.rank ? '#' + row.rank + ' · ' : '') + title) +
-                '</strong>' + (subtitle ? note(subtitle) : '') + (updated ? note(updated) : '') +
+            const picture = row.icon && /^https:\/\/play-lh\.googleusercontent\.com\//.test(row.icon)
+                ? '<img class="si-row-icon" width="24" height="24" loading="lazy" alt="" src="' + esc(row.icon) + '">' : '';
+            const headline = esc((row.rank ? '#' + row.rank + ' · ' : '') + title);
+            const selected = labs && si?.labSelection?.includes(row.query);
+            return '<div class="sw-kv-pad si-result-row' + (own ? ' si-own-result' : '') + '">' +
+                (labs ? '<label><input type="checkbox" data-si-input="labSelect" value="' + esc(row.query) + '"' +
+                    (selected ? ' checked' : '') + '> <strong>' + headline + '</strong></label><details><summary>' +
+                    esc(t('details')) + '</summary>' : picture + '<strong>' + headline + '</strong>') +
+                (subtitle ? note(subtitle) : '') + (updated ? note(updated) : '') +
                 (months.length ? '<details><summary>' + esc(t('monthly')) + '</summary>' +
                     note(months.map(month => month.year + '-' + String(month.month).padStart(2,'0') +
                         ' · ' + month.popularity_estimate.toLocaleString()).join(' / ')) + '</details>' : '') +
-                '<div class="si-actions">' + watch + add + competitor + '</div></div>';
+                (labs ? '</details>' : '') + (competitor ? '<div class="si-actions">' + competitor + '</div>' : '') + '</div>';
         }).join('');
+        const controls = labs && si ? '<div class="si-track-form"><input class="sw-input" data-si-input="labFilter" aria-label="' +
+            esc(t('filterQueries')) + '" placeholder="' + esc(t('filterQueries')) + '" value="' + esc(si.labFilter || '') +
+            '"><select class="sw-input" data-si-input="labOrder" aria-label="' + esc(t('sortRank')) + '">' +
+            options(['popularity','rank'], si.labOrder || 'popularity', key => t(key === 'rank' ? 'sortRank' : 'sortPopular')) +
+            '</select>' + (si.labSelection?.length ? note(t('selected') + ' · ' + si.labSelection.length) +
+            button('watch-selected','startWatching',si.busy) + button('add-selected','add') : '') + '</div>' : '';
         return '<div class="sw-group-card" data-si-result><div class="sw-kv-pad"><strong>' + esc(scope) +
             '</strong>' + (detail ? note(detail) : '') + note(t('fetched') + ' · ' + stamp(observation.retrieved_at)) +
-            (observation.data_at ? note(t('dataAt') + ' · ' + stamp(observation.data_at)) : '') +
+            (observation.data_at && observation.data_at !== observation.retrieved_at ? note(t('dataAt') + ' · ' + stamp(observation.data_at)) : '') +
             (params.method === 'rank' && observation.mode !== 'sandbox'
-                ? note(t('observedDepth') + ' · ' + observation.observed_depth + ' / ' + observation.depth) : '') +
-            '</div>' + list + '</div>';
+                ? note(t('observedDepth') + ' · ' + observation.observed_depth + ' / ' + observation.depth) +
+                  (observation.completeness !== 'complete' ? note(t('coverageLimited')) : '') : '') +
+            '</div>' + controls + list + '</div>';
     }
 
-    function options(values, current) {
-        return values.map(value => '<option' + (value === current ? ' selected' : '') + '>' + esc(value) + '</option>').join('');
+    function options(values, current, label = value => value) {
+        return values.map(value => '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(label(value)) + '</option>').join('');
     }
 
     function marketControls(si) {
         const market = locale(si), markets = si.workspace.markets;
         return '<div class="si-locale"><label class="sw-field"><span>' + esc(t('country')) +
-            '</span><select class="sw-input" data-si-input="country">' + options(Object.keys(markets), market.country) +
+            '</span><select class="sw-input" data-si-input="country">' + options(Object.keys(markets), market.country, key => marketName(key,'region')) +
             '</select></label><label class="sw-field"><span>' + esc(t('language')) +
             '</span><select class="sw-input" data-si-input="language">' +
-            options(markets[market.country], market.language) + '</select></label></div>';
+            options(markets[market.country], market.language, key => marketName(key,'language')) + '</select></label></div>';
     }
 
     function watchButton(query, watched = false, disabled = false) {
@@ -260,9 +302,9 @@
             const all = [...(workspace.live_history || []), ...workspace.history];
             return all.length ? all.map(job => {
                 const params = job.request || {};
-                const title = [params.query || label(params.method), params.country, params.language,
+                const title = [params.query || label(params.method), marketName(params.country,'region'), marketName(params.language,'language'),
                     job.source_mode === 'sandbox' && 'Sandbox'].filter(Boolean).join(' · ');
-                return '<details class="sw-listing-ref"><summary>' + esc(title) + '</summary>' + result(job) + '</details>';
+                return '<details class="sw-listing-ref" data-si-history="' + esc(job.id) + '"' + (si.openHistory?.includes(String(job.id)) ? ' open' : '') + '><summary>' + esc(title) + '</summary>' + result(job, si) + '</details>';
             }).join('') : note(t('noHistory'));
         }
         const input = si[mode] ||= {query: ''};
@@ -279,7 +321,12 @@
         return '<div class="sw-group-card">' + (needsQuery
             ? '<label class="sw-field"><span>' + esc(t('query')) + '</span><input class="sw-input" maxlength="80" data-si-input="query" value="' +
               esc(input.query) + '"></label>' : '') +
-            marketControls(si) + '</div>' +
+            marketControls(si) + (mode === 'rank' ? '<div class="si-locale"><label class="sw-field"><span>' +
+                esc(t('depth')) + '</span><select data-si-input="depth" class="sw-input">' +
+                options([30,90,200], input.depth || 30) + '</select></label><label class="sw-field"><span>' +
+                esc(t('speed')) + '</span><select data-si-input="priority" class="sw-input">' +
+                options([1,2], input.priority || 1, value => t(value === 1 ? 'standard' : 'priority')) +
+                '</select></label></div>' + note(t('priceUnavailable')) : '') + '</div>' +
             (input.target ? note(input.target) : '') +
             (workspace.mode === 'sandbox' ? note(t('sandboxMode')) :
                 ['rank', 'web', 'related', 'apps'].includes(mode)
@@ -287,9 +334,9 @@
             (workspace.mode === 'off' ? note(t('unavailable')) : active(job) ? note(t('pending')) :
                 button('measure', 'run', si.busy, true)) +
             (input.error ? note(t(input.error), true) : '') + rankView +
-            (job && !active(job) ? result(job) : '') + (previous ? result(previous) : '') +
+            (job && !active(job) ? result(job, si) : '') + (previous ? result(previous, si) : '') +
             (retained ? '<div class="sw-group-head"><span>' + esc(t('savedLive')) +
-                '</span></div>' + result(retained) : '');
+                '</span></div>' + result(retained, si) : '');
     }
 
     function waiting(si) {
@@ -365,7 +412,19 @@
         const key = el.dataset.siInput;
         if (!key) return false;
         const si = state(s.context), mode = s.context.sourceSubView?.mode;
-        if (['country','language'].includes(key)) {
+        if (['labSelect','labOrder','labFilter'].includes(key)) {
+            si.openHistory = Array.from(s.layer.querySelectorAll('[data-si-history][open]'), el => el.dataset.siHistory);
+            if (key === 'labSelect') {
+                const values = new Set(si.labSelection || []);
+                if (el.checked) values.add(el.value); else values.delete(el.value);
+                si.labSelection = [...values];
+            } else si[key] = el.value;
+            redraw();
+        } else if (['depth','priority'].includes(key) && si.rank) {
+            si.rank[key] = Number(el.value);
+            si.rank.job = null;
+            redraw();
+        } else if (['country','language'].includes(key)) {
             const market = locale(si);
             market[key] = el.value;
             if (key === 'country') market.language = si.workspace.markets[el.value][0];
@@ -408,14 +467,17 @@
         if (action === 'file') { s.layer.querySelector('[data-lcw-csv]')?.click(); return; }
         if (si.busy) return;
         si.busy = true;
-        if (action === 'watch') {
+        if (action === 'watch' || action === 'watch-selected') {
             si.watchError = '';
-            const query = normalizedQuery(sourceButton.dataset.siQuery || si.watchQuery);
+            const queries = action === 'watch-selected' ? (si.labSelection || []).slice() :
+                [normalizedQuery(sourceButton.dataset.siQuery || si.watchQuery)];
             try {
-                if (!query) throw new Error('invalid_query');
-                await request(s, 'watch', {query, enabled: sourceButton.dataset.siEnable !== 'false'});
+                if (!queries.length || !queries[0]) throw new Error('invalid_query');
+                for (const query of queries) {
+                    await request(s, 'watch', {query, enabled: sourceButton.dataset.siEnable !== 'false'});
+                    if (si.research) delete si.research[JSON.stringify([locale(si).country, locale(si).language, query])];
+                }
                 si.watchQuery = '';
-                if (si.research) delete si.research[JSON.stringify([locale(si).country, locale(si).language, query])];
                 readResearch(s, redraw);
                 if (mode === 'rank' && si.rank?.query) readResearch(s, redraw, si.rank.query);
             } catch (error) {
@@ -434,12 +496,12 @@
         target[errorKey] = '';
         try {
             if (action === 'measure') {
-                const {query, target} = group;
+                const {query, target, depth, priority} = group;
                 const {country, language} = locale(si);
                 const outcome = await request(s, 'measure', {method: mode, query, country, language,
-                    mode: si.workspace.mode, target_package: target || null});
+                    mode: si.workspace.mode, target_package: target || null, depth: depth || 30, priority: priority || 1});
                 if (group.query === query && group.target === target && locale(si).country === country &&
-                        locale(si).language === language) group.job = outcome;
+                        locale(si).language === language && group.depth === depth && group.priority === priority) group.job = outcome;
                 ensure(s, redraw, true);
                 if (mode === 'rank' && query) readResearch(s, redraw, query);
             } else if (group) {
@@ -475,5 +537,5 @@
     }
 
     window.LiveSearchIntelligence = {ensure, playData, measureView, setInput, setFile, act, seed, label,
-        readResearch, researchState, marketControls, watchButton, state, locale, t, esc, note, button, stamp, waiting};
+        readResearch, researchState, marketControls, watchButton, state, locale, t, esc, note, button, stamp, waiting, marketName, absence};
 })();

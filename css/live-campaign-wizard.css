@@ -903,4 +903,7 @@ button.bp-node-head{cursor:pointer}
 .si-accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .si-passport-idea{display:flex;align-items:center;gap:5px;padding-right:6px}
 .si-passport-idea>.sw-idea-row{flex:1;min-width:0}
+.si-row-icon{vertical-align:middle;margin-inline-end:8px;border-radius:6px;object-fit:cover}
+.si-own-result{border-inline-start:2px solid var(--lf-good,#79AC99);background:var(--lf-accent-soft-surface)}
+.si-track-form>.sw-input{min-width:0;max-width:100%}
 [data-si-key-insight][hidden],[data-si-result][hidden]{display:none}

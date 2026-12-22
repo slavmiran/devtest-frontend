@@ -7,13 +7,18 @@ const bridge={id:3,app_id:42,kind:'closed_bridge',status:'active',total_slots:7,
 const listing={title:'Orbit Budget Planner',genre:'Finance',summary:'Family budget and travel expenses',description:'Plan your family budget. Track daily expenses and manage travel costs.'};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lQ0AAAAASUVORK5CYII=','base64');
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{
- for(const language of ['ru','en'])for(const width of [360,390,430]){
+ for(const language of ['ru','en'])for(const width of [320,360,390,430]){
   const page=await browser.newPage({viewport:{width,height:850}}),errors=[],posts=[],edits=[],slotKeys=new Set();
   let campaigns=[structuredClone(bridge)],limit=3,nextId=10,failSave=false,failEdit=false,loseResponse=false,geoFailure=false;
   const csvPreviews = [];
   const searchCalls = [];
   const watched = new Set();
   let sandboxJob = null;
+  const ideas={id:23,state:'complete',source_mode:'live',
+   request:{method:'related',query:'',country:'US',language:'en',package:'test.orbit'},
+   observation:{mode:'live',quality:'estimated',retrieved_at:'2026-12-21T00:00:00Z',
+    items:[{query:'clipboard overlay',estimated_rank:12,popularity_estimate:40},
+           {query:'quick notes',estimated_rank:18,popularity_estimate:20}]}};
   const reportRow = {query:'Other',query_suppressed:true,metrics:{visitors:10,acquisitions:3,conversion:0.3}};
   let projectControl={revision:1,pool_available:0,allow_wallet_spending:false,thermal_phase:{code:'stabilizing',B_t:10,L_floor:3,U_opt:20,today_installs_utc:1,stabilization_days_remaining:5,peak_window_days_remaining:1,trend_percent:40},corridor:{day:'2026-10-27',B_t:10,L_floor:3,U_opt:20},auto_daily_cost_bust:0,policy:{mode:'manual',paced:true,dailyInstalls:4,pauseHours:24,rampDays:0,allowContractsDuringPause:true},parameters:{request_reviews:true,target_lang:'ALL',min_android_version:0,instructions:''},allocations:[{campaign_id:3,kind:'closed_bridge',status:'active',limit:1}]};
   const capacity=()=>({active:campaigns.filter(c=>c.kind!=='closed_bridge'&&c.status==='active').length,limit,next_slot:limit+1,next_price:(limit-1)*1000});
@@ -23,7 +28,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
    const body=method==='GET'||url.pathname.endsWith('/console/csv')?null:request.postDataJSON();
    const ok=json=>route.fulfill({json:{status:'success',...json}});
    if(url.pathname.endsWith('/search-intelligence/workspace'))return ok({package:'test.orbit',mode:'sandbox',
-    markets:{US:['en'],DE:['de','en']},history:sandboxJob?[sandboxJob]:[],cloud:{available:false},
+    markets:{US:['en'],DE:['de','en']},history:sandboxJob?[sandboxJob]:[],live_history:[ideas],cloud:{available:false},
     reports:csvPreviews.includes('confirmed')?[{source:'play_console_csv',period_start:'2026-12-01',period_end:'2026-12-02',
        imported_at:'2026-12-21T00:00:00Z',only_suppressed_terms:true,rows:[reportRow]}]:[]});
    if(url.pathname.endsWith('/search-intelligence/research')){
@@ -188,8 +193,13 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
    await drawer.locator('.si-tools [data-research="rank"]').click();
    await drawer.locator('[data-si-input="query"]').fill('budget notes');
    await drawer.locator('[data-si-input="country"]').selectOption('DE');
+   await drawer.locator('[data-si-input="depth"]').selectOption('90');
+   await drawer.locator('[data-si-input="priority"]').selectOption('2');
    await drawer.locator('[data-lcw-action="si-measure"]').click();
    await drawer.getByText(/Sandbox sample/).waitFor();
+   assert.equal(searchCalls.at(-1).depth,90);
+   assert.equal(searchCalls.at(-1).priority,2);
+   await screenshot('search_position');
    assert.deepEqual(searchCalls.map(({query,country,language,mode})=>({query,country,language,mode})),
      [{query:'budget notes',country:'DE',language:'de',mode:'sandbox'}]);
    assert.equal(await drawer.locator('[data-lcw-action="si-add"]').count(),0);
@@ -200,6 +210,17 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
    assert.equal(searchCalls.length,1,'Opening rank again must only read the existing result');
    await drawer.locator('[data-si-input="country"]').selectOption('US');
    assert.equal(await drawer.getByText(/Sandbox sample/).count(),0,'Never show a result for a different country');
+   await drawer.locator('header [data-lcw-action="sub-back"]').click();
+   await drawer.locator('.si-tools [data-research="history"]').click();
+   await screenshot('search_history');
+   await drawer.locator('[data-si-history="23"] > summary').click();
+   await drawer.locator('[data-si-input="labSelect"][value="clipboard overlay"]').check();
+   await drawer.locator('[data-si-input="labSelect"][value="quick notes"]').check();
+   await screenshot('search_keywords');
+   await Promise.all([page.waitForResponse(response=>response.url().endsWith('/watch') &&
+     response.request().postDataJSON().query==='quick notes'),drawer.locator('[data-lcw-action="si-watch-selected"]').click()]);
+   assert.ok(watched.has('clipboard overlay')&&watched.has('quick notes'));
+   assert.equal(posts.length,0);
    await drawer.locator('header [data-lcw-action="sub-back"]').click();
   }
   await drawer.locator('[data-lcw-action="open-research"][data-research="passport"]').click();

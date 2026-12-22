@@ -29,12 +29,22 @@ const storefront = {country:'US',countries:{US:{score:4.8,ratings:798958,install
     const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
     try {
         for (const language of ['ru', 'en']) {
-            for (const width of [360, 390, 430]) {
+            for (const width of [320, 360, 390, 430]) {
                 const page = await browser.newPage({ viewport: { width, height: 844 } });
                 const errors = []; let gets = 0, posts = 0, mode = 'cached', hold = false, pendingGet, pendingPost, reference;
+                let declarationSaved = false;
+                const declaration = {source:'owner_play_console_csv',package:'com.example.orbit',fingerprint:'checked',
+                    answers:[{question:'TEST',label:'Declaration fixture',value:'TRUE'}]};
                 page.on('pageerror', e => errors.push(e.message));
                 await page.route('http://fixture.local/**', async route => {
                     const url = route.request().url();
+                    if (url.includes('play-data-safety')) {
+                        assert.equal(route.request().headers()['x-telegram-init-data'], 'signed-fixture');
+                        if (route.request().method() === 'GET') return route.fulfill({json:declarationSaved ?
+                            {declaration, uploaded_at:'2026-12-21T00:00:00Z'} : {}});
+                        if (new URL(url).searchParams.get('confirmation') === 'checked') declarationSaved = true;
+                        return route.fulfill({json:{declaration}});
+                    }
                     if (url.includes('play-store-data')) {
                         gets++;
                         assert.equal(new URL(url).searchParams.get('init_data'), 'signed-fixture');
@@ -110,7 +120,7 @@ const storefront = {country:'US',countries:{US:{score:4.8,ratings:798958,install
                 assert.equal(await page.locator('.play-passport-carousel img').count(), 4);
                 assert.equal(await page.locator('#play-passport-description img').count(), 0);
                 assert.equal(await page.evaluate(() => window.injected), undefined);
-                assert.equal(await page.locator('a[href^="https://play.google.com"]').count(), 2);
+                assert.equal(await page.locator('a[href^="https://play.google.com"]').count(), 3);
                 await page.locator('#play-passport-expand').click();
                 assert.equal(await page.locator('#play-passport-expand').getAttribute('aria-expanded'), 'true');
                 await page.locator('#play-passport-expand').click();
@@ -119,6 +129,15 @@ const storefront = {country:'US',countries:{US:{score:4.8,ratings:798958,install
                 await page.locator('.play-passport-info summary').click();
                 await page.evaluate(() => document.querySelector('.play-passport-scroll').scrollTop = 0);
                 await page.screenshot({ path: path.join(artifacts, 'passport-' + language + '-' + width + '.png') });
+                await page.locator('[data-data-safety-import] summary').click();
+                await page.locator('[data-safety-file]').setInputFiles({name:'declaration.csv',mimeType:'text/csv',buffer:Buffer.from('fixture')});
+                await page.getByText('Declaration fixture').waitFor();
+                assert.equal(declarationSaved,false);
+                await page.locator('[data-safety-confirm]').scrollIntoViewIfNeeded();
+                await page.screenshot({path:path.join(artifacts,'declaration-'+language+'-'+width+'.png')});
+                await page.locator('[data-safety-confirm]').click();
+                await page.getByText(/Uploaded:|Загружено:/).waitFor();
+                assert.equal(declarationSaved,true);
                 await page.evaluate(() => handleAppBack());
                 assert.equal(await page.locator('#play-store-passport').count(), 0);
                 assert.equal(await page.evaluate(() => document.body.style.overflow), '');

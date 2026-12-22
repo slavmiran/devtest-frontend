@@ -154,11 +154,62 @@
             '</select><small>'+esc(radar.text('lrdrReferenceHint'))+'</small><button class="lrdr-link" type="submit">'+esc(radar.text('lrdrReferenceSave'))+'</button>'+
             '<p role="status" data-lrdr-save-status></p></form></section>';
     }
+    function declarationBody(state) {
+        var ru = window.lang !== 'en';
+        var preview = state.safetyPreview;
+        var saved = state.safetySaved;
+        var details = preview || (saved && saved.declaration);
+        return '<details data-data-safety-import' + (state.safetyOpen ? ' open' : '') + '><summary>' +
+            (ru ? 'Декларация владельца · CSV' : 'Owner declaration · CSV') + '</summary><p>' +
+            (ru ? 'В Play Console откройте «Контент приложения → Безопасность данных → Экспорт в CSV». Импорт сохраняет декларацию владельца. Публикация и актуальность в Google Play отдельно не проверяются.' :
+                'In Play Console open App content → Data safety → Export to CSV. The import records the owner’s declaration. Publication and freshness on Google Play remain unverified.') +
+            '</p><p>' + link('https://play.google.com/console/', 'Play Console') + ' · ' +
+            link('https://support.google.com/googleplay/android-developer/answer/10787469', ru ? 'Инструкция Google' : 'Google instructions') +
+            '</p><input type="file" accept=".csv,text/csv" data-safety-file aria-label="Data Safety CSV">' +
+            (state.safetyError ? '<p role="alert">' + (ru ? 'Проверьте файл и повторите попытку.' : 'Check the file and try again.') + '</p>' : '') +
+            (saved && saved.uploaded_at ? '<p>' + esc((ru ? 'Загружено: ' : 'Uploaded: ') + new Date(saved.uploaded_at).toLocaleString()) + '</p>' : '') +
+            (details ? '<p>' + esc(details.package + ' · ' + details.answers.length) + '</p><ul>' +
+                details.answers.slice(0, preview ? details.answers.length : 8).map(function (answer) {
+                    return '<li>' + esc(answer.label || answer.question) + (answer.choice ? ' · ' + esc(answer.choice) : '') +
+                        ' · ' + esc(answer.value) + '</li>';
+                }).join('') + '</ul>' : '') +
+            (preview ? '<button type="button" data-safety-confirm>' +
+                (ru ? 'Подтвердить для этого приложения' : 'Confirm for this application') + '</button>' : '') + '</details>';
+    }
+
+    async function readDeclaration(state) {
+        try {
+            var response = await fetch(endpoint(state.id, 'play-data-safety'), {cache:'no-store',
+                headers:{'X-Telegram-Init-Data':window.getTelegramInitDataRaw()}});
+            if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+            var payload = await response.json();
+            if (current === state && payload.declaration) { state.safetySaved = payload; renderContent(); }
+        } catch (_) {}
+    }
+
+    async function uploadDeclaration(state, file, confirm) {
+        if (state.safetyBusy) return;
+        state.safetyBusy = true;
+        state.safetyOpen = true;
+        state.safetyError = false;
+        try {
+            var url = endpoint(state.id, 'play-data-safety');
+            if (confirm) url += '?confirmation=' + encodeURIComponent(state.safetyPreview.fingerprint);
+            var response = await fetch(url, {method:'POST', headers:{'Content-Type':'application/octet-stream',
+                'X-Telegram-Init-Data':window.getTelegramInitDataRaw()}, body:file});
+            if (!response.ok) throw Error('data_safety');
+            var payload = await response.json();
+            if (confirm) { state.safetyPreview = null; state.safetyFile = null; await readDeclaration(state); }
+            else { state.safetyPreview = payload.declaration; state.safetyFile = file; }
+        } catch (_) { state.safetyError = true; }
+        finally { state.safetyBusy = false; if (current === state) renderContent(); }
+    }
+
     function renderContent() {
         if (!current) return;
         var node = document.getElementById('play-passport-content'), data = current.data.play_store_raw;
         if (!data) {
-            node.innerHTML = '<div class="play-passport-empty"><span aria-hidden="true">📄</span><h2>' + esc(current.project.name || text('title')) + '</h2><p>' + esc(current.loading ? text('loading') : text('empty')) + '</p></div>' + storeRegion(current);
+            node.innerHTML = '<div class="play-passport-empty"><span aria-hidden="true">📄</span><h2>' + esc(current.project.name || text('title')) + '</h2><p>' + esc(current.loading ? text('loading') : text('empty')) + '</p></div>' + storeRegion(current) + declarationBody(current);
             return;
         }
         var categories = [data.genre].concat((data.categories || []).map(function (c) { return c.name; })).filter(Boolean);
@@ -169,8 +220,12 @@
         }).join('');
         var appUrl = data.url || ('https://play.google.com/store/apps/details?id=' + encodeURIComponent(current.project.package_name || current.project.package || data.appId || ''));
         var safety = data.data_safety;
+        var safetyDate = data.data_safety_snapshot ? data.data_safety_snapshot.observed_at : current.data.play_store_synced_at;
         var safetyBody = '<details class="play-passport-info"><summary aria-label="' + esc(text('safety')) + '">ⓘ</summary><p>' + esc(text('safetyTip')) + '</p></details>';
         if (safety) {
+            safetyBody += '<p>' + esc((window.lang === 'en' ? 'Archived public snapshot · current status unknown · ' :
+                'Архивный публичный снимок · актуальность неизвестна · ') +
+                (safetyDate ? new Date(safetyDate).toLocaleString() : '—')) + '</p>';
             safetyBody += '<h3>' + esc(text('collected')) + '</h3>' + safetyEntries(safety.collectedData, 'noCollected') +
                 '<h3>' + esc(text('shared')) + '</h3>' + safetyEntries(safety.sharedData, 'noShared');
             (safety.securityPractices || []).forEach(function (p) {
@@ -178,6 +233,7 @@
             });
             safetyBody += link(safety.privacyPolicyUrl || data.privacyPolicy, text('privacy'));
         } else safetyBody += '<p>' + esc(text('safetyMissing')) + '</p>';
+        safetyBody += declarationBody(current);
         var ads = typeof data.containsAds === 'boolean' ? data.containsAds : data.adSupported;
         var price = data.free === true || data.price === 0 ? text('free') : data.price != null ? [data.price, data.currency].filter(Boolean).join(' ') : null;
         var iap = data.offersIAP === false ? text('noIap') : data.inAppProductPrice || (data.offersIAP === true ? text('iap') : null);
@@ -307,6 +363,20 @@
         overlay.addEventListener('change',function(event){if(event.target.matches('[data-lrdr-country]')){
             LiveRadarLayers.setCountry(id,event.target.value);renderContent();overlay.querySelector('[data-lrdr-country]')?.focus({preventScroll:true});
         }});
+        overlay.addEventListener('change', function (event) {
+            if (!event.target.matches('[data-safety-file]') || !event.target.files[0]) return;
+            current.safetyPreview = null;
+            uploadDeclaration(current, event.target.files[0], false);
+        });
+        overlay.addEventListener('click', function (event) {
+            if (event.target.matches('[data-safety-confirm]') && current?.safetyFile && current.safetyPreview) {
+                uploadDeclaration(current, current.safetyFile, true);
+            }
+            if (event.target.closest('[data-data-safety-import] > summary') && current) {
+                current.safetyOpen = !event.target.closest('details').open;
+                if (current.safetyOpen) readDeclaration(current);
+            }
+        });
         overlay.addEventListener('submit',async function(event){
             if(!event.target.matches('[data-lrdr-reference]'))return;
             event.preventDefault();var form=event.target,button=form.querySelector('button'),state=current;
@@ -328,7 +398,7 @@
         overlay.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
             if (e.key !== 'Tab') return;
-            var focusables = Array.from(overlay.querySelectorAll('button:not(:disabled), a, summary, select, [tabindex="0"]')).filter(function (n) { return !n.hidden && n.getClientRects().length; });
+            var focusables = Array.from(overlay.querySelectorAll('button:not(:disabled), a, summary, select, input, [tabindex="0"]')).filter(function (n) { return !n.hidden && n.getClientRects().length; });
             var first = focusables[0], last = focusables[focusables.length - 1];
             if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
             if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
