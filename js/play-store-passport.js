@@ -165,10 +165,12 @@
                 'In Play Console open App content → Data safety → Export to CSV. The import records the owner’s declaration. Publication and freshness on Google Play remain unverified.') +
             '</p><p>' + link('https://play.google.com/console/', 'Play Console') + ' · ' +
             link('https://support.google.com/googleplay/android-developer/answer/10787469', ru ? 'Инструкция Google' : 'Google instructions') +
-            '</p><input type="file" accept=".csv,text/csv" data-safety-file aria-label="Data Safety CSV">' +
+            '</p><input type="file" accept=".csv,text/csv" data-safety-file' + (preview ? ' data-preview' : '') +
+            ' aria-label="' + (ru ? 'CSV декларации безопасности данных' : 'Data Safety declaration CSV') + '">' +
+            (preview && state.safetyFile ? '<p class="play-passport-filename">' + esc(state.safetyFile.name) + '</p>' : '') +
             (state.safetyError ? '<p role="alert">' + (ru ? 'Проверьте файл и повторите попытку.' : 'Check the file and try again.') + '</p>' : '') +
             (saved && saved.uploaded_at ? '<p>' + esc((ru ? 'Загружено: ' : 'Uploaded: ') + new Date(saved.uploaded_at).toLocaleString()) + '</p>' : '') +
-            (details ? '<p>' + esc(details.package + ' · ' + details.answers.length) + '</p><ul>' +
+            (details ? '<p>' + esc(details.package + ' · ' + (ru ? 'Ответов ' : 'Answers ') + details.answers.length) + '</p><ul>' +
                 details.answers.slice(0, preview ? details.answers.length : 8).map(function (answer) {
                     return '<li>' + esc(answer.label || answer.question) + (answer.choice ? ' · ' + esc(answer.choice) : '') +
                         ' · ' + esc(answer.value) + '</li>';

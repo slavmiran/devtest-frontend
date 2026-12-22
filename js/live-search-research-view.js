@@ -13,10 +13,11 @@
     function bars(points) {
         const {esc, stamp} = api();
         if (points.filter(point => point.position != null).length < 3) return '';
+        const maxPosition = Math.max(30, ...points.map(point => point.position || 0));
         const values = points.map(point => stamp(point.retrieved_at) + ' · ' + position(point));
         return '<span class="si-chart" role="img" aria-label="' + esc(values.join(', ')) + '">' +
             points.map((point, index) => {
-                const height = point.position ? Math.max(4, 24 * (31 - point.position) / 30) : 0;
+                const height = point.position ? 4 + 20 * (maxPosition - point.position) / (maxPosition - 1) : 0;
                 return '<i aria-hidden="true" title="' + esc(values[index]) + '" style="--si-height:' +
                     height + 'px"></i>';
             }).join('') + '</span>';

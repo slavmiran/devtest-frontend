@@ -907,3 +907,6 @@ button.bp-node-head{cursor:pointer}
 .si-own-result{border-inline-start:2px solid var(--lf-good,#79AC99);background:var(--lf-accent-soft-surface)}
 .si-track-form>.sw-input{min-width:0;max-width:100%}
 [data-si-key-insight][hidden],[data-si-result][hidden]{display:none}
+@media(max-width:430px){
+  .si-market{grid-template-columns:minmax(0,1fr)}
+}

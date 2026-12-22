@@ -316,5 +316,5 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
   assert.deepEqual(errors,[]);
   await page.close();
  }
- console.log('Campaign blueprint passed: RU/EN 360/390/430, all editors, sources, track timeline, timing, media, save/retry and priority.');
+ console.log('Campaign blueprint and Search Workspace passed: RU/EN 320/360/390/430, all editors, sources, track timeline, timing, media, save/retry and priority.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -85,7 +85,7 @@
         info: ['Карточка в Google Play', 'Google Play listing'],
         reviews: ['Оценки в выборке отзывов', 'Ratings in the review sample'],
         research: ['Поисковые исследования', 'Search research'],
-        watched: ['Отслеживаемые', 'Tracked'],
+        watched: ['В списке', 'Tracked'],
         top10: ['В TOP 10', 'In TOP 10'],
         improved: ['Улучшились', 'Improved'],
         noObservation: ['Пока нет замера', 'No observation yet'],
@@ -282,7 +282,7 @@
 
     function marketControls(si) {
         const market = locale(si), markets = si.workspace.markets;
-        return '<div class="si-locale"><label class="sw-field"><span>' + esc(t('country')) +
+        return '<div class="si-locale si-market"><label class="sw-field"><span>' + esc(t('country')) +
             '</span><select class="sw-input" data-si-input="country">' + options(Object.keys(markets), market.country, key => marketName(key,'region')) +
             '</select></label><label class="sw-field"><span>' + esc(t('language')) +
             '</span><select class="sw-input" data-si-input="language">' +

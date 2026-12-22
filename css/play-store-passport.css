@@ -56,6 +56,15 @@
 .play-passport-empty > span { font-size: 38px; display: block; margin-bottom: 18px; }
 .play-passport-error { padding: 12px; border-radius: 10px; background: var(--danger-surface); color: var(--danger); margin-bottom: 16px; font-size: 13px; }
 .play-passport-page [hidden] { display: none !important; }
+[data-data-safety-import] { margin-top: 12px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 12px; }
+[data-data-safety-import] summary { cursor: pointer; font-weight: 600; }
+[data-safety-file] { display: block; width: 100%; margin: 8px 0; font: inherit; color: var(--text-secondary); }
+[data-safety-file]::file-selector-button, [data-safety-confirm] { min-height: 38px; padding: 7px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface-2); color: var(--text-primary); font: inherit; cursor: pointer; }
+[data-safety-file]::file-selector-button { margin-inline-end: 8px; }
+[data-safety-file][data-preview] { font-size: 0; }
+[data-safety-file][data-preview]::file-selector-button { font-size: 13px; }
+.play-passport-filename { overflow-wrap: anywhere; }
+[data-data-safety-import] ul { padding-inline-start: 20px; overflow-wrap: anywhere; }
 @media (max-width: 380px) {
     .live-project-balance { font-size: 10px; }
     .live-project-details { font-size: 11px; }

@@ -216,6 +216,6 @@ const storefront = {country:'US',countries:{US:{score:4.8,ratings:798958,install
                 await page.close();
             }
         }
-        console.log('Passport passed: RU/EN at 360/390/430px, instant cache, empty state, 429 countdown, errors, POST reopen, HTML escaping and Back.');
+        console.log('Passport passed: RU/EN at 320/360/390/430px, declaration import, instant cache, empty state, 429 countdown, errors, POST reopen, HTML escaping and Back.');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
