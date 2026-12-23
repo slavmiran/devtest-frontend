@@ -415,38 +415,34 @@ output[data-pf-day-output] { margin-left:8px; color:var(--lf-accent,var(--accent
 .lf-choice-row[aria-pressed="true"] .lf-choice-code, .lf-choice-row[data-checked="true"] .lf-choice-code { background:var(--lf-accent-soft-surface); color:var(--lf-accent-soft); }
 .lf-choice-row[aria-pressed="true"], .lf-choice-row[data-checked="true"] { background:rgba(139,170,198,.07); }
 
-/* LF-ONBOARDING-01 v3: Overview Start Block, Format Chooser, Bridge Quick Launch, Tour */
+/* LF-ONBOARDING-01R: Welcome actions, compact Overview rows, Bridge Quick Launch & Guided LIVE Experience */
 .lf-readiness.is-draft { color:var(--lf-accent-soft,#8BAAC6); }
-.lf-format-note { margin:-4px 4px 2px; }
+.lf-format-note { margin:6px 4px 14px; }
 .lf-panel .lf-row.is-tone-link-row strong { color:var(--lf-accent-soft,#8BAAC6); font-weight:600; }
 .lf-panel .lf-row.is-tone-link-row .lf-icon { color:var(--lf-accent-soft,#8BAAC6); }
+.lf-welcome-actions { display:grid; gap:8px; margin-top:18px; }
+.lf-welcome .lf-welcome-actions .lf-empty-cta { margin-top:0; }
+.lf-welcome-cta-note { margin:0; text-align:center; font:400 12px/16.5px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); padding:0 6px; }
+.lf-welcome .lf-welcome-actions .lf-skip { margin-top:2px; }
 
-/* Overview start block (Ref 5) */
-.lfo-start-block { padding:14px; border-radius:16px; background:var(--bg-surface-1); display:grid; gap:10px; }
-.lfo-start-block .lf-between { align-items:baseline; gap:8px; }
-.lfo-start-block h3 { margin:0; font:700 18px/23px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
-.lfo-start-lead { margin:-4px 0 2px; font:400 12.5px/17px Commissioner,sans-serif; color:var(--text-secondary); }
-.lfo-start-cards { display:grid; gap:9px; }
-.lfo-start-card { display:flex; align-items:flex-start; gap:11px; width:100%; padding:12px; border:0; border-radius:14px; background:var(--bg-surface-2,#1D222B); color:var(--text-primary); text-align:left; cursor:pointer; box-sizing:border-box; transition:transform .11s ease,background-color .16s ease; }
-.lfo-start-card:active { transform:scale(.99); background:#232A35; }
-.lfo-start-ico { width:38px; height:38px; border-radius:11px; background:rgba(107,164,217,.16); color:#8BAAC6; display:grid; place-items:center; flex:none; }
-.lfo-start-copy { flex:1; min-width:0; display:grid; gap:2px; }
-.lfo-start-copy strong { font:600 15px/19px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
-.lfo-start-kicker { font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); }
-.lfo-start-copy p { margin:4px 0 0; font:400 12px/16px Commissioner,sans-serif; color:var(--text-secondary); }
-.lfo-start-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
-.lfo-start-chips i { font-style:normal; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,.06); color:var(--text-secondary); font:500 11px/15px Commissioner,sans-serif; }
-.lfo-start-card > .lf-icon { width:16px; height:16px; color:var(--text-tertiary); flex:none; margin-top:10px; }
-.lfo-hist-pill { display:inline-flex; align-items:center; gap:7px; justify-self:start; padding:7px 11px; border:1px solid var(--lf-accent-soft-border,rgba(139,170,198,.28)); border-radius:999px; background:var(--lf-accent-soft-surface,rgba(139,170,198,.12)); color:var(--lf-accent-soft,#8BAAC6); font:500 12px/15px Commissioner,sans-serif; cursor:pointer; }
-.lfo-hist-pill .lf-icon { width:14px; height:14px; }
-.lfo-start-foot { margin:2px 0 0; text-align:center; font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); }
-.lfo-restore-row { padding:2px 4px 6px; }
+/* Compact contextual rows on Overview (resume walkthrough / pending Run #2+ import) */
+.lfo-ctx-stack { display:grid; gap:8px; margin:12px 0 4px; }
+.lfo-resume-row,
+.lfo-history-pill { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:10px 13px; border:1px solid var(--lf-accent-soft-border,rgba(139,170,198,.26)); border-radius:12px; background:var(--lf-accent-soft-surface,rgba(139,170,198,.11)); color:var(--text-primary); font:500 13px/17px Commissioner,sans-serif; text-align:left; cursor:pointer; box-sizing:border-box; transition:background-color .16s ease,transform .11s ease; }
+.lfo-resume-row:active,
+.lfo-history-pill:active { transform:scale(.99); background:rgba(139,170,198,.18); }
+.lfo-resume-row > .lf-icon:first-child,
+.lfo-history-pill > .lf-icon:first-child { width:17px; height:17px; color:var(--lf-accent-soft,#8BAAC6); flex:none; }
+.lfo-resume-row > .lf-icon:last-child,
+.lfo-history-pill > .lf-icon:last-child { width:15px; height:15px; color:var(--text-tertiary); flex:none; }
+.lfo-ctx-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lfo-ctx-badge { font-style:normal; padding:2px 7px; border-radius:999px; background:rgba(139,170,198,.16); color:var(--lf-accent-soft,#8BAAC6); font:600 11px/14px "Source Code Pro",monospace; flex:none; }
 
-/* Onboarding sheets (History, Format Chooser, Bridge Quick Launch, Guided Setup) */
+/* Onboarding sheets (History, Bridge Quick Launch) */
 .lfo-sheet .lm-sheet-header h2 { display:flex; align-items:center; gap:8px; }
 .lfo-head-btn { width:32px; height:32px; border:0; border-radius:50%; background:var(--bg-surface-3); color:var(--text-secondary); display:grid; place-items:center; flex:none; cursor:pointer; }
 .lfo-head-ico { color:var(--lf-accent-soft,#8BAAC6); display:inline-flex; align-items:center; }
-.lfo-body { display:grid; gap:12px; }
+.lfo-body { display:grid; gap:14px; padding-top:4px; }
 .lfo-history-hero { display:grid; gap:8px; }
 .lfo-icon-badge { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:rgba(107,164,217,.16); color:#8BAAC6; }
 .lfo-lead { margin:0; font:500 14.5px/20px Commissioner,sans-serif; color:var(--text-primary); }
@@ -460,51 +456,64 @@ output[data-pf-day-output] { margin-left:8px; color:var(--lf-accent,var(--accent
 .lfo-link-btn { width:100%; min-height:38px; border:0; background:transparent; color:var(--lf-accent-soft,#8BAAC6); font:500 13.5px/18px Commissioner,sans-serif; cursor:pointer; }
 .lfo-footnote { display:block; text-align:center; font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); }
 
-/* Format Chooser (Ref 3) */
-.lfo-bridge-card { background:var(--bg-surface-1); border:1px solid rgba(139,170,198,.28); border-radius:14px; padding:12px 13px; display:grid; gap:9px; transition:border-color .18s ease,background-color .18s ease; }
+/* Approved Bridge card (reused inside Guided Experience Step 2) */
+.lfo-bridge-card { background:var(--bg-surface-1); border:1px solid rgba(139,170,198,.28); border-radius:14px; padding:13px 14px; display:grid; gap:10px; transition:border-color .18s ease,background-color .18s ease; }
 .lfo-bridge-card.is-on { border-color:rgba(139,170,198,.55); background:linear-gradient(180deg,rgba(80,123,159,.10),var(--bg-surface-1) 55%); }
-.lfo-live-card { gap:11px; }
-.lfo-live-option { display:grid; gap:7px; }
-.lfo-pick-head { display:flex; align-items:center; gap:10px; width:100%; padding:0; border:0; background:transparent; color:var(--text-primary); text-align:left; cursor:pointer; }
+.lfo-pick-head { display:flex; align-items:center; gap:10px; width:100%; padding:0; border:0; background:transparent; color:var(--text-primary); text-align:left; }
 .lfo-pick-ico { width:34px; height:34px; border-radius:10px; background:rgba(107,164,217,.14); color:#8BAAC6; display:grid; place-items:center; flex:none; }
 .lfo-pick-ico.is-quiet { background:rgba(255,255,255,.05); color:var(--lf-icon-muted,#929DAA); }
 .lfo-pick-copy { flex:1; min-width:0; }
 .lfo-pick-copy strong { display:block; font:600 14.5px/19px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
 .lfo-pick-copy small { display:block; font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-secondary); }
 .lfo-pick-desc { margin:0; font:400 12.5px/17px Commissioner,sans-serif; color:var(--text-secondary); }
-.lfo-bridge-perks { list-style:none; margin:0; padding:8px 0 0; border-top:1px solid var(--border-subtle); display:grid; gap:6px; font:400 12.5px/16px Commissioner,sans-serif; color:var(--text-primary); }
+.lfo-bridge-perks { list-style:none; margin:0; padding:9px 0 0; border-top:1px solid var(--border-subtle); display:grid; gap:7px; font:400 12.5px/16.5px Commissioner,sans-serif; color:var(--text-primary); }
 .lfo-bridge-perks li { display:flex; align-items:center; gap:8px; }
 .lfo-bridge-perks .is-good { color:var(--lf-good,#79AC99); display:inline-flex; }
 .lfo-bridge-perks .is-warn { color:var(--lf-warn,#C4A16E); display:inline-flex; }
 .lfo-bridge-perks .is-muted { color:var(--lf-icon-muted,#929DAA); display:inline-flex; }
-.lfo-pick-foot { font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); }
-.lfo-summary-list { display:grid; gap:6px; padding:10px 12px; border-radius:12px; background:var(--bg-surface-1); }
-.lfo-summary-list > div { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.lfo-sum-name { display:inline-flex; align-items:center; gap:6px; font:500 13px/16px Commissioner,sans-serif; color:var(--text-primary); }
-.lfo-sum-name svg { color:var(--lf-good,#79AC99); }
-.lfo-sum-tag { font-style:normal; font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); }
 
-/* Bridge Quick Launch (Ref 4) */
-.lfo-kv-card { padding:10px 13px; }
-.lfo-resource-box { background:var(--bg-surface-1); border-radius:14px; padding:12px 13px; display:grid; gap:5px; }
+/* Bridge Quick Launch spacing */
+.lfo-kv-card { padding:12px 14px; background:var(--bg-surface-1); border-radius:14px; }
+.lfo-resource-box { background:var(--bg-surface-1); border-radius:14px; padding:13px 14px; display:grid; gap:6px; }
 .lfo-resource-head { display:flex; align-items:center; gap:8px; color:var(--lf-good,#79AC99); }
 .lfo-resource-head strong { font:600 13.5px/18px Commissioner,sans-serif; color:var(--text-primary); }
 .lfo-resource-box p { margin:0; font:400 12.5px/17px Commissioner,sans-serif; color:var(--text-secondary); }
-.lfo-obligation-note { display:flex; align-items:flex-start; gap:8px; margin:0; font:400 12px/16px Commissioner,sans-serif; color:var(--text-secondary); }
+.lfo-obligation-note { display:flex; align-items:flex-start; gap:8px; margin:2px 0 0; font:400 12px/16.5px Commissioner,sans-serif; color:var(--text-secondary); }
 .lfo-obligation-note svg { color:var(--lf-accent-soft,#8BAAC6); flex:none; margin-top:1px; }
 .lfo-status-pill { display:inline-flex; align-items:center; gap:6px; margin:0; padding:6px 11px; border-radius:999px; background:rgba(121,172,153,.14); color:var(--lf-good,#79AC99); font:500 12px/15px Commissioner,sans-serif; justify-self:start; }
-.lfo-row-sub { display:block; font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-secondary); margin-top:1px; }
 
-/* Interactive LIVE Tour (§14) */
-.lfo-tour-overlay { position:fixed; inset:0; z-index:13000; display:flex; align-items:flex-end; justify-content:center; padding:16px 14px max(22px,env(safe-area-inset-bottom,0px)); background:rgba(0,0,0,.52); }
-.lfo-tour-target { position:relative; z-index:13001!important; outline:2px solid #8BAAC6!important; outline-offset:3px!important; border-radius:12px; }
-.lfo-tour-card { width:min(100%,410px); background:var(--bg-surface-2,#1D222B); border:1px solid rgba(139,170,198,.35); border-radius:16px; padding:14px 15px; display:grid; gap:8px; box-shadow:0 12px 40px rgba(0,0,0,.55); }
-.lfo-tour-top { display:flex; align-items:center; justify-content:space-between; font:600 11.5px/15px Commissioner,sans-serif; color:var(--lf-accent-soft,#8BAAC6); }
-.lfo-tour-top button { border:0; background:transparent; color:var(--text-tertiary); font:500 12px/15px Commissioner,sans-serif; cursor:pointer; }
-.lfo-tour-card h4 { margin:0; font:600 16px/21px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
-.lfo-tour-card p { margin:0; font:400 13px/18px Commissioner,sans-serif; color:var(--text-secondary); }
-.lfo-tour-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px; }
-.lfo-tour-btn { min-height:36px; padding:0 14px; border:1px solid var(--border-strong); border-radius:9px; background:var(--bg-surface-3); color:var(--text-primary); font:500 13px/16px Commissioner,sans-serif; cursor:pointer; }
-.lfo-tour-btn.is-primary { border:0; background:var(--accent-primary,#4C8DFF); color:#fff; font-weight:600; }
+/* Guided LIVE Experience — non-blocking floating coach dock over REAL workspaces */
+body.lfo-tour-active .lf-space { padding-bottom:360px; }
+.lfo-tour-dock { position:fixed; left:0; right:0; bottom:calc(62px + env(safe-area-inset-bottom,0px)); z-index:12500; display:flex; justify-content:center; padding:8px 12px; pointer-events:none; }
+.lfo-tour-dock[hidden] { display:none!important; }
+.lfo-tour-target { outline:2px solid var(--lf-accent-soft,#8BAAC6)!important; outline-offset:2px!important; border-radius:14px; scroll-margin-bottom:340px; box-shadow:0 0 0 5px rgba(139,170,198,.12); transition:outline-color .2s ease,box-shadow .2s ease; }
+.lf-row.lfo-tour-target { outline-offset:-2px!important; border-radius:12px; box-shadow:inset 0 0 0 2px var(--lf-accent-soft,#8BAAC6); outline:0!important; background:rgba(139,170,198,.08)!important; }
+.lfo-tour-card { pointer-events:auto; width:min(100%,420px); max-height:calc(100dvh - 180px); display:flex; flex-direction:column; gap:10px; overflow:hidden; background:var(--bg-surface-2,#1D222B); border:1px solid rgba(139,170,198,.38); border-radius:16px; padding:13px 15px; box-shadow:0 12px 36px rgba(0,0,0,.55); animation:lf-sheet-up .22s cubic-bezier(.22,1,.36,1); }
+.lfo-tour-scroll { overflow-y:auto; -webkit-overflow-scrolling:touch; display:grid; gap:9px; min-height:0; padding-right:2px; }
+.lfo-tour-top { flex:none; display:flex; align-items:center; gap:10px; font:600 11.5px/15px Commissioner,sans-serif; color:var(--lf-accent-soft,#8BAAC6); }
+.lfo-tour-step-pill { flex:none; font-family:"Source Code Pro",monospace; font-size:11px; }
+.lfo-tour-progress { flex:1; height:4px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; }
+.lfo-tour-progress > i { display:block; height:100%; border-radius:99px; background:var(--lf-accent-soft,#8BAAC6); transition:width .24s cubic-bezier(.22,1,.36,1); }
+.lfo-tour-pause { flex:none; border:0; background:transparent; color:var(--text-tertiary); font:500 12px/15px Commissioner,sans-serif; padding:4px 2px; cursor:pointer; }
+.lfo-tour-scroll h4 { margin:0; font:600 16px/21px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
+.lfo-tour-scroll > p { margin:0; font:400 13px/18px Commissioner,sans-serif; color:var(--text-secondary); }
+.lfo-tour-embed { margin:2px 0 0; }
+.lfo-tour-bridge-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:4px; }
+.lfo-formats-embed { display:grid; gap:10px; margin-top:2px; }
+.lfo-format-item { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border-radius:12px; background:var(--bg-surface-1); }
+.lfo-format-item strong { display:block; font:600 13.5px/18px Commissioner,sans-serif; color:var(--text-primary); }
+.lfo-format-item strong small { font:400 11.5px/15px Commissioner,sans-serif; color:var(--text-tertiary); margin-left:4px; }
+.lfo-format-item p { margin:3px 0 0; font:400 12px/16.5px Commissioner,sans-serif; color:var(--text-secondary); }
+.lfo-embed-note { margin:0; font:400 12px/16.5px Commissioner,sans-serif; color:var(--text-tertiary); }
+.lfo-summary-embed { display:grid; gap:10px; padding:12px 13px; border-radius:12px; background:var(--bg-surface-1); }
+.lfo-summary-embed dd.is-good { color:var(--lf-good,#79AC99); }
+.lfo-summary-embed dd.is-warn { color:var(--lf-warn,#C4A16E); }
+.lfo-sum-missing { padding:9px 11px; border-radius:10px; background:rgba(196,161,110,.09); border-left:2px solid var(--lf-warn,#C4A16E); }
+.lfo-sum-missing strong { display:block; font:600 12px/16px Commissioner,sans-serif; color:var(--lf-warn,#C4A16E); margin-bottom:4px; }
+.lfo-sum-missing ul { margin:0; padding-left:16px; font:400 12px/16.5px Commissioner,sans-serif; color:var(--text-secondary); display:grid; gap:2px; }
+.lfo-tour-actions { flex:none; display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:2px; }
+.lfo-tour-btn { min-height:38px; padding:0 14px; border:1px solid var(--border-strong); border-radius:10px; background:var(--bg-surface-3); color:var(--text-primary); font:500 13px/16px Commissioner,sans-serif; cursor:pointer; white-space:nowrap; }
+.lfo-tour-btn.is-primary { border:0; background:var(--accent-primary,#4C8DFF); color:#fff; font-weight:600; flex:1; }
 .lfo-tour-btn:disabled { opacity:.38; cursor:default; }
+
 

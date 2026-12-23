@@ -42,7 +42,8 @@
         plus:'<path d="M12 5v14M5 12h14"/>',
         target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
         archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/>',
-        book:'<path d="M3 4h7a2 2 0 0 1 2 2v15a3 3 0 0 0-3-2H3ZM21 4h-7a2 2 0 0 0-2 2v15a3 3 0 0 1 3-2h6Z"/>'
+        book:'<path d="M3 4h7a2 2 0 0 1 2 2v15a3 3 0 0 0-3-2H3ZM21 4h-7a2 2 0 0 0-2 2v15a3 3 0 0 1 3-2h6Z"/>',
+        bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>'
     });
     const tabs = [
         ['overview', 'lfOverview', 'grid'], ['manage', 'lfManage', 'sliders'],
@@ -143,8 +144,12 @@
             '<h3>' + e(t('lfPassportReady')) + '</h3><p>' + e(t('lfPassportIntro')) + '</p></div><h2>' +
             e(t('lfDevelop')) + '</h2>' + items.map(([glyph,key]) => '<div class="lf-row">' + icon(glyph) +
                 '<span><strong>' + e(t('lfWelcome'+key)) + '</strong><small>' + e(t('lfWelcome'+key+'Desc')) +
-                '</small></span></div>').join('') + '<button type="button" class="lf-empty-cta" data-lf-action="continue">' +
-            e(t('lfOpenLive')) + ' →</button><button type="button" class="lf-skip" data-lf-action="skip">' + e(t('lfSkip')) + '</button></section>';
+                '</small></span></div>').join('') +
+            '<div class="lf-welcome-actions">' +
+            '<button type="button" class="lf-empty-cta" data-lf-action="continue">' + e(t('lfOpenLive')) + '</button>' +
+            '<p class="lf-welcome-cta-note">' + e(t('lfOpenLiveNote')) + '</p>' +
+            '<button type="button" class="lf-skip" data-lf-action="skip">' + e(t('lfSkip')) + '</button>' +
+            '</div></section>';
     }
     function pulse(project) {
         const values = project.live_metrics?.installs?.daily_7d;
@@ -173,39 +178,28 @@
             '<button type="button" class="lf-link" data-lf-action="reset">' + e(t('lfResetWidgets')) + '</button></div>';
     }
     function overview(project) {
-        const {steps,widgets} = selected.prefs;
-        const onbHidden = !!window.LFOnboarding?.getState?.(selected.id)?.startHidden;
-        const showStart = steps && !onbHidden;
+        const {widgets} = selected.prefs;
         const pool = project.live_project_control?.pool_available;
         const hist = project.live_metrics?.history_import;
         const hasPendingHist = !!(hist?.available && !hist?.imported);
-        const rocketSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13c0-5 5-9 12-9 0 7-4 12-9 12l-3-3Z"/><path d="M12 10h.01M6 16l-2 4 4-2"/></svg>';
-        const compassSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>';
-        const mapSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z"/><path d="M9 4v14M15 6v14"/></svg>';
-        const first = showStart ? '<section class="lf-section lfo-start-block">' +
-            '<div class="lf-between"><h3>' + e(t('lfoStartBlockTitle')) + '</h3><button type="button" class="lf-link" data-lf-action="hide">' + e(t('lfHide')) + '</button></div>' +
-            '<p class="lfo-start-lead">' + e(t('lfoStartBlockLead')) + '</p>' +
-            '<div class="lfo-start-cards">' +
-            '<button type="button" class="lfo-start-card" data-lf-action="start-cooperation">' +
-                '<span class="lfo-start-ico">' + rocketSvg + '</span>' +
-                '<span class="lfo-start-copy"><strong>' + e(t('lfoCardCoopTitle')) + '</strong><small class="lfo-start-kicker">' + e(t('lfoCardCoopKicker')) + '</small>' +
-                '<p>' + e(t('lfoCardCoopDesc')) + '</p>' +
-                '<span class="lfo-start-chips"><i>' + e(t('lfoChipMutual')) + '</i><i>Bridge</i><i>' + e(t('lfoChipContracts')) + '</i></span></span>' +
-                icon('chev') + '</button>' +
-            '<button type="button" class="lfo-start-card" data-lf-action="growth">' +
-                '<span class="lfo-start-ico">' + compassSvg + '</span>' +
-                '<span class="lfo-start-copy"><strong>' + e(t('lfoCardGrowthTitle')) + '</strong><small class="lfo-start-kicker">' + e(t('lfoCardGrowthKicker')) + '</small>' +
-                '<p>' + e(t('lfoCardGrowthDesc')) + '</p></span>' +
-                icon('chev') + '</button>' +
-            '<button type="button" class="lfo-start-card" data-lf-action="start-tour">' +
-                '<span class="lfo-start-ico">' + mapSvg + '</span>' +
-                '<span class="lfo-start-copy"><strong>' + e(t('lfoCardTourTitle')) + '</strong><small class="lfo-start-kicker">' + e(t('lfoCardTourKicker')) + '</small>' +
-                '<p>' + e(t('lfoCardTourDesc')) + '</p></span>' +
-                icon('chev') + '</button>' +
-            '</div>' +
-            (hasPendingHist ? '<button type="button" class="lfo-hist-pill" data-lf-action="history-import">' + icon('clock') + '<span>' + e(t('lfoHistoryEntry')) + '</span></button>' : '') +
-            '<p class="lfo-start-foot">' + e(t('lfoStartBlockFoot')) + '</p></section>'
-            : (!showStart ? '<div class="lfo-restore-row"><button type="button" class="lf-link" data-lf-action="restore-start">' + e(t('lfoShowStart')) + '</button></div>' : '');
+        const onb = window.LFOnboarding;
+        const showResume = !!onb?.shouldShowResumeRow?.(selected.id);
+        const resumeMeta = showResume ? onb.getResumeMeta?.(selected.id) : null;
+        const ctxRows = [];
+        if (showResume) {
+            ctxRows.push('<button type="button" class="lfo-resume-row" data-lf-action="resume-tour">' +
+                icon('spark') +
+                '<span class="lfo-ctx-label">' + e(t('lfoResumeTour')) + '</span>' +
+                (resumeMeta?.label ? '<em class="lfo-ctx-badge">' + e(resumeMeta.label) + '</em>' : '') +
+                icon('chev') + '</button>');
+        }
+        if (hasPendingHist) {
+            ctxRows.push('<button type="button" class="lfo-history-pill" data-lf-action="history-import">' +
+                icon('clock') +
+                '<span class="lfo-ctx-label">' + e(t('lfoHistoryEntry')) + '</span>' +
+                icon('chev') + '</button>');
+        }
+        const first = ctxRows.length ? '<div class="lfo-ctx-stack">' + ctxRows.join('') + '</div>' : '';
         const blocks = {
             pulse: () => pulse(project),
             resources: () => '<section class="lf-section lf-resources"><div><small>' + e(t('lfNewPeople')) +
@@ -290,6 +284,7 @@
             row(t('lcardTelegramTopics'), t('mgTopicsHint'), 'message', 'settings-topics') +
             '</div></section><section class="lf-panel"><h4>' + e(t('lfSettingsHelp')) + '</h4><div>' +
             row(t('lfHow'), t('mgLiveHelpHint'), 'activity', 'intro') +
+            row(t('lfoRelaunchTour'), t('lfoRelaunchTourHint'), 'spark', 'start-tour') +
             '</div></section><section class="lf-panel is-danger"><div>' +
             row(t('pcQuickSettingsArchive'), t('mgArchiveHint'), 'inbox', 'settings-archive') +
             '</div></section></section>' : '';
@@ -337,6 +332,7 @@
     function open(value, trigger, welcome = false) {
         const id = Number(value);
         if (!document.querySelector('#tab-projects #projects-list') || !live().some(p => idOf(p) === id)) return false;
+        if (selected && selected.id !== id) window.LFOnboarding?.pauseTourForProjectSwitch?.(selected.id);
         if (!selected || account() !== selected.actor) {
             origin = trigger;
             restoreScroll = window.scrollY;
@@ -378,6 +374,7 @@
         if (exitDetail()) return true;
         if (selected.welcome) { finish(false); return true; }
         const id = selected.id;
+        window.LFOnboarding?.pauseTourForProjectSwitch?.(id);
         window.LiveProjectWorkspace?.open(id, '');
         selected = null;
         shell.hidden = true;
@@ -498,15 +495,18 @@
         }
         else if (action === 'exit-detail') exitDetail();
         else if (action === 'continue' || action === 'skip') finish(action === 'continue');
-        else if (action === 'intro') { window.closeAllSettingsDrawers?.(); Object.assign(selected, {settings:false, settingsReturn:null, legacy:'', management:'', welcome:true}); paint(); }
-        else if (action === 'hide') { selected.prefs.steps = false; window.LFOnboarding?.patchState?.(id, { startHidden: true }); save(); paint(); }
-        else if (action === 'restore-start') { selected.prefs.steps = true; window.LFOnboarding?.patchState?.(id, { startHidden: false }); save(); paint(); }
-        else if (action === 'start-cooperation') {
-            const p = live().find(item => idOf(item) === id);
-            if (p && window.LFOnboarding?.openStartCooperation) window.LFOnboarding.openStartCooperation(p);
-            else { selected.tab = 'manage'; selected.management = 'cooperation'; paint(); }
+        else if (action === 'intro') { window.closeAllSettingsDrawers?.(); window.LFOnboarding?.stopTour?.(false); Object.assign(selected, {settings:false, settingsReturn:null, legacy:'', management:'', welcome:true}); paint(); }
+        else if (action === 'start-tour') {
+            window.closeAllSettingsDrawers?.();
+            Object.assign(selected, {settings:false, settingsReturn:null, legacy:'', management:'', welcome:false, tab:'overview'});
+            paint();
+            window.scrollTo(0, 0);
+            window.LFOnboarding?.startGuidedExperience?.(id, 0);
         }
-        else if (action === 'start-tour') { window.LFOnboarding?.startTour?.(id); }
+        else if (action === 'resume-tour') {
+            const saved = Number(window.LFOnboarding?.getState?.(id)?.tourStep || 0);
+            window.LFOnboarding?.startGuidedExperience?.(id, saved);
+        }
         else if (action === 'history-import') { window.LiveHistoryImport?.open?.(id); }
         else if (action === 'widgets') { selected.editing = !selected.editing; paint(); }
         else if (action === 'reset') { selected.prefs.widgets = widgetsDefault.slice(); save(); paint(); }
@@ -559,17 +559,29 @@
         else if (action === 'results') detail('results', action);
         else if (action === 'assignments') detail('campaigns', action);
     }
-    function finish(steps) {
+    function finish(startGuided) {
         selected.welcome = false;
         selected.tab = 'overview';
-        selected.prefs.steps = steps;
-        if (selected.id) window.LFOnboarding?.patchState?.(selected.id, { welcomeDone: true, startHidden: false });
+        selected.prefs.steps = !!startGuided;
+        const id = selected.id;
+        if (id) window.LFOnboarding?.patchState?.(id, { welcomeDone: true });
         save(); paint();
         window.scrollTo(0,0);
         shell.querySelector('[data-lf-tab="overview"]')?.focus({preventScroll:true});
-        if (selected.id && window.LFOnboarding?.maybeOfferHistoryAfterWelcome) {
-            window.LFOnboarding.maybeOfferHistoryAfterWelcome(selected.id);
+        if (!id) return;
+        if (startGuided) {
+            const launch = () => {
+                if (selected?.id === id && !selected.welcome) {
+                    window.LFOnboarding?.startGuidedExperience?.(id, 0);
+                }
+            };
+            if (window.LFOnboarding?.maybeOfferHistoryAfterWelcome) {
+                window.LFOnboarding.maybeOfferHistoryAfterWelcome(id, launch);
+            } else {
+                launch();
+            }
         }
+        // When skipping to project directly, do NOT start tour and do NOT mark history import declined.
     }
     function openSection(id, section) {
         const numId = Number(id);
@@ -579,10 +591,11 @@
         selected.welcome = false;
         selected.settings = false;
         selected.legacy = '';
-        if (['overview','analytics','participants','tasks','intelligence','manage'].includes(section)) {
-            selected.tab = section; selected.management = '';
+        const normalized = section === 'participants' ? 'people' : section;
+        if (['overview','analytics','people','tasks','intelligence','manage'].includes(normalized)) {
+            selected.tab = normalized; selected.management = '';
         } else {
-            selected.tab = 'manage'; selected.management = section;
+            selected.tab = 'manage'; selected.management = normalized;
         }
         paint();
         window.scrollTo(0, 0);
@@ -663,6 +676,7 @@
         }
         if (empty) empty.hidden = counts.all > 0 || !!tab.querySelector('.la-pending');
         if (selected && selected.actor !== account()) {
+            window.LFOnboarding?.stopTour?.(false);
             selected = null;
             shell.hidden = true;
             tab.classList.remove('lf-open','lf-legacy','lf-old-dashboard');

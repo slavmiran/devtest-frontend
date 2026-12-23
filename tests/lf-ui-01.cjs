@@ -158,8 +158,11 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.locator('.lf-welcome').waitFor();
         await shot('04-welcome');
         await page.locator('[data-lf-action="continue"]').click();
-        await page.locator('[data-lf-action="hide"]').waitFor();
+        await page.locator('.lfo-tour-dock').waitFor();
+        assert.equal(await page.locator('.lfo-start-block').count(),0);
         await shot('05-new');
+        await page.locator('[data-lfo-tour-pause]').click();
+        await page.locator('.lfo-resume-row').waitFor();
         await page.locator('[data-lf-action="switch-project"]').click();
         await page.locator('[data-lf-pick="71"]').click();
         await page.locator('.lf-graph').waitFor();
@@ -170,7 +173,8 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.locator('[data-lf-action="settings"]').click();
         await page.locator('.lf-settings [data-lf-action="intro"]').click();
         await page.locator('[data-lf-action="skip"]').click();
-        assert.equal(await page.locator('[data-lf-action="hide"]').count(),0);
+        assert.equal(await page.locator('.lfo-tour-dock').count(),0);
+        assert.equal(await page.locator('.lfo-start-block').count(),0);
         await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('#pipeline-track-expanded [data-phase="live"]').click();
         await row.click();

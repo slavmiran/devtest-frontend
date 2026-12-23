@@ -182,7 +182,7 @@
             }, true) + '</div>';
         }
 
-        const formatPanel = '<section class="lf-panel">' +
+        const formatPanel = '<section class="lf-panel" data-lf-group="format">' +
             '<div class="lf-mg-ghead"><span>' + e(t('mgGroupFormat')) + '</span>' + readinessBadge + '</div>' +
             '<div class="lf-panel-body">' +
             row(t('mgMutualChannel'), t('mgFormatMutualSub'), 'repeat', 'mg-route-status', false, mutualOn, 'switch', mutualOn ? 'active' : 'muted') +
@@ -191,7 +191,7 @@
             '</div></section>' +
             '<p class="lf-note lf-format-note">' + e(t('mgFormatSharedNote')) + '</p>';
 
-        const basePanel = '<section class="lf-panel' + (anyFormatOn ? '' : ' is-route-paused') + '">' +
+        const basePanel = '<section class="lf-panel' + (anyFormatOn ? '' : ' is-route-paused') + '" data-lf-group="base">' +
             '<div class="lf-mg-ghead"><span>' + e(t('mgGroupBaseTerms')) + '</span></div>' +
             '<div class="lf-panel-body">' +
             (!anyFormatOn ? '<p class="lf-route-paused-note">' + e(t('mgMutualPausedBanner')) + '</p>' : '') +
@@ -203,7 +203,7 @@
         const results = panel(e(t('mgGroupResults')),
             row(t('mgScenario'), t('mgScenarioHint'), 'target', 'mg-scenario', false, scenarioText, '', scenario.enabled ? 'active-dot' : 'muted') +
             row(t('pfModule'), t('mgImpressionHint'), 'star', 'mg-feedback', false, impText, '', impSettings && impSettings.mode !== 'off' ? 'active' : 'muted') +
-            row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports', false, '', '', 'muted'));
+            row(t('pcParamsBoost'), t('mgReportsHint'), 'camera', 'mg-reports', false, '', '', 'muted'), '', 'lf-group-results').replace('<section class="lf-panel lf-group-results">', '<section class="lf-panel" data-lf-group="results">');
 
         const langDisplay = window.LFManagementEditors?.languageLabel
             ? window.LFManagementEditors.languageLabel(project.target_lang, t)
@@ -211,13 +211,13 @@
         const info = panel(e(t('mgGroupParticipant')),
             row(t('mgOwnerComment'), t('mgOwnerCommentHint'), 'message', 'mg-comment', false, t(hasComment ? 'mgEnabled' : 'mgDisabled'), '', hasComment ? 'active' : 'muted') +
             row(t('mgTestAccess'), t('mgTestAccessHint'), 'key', 'mg-access', false, accessValue, '', hasAccessData && accessEnabled ? 'active' : 'muted') +
-            row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, langDisplay, '', project.target_lang && project.target_lang !== 'ALL' ? 'active' : 'muted'));
+            row(t('pcParamsLanguage'), t('mgLanguageRestrictHint'), 'globe', 'mg-language', false, langDisplay, '', project.target_lang && project.target_lang !== 'ALL' ? 'active' : 'muted'), '', 'lf-group-participant').replace('<section class="lf-panel lf-group-participant">', '<section class="lf-panel" data-lf-group="participant">');
 
         const audience = panel(e(t('mgGroupAudience')),
             row(t('mgGeography'), '', '', 'mg-geo', false, geo) +
             row(t('pcParamsAndroid'), '', '', 'mg-android', false, project.min_android_version ? 'Android ' + project.min_android_version + '+' : t('mgAnyVersion')) +
             row(t('lseBrandFilter'), '', '', 'mg-brands', false, t('mgAnyBrands')) +
-            row(t('mgReputation'), '', '', 'mg-reputation', false, relText));
+            row(t('mgReputation'), '', '', 'mg-reputation', false, relText), '', 'lf-group-audience').replace('<section class="lf-panel lf-group-audience">', '<section class="lf-panel" data-lf-group="audience">');
 
         const activeTab = previewTabs.get(appId) || 'market';
         const previewCard = window.LFManagementEditors
@@ -265,6 +265,7 @@
             '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgBridgeBasePurchased', {base:number(baseSlots), purchased:number(purchased)})) + '</small>' +
             '<small class="lf-summary-meta">' + e(t('mgBridgeFreeLeft', {n:number(free)})) + '</small></div>' +
             '<div style="margin-top:10px;border-top:1px solid var(--lf-line);padding-top:4px">' +
+            (!active ? row(t('lfoBridgeQuickBtn'), t('lfoBridgeQuickBtnHint'), 'bolt', 'mg-bridge-quick') : '') +
             row(t('lcStatusTitle'), t('mgDescBridge'), 'link', 'mg-bridge-status', false, t(active ? 'mgEnabled' : 'mgDisabled')) +
             (bridge.next_slot ? row(t('lcBuy', {n:bridge.next_slot, price:number(bridge.next_slot_price)}), t('mgBridgeManageSlots'), 'wallet', 'mg-bridge-buy') : '') +
             '</div></section>' +
@@ -473,9 +474,11 @@
             if (button && button.isConnected) button.disabled = false;
         }
     };
+    settingActions['mg-bridge-quick'] = id => {
+        if (window.LFOnboarding?.openBridgeQuickLaunch) return window.LFOnboarding.openBridgeQuickLaunch(id, { fromBridgeSection: true });
+    };
     settingActions['mg-wizard'] = id => {
-        const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);
-        if (project && window.LFOnboarding?.openStartCooperation) return window.LFOnboarding.openStartCooperation(project);
+        window.LFProjectSpace?.openSection?.(id, 'cooperation');
     };
     settingActions['mg-language'] = (id, button, event) => {
         const project = (window.myProjects || []).find(item => Number(item.id || item.app_id) === id);

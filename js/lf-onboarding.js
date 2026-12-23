@@ -1,7 +1,8 @@
-/* LF-ONBOARDING-01 v3: History prompt, format chooser, Bridge quick launch, guided route setup & interactive LIVE tour. */
+/* LF-ONBOARDING-01R: Unified Guided LIVE Experience, Run #2+ history prompt & Bridge quick launch. */
 (function () {
     'use strict';
     var activeTour = null;
+
     function t(k, v) { return String(window.t(k, v || {}, window.lang === 'en' ? 'en' : 'ru')); }
     function e(v) { return window.escapeHTML(String(v == null ? '' : v)); }
     function n(v) { return v == null || !Number.isFinite(Number(v)) ? '—' : new Intl.NumberFormat(window.lang === 'en' ? 'en-US' : 'ru-RU').format(Number(v)); }
@@ -31,13 +32,24 @@
     function bridgeOf(project) {
         return (project?.live_campaign_rows || []).find(function (r) { return r.kind === 'closed_bridge'; }) || null;
     }
-    function stateKey(id) { return 'dth.live.onb.v1:' + actorId() + ':' + Number(id); }
+
+    // Per actor:appId onboarding state (§10)
+    function stateKey(id) { return 'dth.live.onb.v2:' + actorId() + ':' + Number(id); }
     function getState(id) {
-        try { return JSON.parse(localStorage.getItem(stateKey(id)) || '{}') || {}; }
-        catch (_) { return {}; }
+        try {
+            var raw = localStorage.getItem(stateKey(id));
+            if (raw) return JSON.parse(raw) || {};
+            // Graceful read-only migration of welcomeDone/historyPromptDone from v1
+            var legacy = JSON.parse(localStorage.getItem('dth.live.onb.v1:' + actorId() + ':' + Number(id)) || '{}') || {};
+            return {
+                welcomeDone: !!legacy.welcomeDone,
+                historyPromptDone: !!legacy.historyPromptDone,
+                tourDone: !!legacy.tourDone
+            };
+        } catch (_) { return {}; }
     }
     function patchState(id, patch) {
-        if (actorId() === 'guest') return;
+        if (actorId() === 'guest') return {};
         var next = Object.assign({}, getState(id), patch);
         try { localStorage.setItem(stateKey(id), JSON.stringify(next)); } catch (_) {}
         return next;
@@ -57,7 +69,8 @@
         checkCircle: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
         info: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/></svg>',
         check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>',
-        back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h13"/></svg>'
+        back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h13"/></svg>',
+        close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
     };
 
     function openSheet(title, html, opts) {
@@ -86,6 +99,7 @@
         function onKey(ev) {
             if (ev.key === 'Escape') {
                 ev.preventDefault();
+                ev.stopPropagation();
                 if (opts.onBack && opts.back) { opts.onBack(close); } else close();
             }
         }
@@ -108,7 +122,7 @@
         } catch (_) { return null; }
     }
 
-    /* §3 — Run #2+ History Import Offer (Ref 6) */
+    /* §5 — Run #2+ History Import Offer */
     function openHistoryPrompt(appId, onContinue) {
         var id = Number(appId);
         var done = false;
@@ -137,8 +151,12 @@
             patchState(id, { historyPromptDone: true });
             done = true;
             modal.close();
-            if (window.LiveHistoryImport) window.LiveHistoryImport.open(id);
-            else finish();
+            if (window.LiveHistoryImport) {
+                window.LiveHistoryImport.open(id);
+                if (typeof onContinue === 'function') onContinue();
+            } else {
+                if (typeof onContinue === 'function') onContinue();
+            }
         };
         modal.body.querySelector('[data-lfo-hist-skip]').onclick = function () {
             patchState(id, { historyPromptDone: true });
@@ -171,107 +189,7 @@
         return false;
     }
 
-    /* §5 — Independent Cooperation Format Chooser (Ref 3) */
-    function openStartCooperation(projectOrId) {
-        var id = Number(typeof projectOrId === 'object' ? (projectOrId.id || projectOrId.app_id) : projectOrId);
-        var project = findProject(id) || (typeof projectOrId === 'object' ? projectOrId : null);
-        if (!project) return null;
-        var bridge = bridgeOf(project);
-        var route = mainRoute(project);
-        // Pre-populate strictly from authoritative server state (never mutating on open!)
-        var picks = {
-            bridge: !!(bridge && bridge.status === 'active'),
-            mutual: !!(route && route.status === 'active'),
-            contracts: !!(route && route.contracts_enabled)
-        };
-        var slotsText = bridge && bridge.free_available != null && bridge.total_slots != null
-            ? t('lfoBridgeSlotsAvail', { free: n(bridge.free_available), total: n(bridge.total_slots) })
-            : t('lfoBridgeSlotsProject');
-
-        var modal = openSheet(t('lfoStartTitle'), '<div data-lfo-chooser></div>', { back: false });
-        function draw() {
-            var none = !picks.bridge && !picks.mutual && !picks.contracts;
-            var bothLive = picks.mutual && picks.contracts;
-            var summaryRows = [];
-            if (picks.bridge) summaryRows.push('<div><span class="lfo-sum-name">' + ICONS.check + ' ' + e(t('lfoSumBridge')) + '</span><em class="lfo-sum-tag">' + e(t('lfoChannelSeparate')) + '</em></div>');
-            if (picks.mutual) summaryRows.push('<div><span class="lfo-sum-name">' + ICONS.check + ' ' + e(t('lfoSumMutual')) + '</span><em class="lfo-sum-tag">' + e(t('lfoChannelMain')) + '</em></div>');
-            if (picks.contracts) summaryRows.push('<div><span class="lfo-sum-name">' + ICONS.check + ' ' + e(t('lfoSumContracts')) + '</span><em class="lfo-sum-tag">' + e(t('lfoChannelMain')) + '</em></div>');
-
-            modal.body.querySelector('[data-lfo-chooser]').innerHTML =
-                '<p class="bp-sec-lead">' + e(t('lfoStartLead')) + '</p>' +
-                '<div class="rt-group">' +
-                '<div class="rt-group-head"><span>' + e(t('lfoGroupFamiliar')) + '</span></div>' +
-                '<div class="lfo-bridge-card' + (picks.bridge ? ' is-on' : '') + '">' +
-                '<button type="button" class="lfo-pick-head" role="switch" aria-checked="' + picks.bridge + '" data-lfo-pick="bridge">' +
-                '<span class="lfo-pick-ico">' + ICONS.link + '</span>' +
-                '<span class="lfo-pick-copy"><strong>Bridge · Closed Test</strong><small>' + e(t('lfoBridgeSub')) + '</small></span>' +
-                '<i class="lf-switch' + (picks.bridge ? ' is-on' : '') + '" aria-hidden="true"></i></button>' +
-                '<p class="lfo-pick-desc">' + e(t('lfoBridgeDesc')) + '</p>' +
-                '<ul class="lfo-bridge-perks">' +
-                '<li><span class="is-good">' + ICONS.checkCircle + '</span>' + e(t('lfoBridgePerk1')) + '</li>' +
-                '<li><span class="is-good">' + ICONS.gift + '</span>' + e(t('lfoBridgePerk2')) + '</li>' +
-                '<li><span class="is-warn">' + ICONS.bolt + '</span>' + e(t('lfoBridgePerk3')) + '</li>' +
-                '<li><span class="is-muted">' + ICONS.users + '</span>' + e(slotsText) + '</li>' +
-                '</ul>' +
-                '<small class="lfo-pick-foot">' + e(t('lfoBridgeFastNote')) + '</small>' +
-                '</div></div>' +
-                '<div class="rt-group">' +
-                '<div class="rt-group-head"><span>' + e(t('lfoGroupLive')) + '</span></div>' +
-                '<div class="rt-card lfo-live-card">' +
-                '<div class="lfo-live-option">' +
-                '<button type="button" class="lfo-pick-head" role="switch" aria-checked="' + picks.mutual + '" data-lfo-pick="mutual">' +
-                '<span class="lfo-pick-ico is-quiet">' + ICONS.repeat + '</span>' +
-                '<span class="lfo-pick-copy"><strong>' + e(t('mgMutualChannel')) + '</strong><small>LIVE ↔ LIVE</small></span>' +
-                '<i class="lf-switch' + (picks.mutual ? ' is-on' : '') + '" aria-hidden="true"></i></button>' +
-                '<p class="lfo-pick-desc">' + e(t('lfoMutualDesc')) + '</p></div>' +
-                '<div class="rt-divider"></div>' +
-                '<div class="lfo-live-option">' +
-                '<button type="button" class="lfo-pick-head" role="switch" aria-checked="' + picks.contracts + '" data-lfo-pick="contracts">' +
-                '<span class="lfo-pick-ico is-quiet">' + ICONS.wallet + '</span>' +
-                '<span class="lfo-pick-copy"><strong>' + e(t('mgContractChannel')) + '</strong><small>' + e(t('mgContractChannelSub')) + '</small></span>' +
-                '<i class="lf-switch' + (picks.contracts ? ' is-on' : '') + '" aria-hidden="true"></i></button>' +
-                '<p class="lfo-pick-desc">' + e(t('lfoContractsDesc')) + '</p></div>' +
-                (bothLive ? '<p class="rt-inline-note">' + e(t('lfoBothLiveNote')) + '</p>' : '') +
-                '</div></div>' +
-                '<div class="rt-group">' +
-                '<div class="rt-group-head"><span>' + e(t('lfoSelectedTitle')) + '</span></div>' +
-                '<div class="lfo-summary-list">' +
-                (summaryRows.length ? summaryRows.join('') : '<small class="rt-hint">' + e(t('lfoSelectedNone')) + '</small>') +
-                '</div></div>' +
-                '<button type="button" class="lf-save-btn lfo-primary" data-lfo-continue>' +
-                e(t(none ? 'lfoOpenProject' : 'lfoContinueSetup')) + '</button>' +
-                '<button type="button" class="lfo-link-btn" data-lfo-later>' + e(t('lfoSetupLater')) + '</button>';
-        }
-        draw();
-        modal.body.addEventListener('click', function (ev) {
-            var pick = ev.target.closest('[data-lfo-pick]');
-            if (pick) {
-                var k = pick.dataset.lfoPick;
-                picks[k] = !picks[k];
-                haptic('select');
-                draw();
-                return;
-            }
-            if (ev.target.closest('[data-lfo-later]')) { modal.close(); return; }
-            if (ev.target.closest('[data-lfo-continue]')) {
-                var chosen = Object.assign({}, picks);
-                modal.close();
-                if (!chosen.bridge && !chosen.mutual && !chosen.contracts) return;
-                if (chosen.bridge) {
-                    openBridgeQuickLaunch(id, {
-                        followWithLive: chosen.mutual || chosen.contracts,
-                        wantMutual: chosen.mutual,
-                        wantContracts: chosen.contracts
-                    });
-                } else {
-                    openGuidedRouteSetup(id, { wantMutual: chosen.mutual, wantContracts: chosen.contracts, bridgeDone: false });
-                }
-            }
-        });
-        return modal;
-    }
-
-    /* §6 — Quick Launch Bridge (Ref 4) */
+    /* §7.2 / Approved Bridge Quick Launch sheet — reused both from Guided Experience and Management → Bridge */
     function openBridgeQuickLaunch(appId, flowOpts) {
         var id = Number(appId);
         flowOpts = flowOpts || {};
@@ -314,9 +232,9 @@
             '<p class="lfo-obligation-note">' + ICONS.info + '<span>' + e(t('lfoBridgeObligation')) + '</span></p>' +
             '<p class="lm-error" role="alert" data-lfo-err></p>' +
             '<button type="button" class="lf-save-btn lfo-primary" data-lfo-bridge-confirm' + (!bridge ? ' disabled' : '') + '>' +
-            e(t(alreadyActive ? (flowOpts.followWithLive ? 'lfoBridgeActiveContinue' : 'lfoBridgeActiveDone') : 'lfoBridgeConfirm')) + '</button>' +
+            e(t(alreadyActive ? 'lfoBridgeActiveDone' : 'lfoBridgeConfirm')) + '</button>' +
             '<button type="button" class="lfo-link-btn" data-lfo-bridge-edit>' + e(t('lfoBridgeEdit')) + '</button>',
-            { titleIcon: '<span class="lfo-head-ico">' + ICONS.link + '</span>' });
+            { titleIcon: '<span class="lfo-head-ico">' + ICONS.link + '</span>', onClose: flowOpts.onClose });
 
         modal.body.querySelector('[data-lfo-bridge-edit]').onclick = function () {
             modal.close();
@@ -327,8 +245,8 @@
             var errEl = modal.body.querySelector('[data-lfo-err]');
             if (alreadyActive) {
                 modal.close();
-                if (flowOpts.followWithLive) openGuidedRouteSetup(id, { wantMutual: flowOpts.wantMutual, wantContracts: flowOpts.wantContracts, bridgeDone: true });
-                else window.LFProjectSpace?.openSection?.(id, 'bridge');
+                if (typeof flowOpts.onActivated === 'function') flowOpts.onActivated();
+                else if (flowOpts.fromBridgeSection) window.LFProjectSpace?.openSection?.(id, 'bridge');
                 return;
             }
             if (!bridge) return;
@@ -347,11 +265,8 @@
                 haptic('success');
                 toast(t('lfoBridgeEnabled'));
                 modal.close();
-                if (flowOpts.followWithLive) {
-                    openGuidedRouteSetup(id, { wantMutual: flowOpts.wantMutual, wantContracts: flowOpts.wantContracts, bridgeDone: true });
-                } else {
-                    window.LFProjectSpace?.openSection?.(id, 'bridge');
-                }
+                if (typeof flowOpts.onActivated === 'function') flowOpts.onActivated();
+                else window.LFProjectSpace?.openSection?.(id, 'bridge');
             } catch (_) {
                 if (errEl) errEl.textContent = t('lcgSaveFailed');
                 btn.disabled = false;
@@ -360,189 +275,384 @@
         return modal;
     }
 
-    /* §9 — Sequential Main Route Setup over existing editors */
-    function openGuidedRouteSetup(appId, opts) {
-        var id = Number(appId);
-        opts = opts || {};
-        var project = findProject(id);
-        if (!project) return null;
-        var existingRoute = mainRoute(project);
-        var draft = existingRoute && window.LiveCampaignDraft
-            ? window.LiveCampaignDraft.fromCampaign(project, existingRoute, function () { return null; })
-            : (window.LiveCampaignDraft ? window.LiveCampaignDraft.create(project) : null);
-        if (draft && opts.wantContracts) {
-            draft.contracts = Object.assign({ enabled: true, limit: 10, daily_rate_bust: 10, kd_rate_bust: 10, source_bonus_bust: { link: 0, web: 20, keywords: 40 }, scenario_bonus_bust: 30, required_review_bonus_bust: 70, payout_mode: 'daily' }, draft.contracts || {}, { enabled: true });
-        }
-        var pool = project.live_project_control?.pool_available != null ? Number(project.live_project_control.pool_available) : null;
-        var modal = openSheet(t('lfoRouteSetupTitle'), '<div data-lfo-guided></div>', {
-            back: true,
-            onBack: function (close) { close(); openStartCooperation(id); }
-        });
-
-        function draw() {
-            var ret = draft?.retention || {};
-            var srcList = draft && window.LiveCampaignDraft ? window.LiveCampaignDraft.allowed(draft) : ['link'];
-            var srcMap = { link: t('lcwLink'), web: 'Web', keywords: t('lcwKeywords') };
-            var durText = ret.min_days && ret.max_days && ret.min_days !== ret.max_days
-                ? ret.min_days + '–' + ret.max_days + ' ' + t('mgDays')
-                : (ret.days || 14) + ' ' + t('mgDays');
-            var volText = draft?.volume?.limit_mode === 'installs'
-                ? n(draft.volume.totalInstalls) + ' ' + t('volUnitShort')
-                : t('volModeUnlimited');
-            var kdPaid = Math.max(0, (Array.isArray(ret.checkpoints) ? ret.checkpoints.length : 1) - 1);
-            var lowFunds = pool != null && ((opts.wantContracts && pool < (ret.days || 14) * 10) || (kdPaid > 0 && pool < kdPaid * 10));
-            modal.body.querySelector('[data-lfo-guided]').innerHTML =
-                (opts.bridgeDone ? '<p class="lfo-status-pill is-good">' + ICONS.check + ' ' + e(t('lfoBridgeSavedPill')) + '</p>' : '') +
-                '<p class="bp-sec-lead">' + e(t('lfoRouteSetupLead')) + '</p>' +
-                '<div class="rt-group"><div class="rt-group-head"><span>' + e(t('lfoStep1Title')) + '</span></div>' +
-                '<div class="lf-choice-card">' +
-                '<button type="button" class="lf-choice-row" data-lfo-edit="1"><span class="lf-choice-copy"><strong>' + e(t('mgSourcesEntry')) + '</strong><small class="lfo-row-sub">' + e(srcList.map(function (s) { return srcMap[s] || s; }).join(' · ')) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                '<button type="button" class="lf-choice-row" data-lfo-edit="2"><span class="lf-choice-copy"><strong>' + e(t('mgRetention')) + '</strong><small class="lfo-row-sub">' + e(durText) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                '<button type="button" class="lf-choice-row" data-lfo-edit="volume"><span class="lf-choice-copy"><strong>' + e(t('mgVolume')) + '</strong><small class="lfo-row-sub">' + e(volText) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                '</div></div>' +
-                '<div class="rt-group"><div class="rt-group-head"><span>' + e(t('lfoStep2Title')) + '</span><b>' + e(t('lfoOptional')) + '</b></div>' +
-                '<div class="lf-choice-card">' +
-                '<button type="button" class="lf-choice-row" data-lfo-edit="3"><span class="lf-choice-copy"><strong>' + e(t('mgScenario')) + '</strong><small class="lfo-row-sub">' + e(t(draft?.activity?.enabled ? 'mgEnabled' : 'mgDisabled')) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                '<button type="button" class="lf-choice-row" data-lfo-edit="geo"><span class="lf-choice-copy"><strong>' + e(t('mgGeography')) + '</strong><small class="lfo-row-sub">' + e(draft?.country || t('mgAllCountries')) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                '</div></div>' +
-                (opts.wantContracts
-                    ? '<div class="rt-group"><div class="rt-group-head"><span>' + e(t('lfoStep3Title')) + '</span></div>' +
-                      '<div class="lf-choice-card">' +
-                      '<button type="button" class="lf-choice-row" data-lfo-edit="contracts"><span class="lf-choice-copy"><strong>' + e(t('mgContractPayTitle')) + '</strong><small class="lfo-row-sub">' + e(t('mgContractPayHint')) + '</small></span><span class="lf-choice-right">›</span></button>' +
-                      '</div></div>'
-                    : '') +
-                (lowFunds ? '<p class="vol-low-note">' + e(t('lfoZeroFundsHint', { pool: n(pool) })) + '</p>' : '') +
-                '<p class="lm-error" role="alert" data-lfo-route-err></p>' +
-                '<button type="button" class="lf-save-btn lfo-primary" data-lfo-route-save>' +
-                e(t(existingRoute ? 'lfoOpenTerms' : (lowFunds ? 'lfoSavePaused' : 'lfoSaveAndOpenTerms'))) + '</button>' +
-                '<button type="button" class="lfo-link-btn" data-lfo-route-later>' + e(t('lfoSetupLater')) + '</button>';
-        }
-        draw();
-        modal.body.addEventListener('click', async function (ev) {
-            var editBtn = ev.target.closest('[data-lfo-edit]');
-            if (editBtn) {
-                var step = editBtn.dataset.lfoEdit;
-                var target = /^\d+$/.test(step) ? Number(step) : step;
-                if (existingRoute) {
-                    window.LiveCampaignWizard?.editAt?.(id, existingRoute, target);
-                } else if (draft && window.LiveCampaignWizard?.editDraftAt) {
-                    window.LiveCampaignWizard.editDraftAt(id, draft, target, function (updated) {
-                        draft = updated;
-                        draw();
-                    });
-                }
-                return;
-            }
-            if (ev.target.closest('[data-lfo-route-later]')) {
-                if (draft && window.LFManagement?.setDraft) window.LFManagement.setDraft(id, draft);
-                modal.close();
-                return;
-            }
-            var saveBtn = ev.target.closest('[data-lfo-route-save]');
-            if (saveBtn) {
-                if (existingRoute) {
-                    modal.close();
-                    window.LFProjectSpace?.openSection?.(id, 'cooperation');
-                    return;
-                }
-                if (!draft || !window.LiveCampaignWizard?.createRouteFromDraft) {
-                    modal.close();
-                    window.LFProjectSpace?.openSection?.(id, 'cooperation');
-                    return;
-                }
-                var errEl = modal.body.querySelector('[data-lfo-route-err]');
-                saveBtn.disabled = true;
-                if (errEl) errEl.textContent = '';
-                try {
-                    await window.LiveCampaignWizard.createRouteFromDraft(id, draft, {
-                        status: 'paused',
-                        enableContracts: !!opts.wantContracts
-                    });
-                    haptic('success');
-                    toast(t('lcgCreatedPaused'));
-                    modal.close();
-                    window.LFProjectSpace?.openSection?.(id, 'cooperation');
-                } catch (_) {
-                    if (errEl) errEl.textContent = t('lcgSaveFailed');
-                    saveBtn.disabled = false;
-                }
-            }
-        });
-        return modal;
-    }
-
-    /* §14 — Interactive LIVE Tour (lightweight spotlight, skips missing targets, zero mutations) */
-    var TOUR_STEPS = [
-        { sel: '[data-lf-tab="overview"]', title: 'lfoTour1T', body: 'lfoTour1B' },
-        { sel: '[data-lf-tab="manage"]', title: 'lfoTour2T', body: 'lfoTour2B' },
-        { sel: '[data-lf-action="bridge"], [data-lf-tab="manage"]', title: 'lfoTour3T', body: 'lfoTour3B' },
-        { sel: '[data-lf-tab="participants"]', title: 'lfoTour4T', body: 'lfoTour4B' },
-        { sel: '[data-lf-tab="tasks"]', title: 'lfoTour5T', body: 'lfoTour5B' },
-        { sel: '[data-lf-tab="analytics"]', title: 'lfoTour6T', body: 'lfoTour6B' },
-        { sel: '[data-lf-tab="intelligence"]', title: 'lfoTour7T', body: 'lfoTour7B' },
-        { sel: '.lf-kpis, .lf-project-head', title: 'lfoTour8T', body: 'lfoTour8B' }
+    /* =====================================================================
+       LF-ONBOARDING-01R — Unified 12-Step Guided LIVE Experience
+       Non-blocking coach dock over real workspaces + auto-pause/resume around editors
+       ===================================================================== */
+    var GUIDED_STEPS = [
+        { key: 'overview', section: 'overview', kind: 'coach', sel: '.lf-project-nav', title: 'lfoG1T', body: 'lfoG1B' },
+        { key: 'bridge', section: 'overview', kind: 'thematic-bridge', sel: '[data-lf-tab="manage"]', title: 'lfoG2T', body: 'lfoG2B' },
+        { key: 'live_formats', section: 'overview', kind: 'thematic-formats', sel: '[data-lf-tab="manage"]', title: 'lfoG3T', body: 'lfoG3B' },
+        { key: 'coop_format', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="format"]', title: 'lfoG4T', body: 'lfoG4B' },
+        { key: 'coop_base', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="base"]', title: 'lfoG5T', body: 'lfoG5B' },
+        { key: 'coop_results', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="results"]', title: 'lfoG6T', body: 'lfoG6B' },
+        { key: 'coop_participant', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="participant"]', title: 'lfoG7T', body: 'lfoG7B' },
+        { key: 'coop_audience', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="audience"]', title: 'lfoG8T', body: 'lfoG8B' },
+        { key: 'resources_flow', section: 'manage', kind: 'coach', sel: '[data-lf-action="contracts"], [data-lf-action="flow"]', title: 'lfoG9T', body: 'lfoG9B' },
+        { key: 'people_tasks', section: 'overview', kind: 'coach', sel: '[data-lf-tab="people"], [data-lf-tab="tasks"]', title: 'lfoG10T', body: 'lfoG10B' },
+        { key: 'analytics_research', section: 'overview', kind: 'coach', sel: '[data-lf-tab="analytics"], [data-lf-tab="intelligence"]', title: 'lfoG11T', body: 'lfoG11B' },
+        { key: 'summary', section: 'overview', kind: 'summary', sel: null, title: 'lfoG12T', body: 'lfoG12B' }
     ];
 
-    function stopTour(markDone) {
+    function shouldShowResumeRow(appId) {
+        var st = getState(appId);
+        return !!st.tourPaused && !st.tourDone;
+    }
+
+    function getResumeMeta(appId) {
+        var st = getState(appId);
+        var stepIdx = Math.max(0, Math.min(GUIDED_STEPS.length - 1, Number(st.tourStep || 0)));
+        return {
+            step: stepIdx,
+            total: GUIDED_STEPS.length,
+            label: (stepIdx + 1) + '/' + GUIDED_STEPS.length
+        };
+    }
+
+    function isElVisible(el) {
+        if (!el || el.hidden || el.classList.contains('is-closing')) return false;
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        var r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+    }
+
+    function isAnyEditorModalOpen() {
+        // Real editors/sheets that should temporarily pause the floating coach dock
+        var overlays = document.querySelectorAll('.modal-overlay.active, .lm-sheet-overlay, .lf-project-picker, #live-campaign-wizard.active, #live-campaign-wizard.open, #live-history-modal.active, #live-campaign-wallet-modal.active, #visibility-mode-modal.active, #project-feedback-modal.active');
+        for (var i = 0; i < overlays.length; i++) {
+            if (isElVisible(overlays[i])) return true;
+        }
+        var wizard = document.getElementById('live-campaign-wizard');
+        if (wizard && isElVisible(wizard)) return true;
+        return false;
+    }
+
+    function clearHighlights() {
+        document.querySelectorAll('.lfo-tour-target').forEach(function (node) {
+            node.classList.remove('lfo-tour-target');
+        });
+    }
+
+    function buildBridgeThematicHtml(project) {
+        var bridge = bridgeOf(project);
+        var active = !!(bridge && bridge.status === 'active');
+        var slotsText = bridge && bridge.free_available != null && bridge.total_slots != null
+            ? t('lfoBridgeSlotsAvail', { free: n(bridge.free_available), total: n(bridge.total_slots) })
+            : t('lfoBridgeSlotsProject');
+        return '<div class="lfo-bridge-card lfo-tour-embed' + (active ? ' is-on' : '') + '">' +
+            '<div class="lfo-pick-head">' +
+            '<span class="lfo-pick-ico">' + ICONS.link + '</span>' +
+            '<span class="lfo-pick-copy"><strong>Bridge · Closed Test</strong><small>' + e(t('lfoBridgeTourSub')) + '</small></span>' +
+            (active ? '<span class="lf-pill is-good">' + e(t('mgEnabled')) + '</span>' : '') +
+            '</div>' +
+            '<p class="lfo-pick-desc">' + e(t('lfoBridgeDesc')) + '</p>' +
+            '<ul class="lfo-bridge-perks">' +
+            '<li><span class="is-good">' + ICONS.checkCircle + '</span>' + e(t('lfoBridgePerk1')) + '</li>' +
+            '<li><span class="is-good">' + ICONS.gift + '</span>' + e(t('lfoBridgePerk2')) + '</li>' +
+            '<li><span class="is-warn">' + ICONS.bolt + '</span>' + e(t('lfoBridgePerk3')) + '</li>' +
+            '<li><span class="is-muted">' + ICONS.users + '</span>' + e(slotsText) + '</li>' +
+            '</ul>' +
+            '<div class="lfo-tour-bridge-actions">' +
+            (!active
+                ? '<button type="button" class="lfo-tour-btn is-primary" data-lfo-act="bridge-quick">' + e(t('lfoTourBridgeEnable')) + '</button>'
+                : '<span class="lfo-status-pill is-good">' + ICONS.check + ' ' + e(t('lfoTourBridgeActive')) + '</span>') +
+            '<button type="button" class="lfo-tour-btn" data-lfo-act="bridge-edit">' + e(t('lfoTourBridgeEdit')) + '</button>' +
+            '</div></div>';
+    }
+
+    function buildFormatsThematicHtml() {
+        return '<div class="lfo-formats-embed">' +
+            '<div class="lfo-format-item">' +
+            '<span class="lfo-pick-ico is-quiet">' + ICONS.repeat + '</span>' +
+            '<div><strong>' + e(t('mgMutualChannel')) + ' <small>LIVE ↔ LIVE</small></strong>' +
+            '<p>' + e(t('lfoMutualDesc')) + '</p></div></div>' +
+            '<div class="lfo-format-item">' +
+            '<span class="lfo-pick-ico is-quiet">' + ICONS.wallet + '</span>' +
+            '<div><strong>' + e(t('mgContractChannel')) + ' <small>' + e(t('mgContractChannelSub')) + '</small></strong>' +
+            '<p>' + e(t('lfoContractsDesc')) + '</p></div></div>' +
+            '<p class="lfo-embed-note">' + e(t('lfoG3BothNote')) + '</p>' +
+            '<p class="lfo-embed-note">' + e(t('lfoG3FlowNote')) + '</p>' +
+            '</div>';
+    }
+
+    function buildSummaryHtml(project) {
+        var bridge = bridgeOf(project);
+        var route = mainRoute(project);
+        var bridgeOn = !!(bridge && bridge.status === 'active');
+        var mutualOn = !!(route && route.status === 'active');
+        var contractsOn = !!(route && route.contracts_enabled);
+        var anyActive = bridgeOn || mutualOn || contractsOn;
+
+        var routeLabel = !route ? t('lfoSumRouteNone') : (anyActive || mutualOn || contractsOn ? t('lfoSumRouteReady') : t('lfoSumRouteDraft'));
+        var fmtList = [];
+        if (mutualOn) fmtList.push(t('lfoSumMutual'));
+        if (contractsOn) fmtList.push(t('lfoSumContracts'));
+        var fmtText = fmtList.length ? fmtList.join(' + ') : t('lfoSumNone');
+
+        var missing = [];
+        if (!route) missing.push(t('lfoSumMissRoute'));
+        if (!anyActive) missing.push(t('lfoSumMissFormats'));
+        if (route?.definition) {
+            var def = route.definition;
+            var allowed = def.allowed_sources || (def.source ? [def.source] : []);
+            if (allowed.includes('keywords')) {
+                var keys = route.keywords || def.keywords || [];
+                if (!keys.some(function (k) { return k.enabled !== false && !k.is_fallback; })) missing.push(t('lfoSumMissKeys'));
+            }
+            if (allowed.includes('web') && def.web?.mode !== 'web_brand' && !String(def.web?.query || '').trim()) {
+                missing.push(t('lfoSumMissWeb'));
+            }
+        }
+
+        var slotsSuffix = bridge && bridge.free_available != null && bridge.total_slots != null
+            ? ' · ' + n(bridge.free_available) + '/' + n(bridge.total_slots) : '';
+
+        return '<div class="lfo-summary-embed">' +
+            '<dl class="vol-est-rows">' +
+            '<div><dt>' + e(t('lfoSumBridgeLabel')) + '</dt><dd class="' + (bridgeOn ? 'is-good' : '') + '">' + e(t(bridgeOn ? 'lfoSumActive' : 'lfoSumPaused') + slotsSuffix) + '</dd></div>' +
+            '<div><dt>' + e(t('lfoSumMainRoute')) + '</dt><dd>' + e(routeLabel) + '</dd></div>' +
+            '<div><dt>' + e(t('lfoSumFormats')) + '</dt><dd>' + e(fmtText) + '</dd></div>' +
+            '<div><dt>' + e(t('lfoSumState')) + '</dt><dd class="' + (anyActive ? 'is-good' : 'is-warn') + '">' + e(t(anyActive ? 'lfoSumActive' : 'lfoSumPaused')) + '</dd></div>' +
+            '</dl>' +
+            (missing.length
+                ? '<div class="lfo-sum-missing"><strong>' + e(t('lfoSumIncomplete')) + '</strong><ul>' +
+                  missing.map(function (m) { return '<li>' + e(m) + '</li>'; }).join('') + '</ul></div>'
+                : '') +
+            '<p class="lfo-embed-note">' + e(t(anyActive ? 'lfoSumCoopActiveNote' : 'lfoSumCoopPausedNote')) + '</p>' +
+            '</div>';
+    }
+
+    function stopTour(mode) {
         if (!activeTour) return;
         var st = activeTour;
         activeTour = null;
-        if (st.el) st.el.classList.remove('lfo-tour-target');
-        st.layer.remove();
+        clearHighlights();
+        document.body.classList.remove('lfo-tour-active');
+        if (st.observer) { try { st.observer.disconnect(); } catch (_) {} }
+        if (st.syncTimer) { clearTimeout(st.syncTimer); }
         document.removeEventListener('keydown', st.onKey);
-        if (markDone && st.appId) patchState(st.appId, { tourDone: true });
+        if (st.dock) st.dock.remove();
+        if (st.appId) {
+            if (mode === 'done' || mode === true) {
+                patchState(st.appId, { tourDone: true, tourPaused: false, tourStep: 0 });
+            } else if (mode === 'pause') {
+                patchState(st.appId, { tourPaused: true, tourStep: st.idx });
+            }
+            window.LFProjectSpace?.paint?.();
+        }
     }
 
-    function startTour(appId) {
+    function pauseTourForProjectSwitch(appId) {
+        if (activeTour && (!appId || activeTour.appId === Number(appId))) {
+            stopTour('pause');
+        }
+    }
+
+    function startGuidedExperience(appId, startIndex) {
+        var id = Number(appId);
+        var project = findProject(id);
+        if (!project) { toast(t('lfoTourUnavailable')); return false; }
         stopTour(false);
-        var steps = TOUR_STEPS.filter(function (s) {
-            return !!document.querySelector(s.sel);
-        });
-        if (!steps.length) { toast(t('lfoTourUnavailable')); return false; }
-        var layer = document.createElement('div');
-        layer.className = 'lfo-tour-overlay';
-        layer.innerHTML = '<div class="lfo-tour-card" role="dialog" aria-modal="true">' +
-            '<div class="lfo-tour-top"><span data-lfo-tour-count></span><button type="button" data-lfo-tour-skip>' + e(t('lfSkip')) + '</button></div>' +
-            '<h4 data-lfo-tour-title></h4><p data-lfo-tour-body></p>' +
+
+        var idx = Number.isFinite(Number(startIndex)) ? Math.max(0, Math.min(GUIDED_STEPS.length - 1, Number(startIndex))) : 0;
+        var dock = document.createElement('div');
+        dock.className = 'lfo-tour-dock';
+        dock.setAttribute('data-lfo-tour-dock', '1');
+        dock.innerHTML =
+            '<div class="lfo-tour-card" role="dialog" aria-modal="false" aria-live="polite">' +
+            '<div class="lfo-tour-top">' +
+            '<span class="lfo-tour-step-pill" data-lfo-tour-count></span>' +
+            '<div class="lfo-tour-progress" aria-hidden="true"><i data-lfo-tour-bar></i></div>' +
+            '<button type="button" class="lfo-tour-pause" data-lfo-tour-pause>' + e(t('lfoTourPause')) + '</button>' +
+            '</div>' +
+            '<div class="lfo-tour-scroll">' +
+            '<h4 data-lfo-tour-title></h4>' +
+            '<p data-lfo-tour-body></p>' +
+            '<div data-lfo-tour-extra></div>' +
+            '</div>' +
             '<div class="lfo-tour-actions">' +
             '<button type="button" class="lfo-tour-btn" data-lfo-tour-prev>' + e(t('lfoBack')) + '</button>' +
             '<button type="button" class="lfo-tour-btn is-primary" data-lfo-tour-next></button>' +
             '</div></div>';
-        document.body.appendChild(layer);
-        var st = { appId: Number(appId) || 0, idx: 0, layer: layer, el: null, onKey: onKey };
+        document.body.appendChild(dock);
+        document.body.classList.add('lfo-tour-active');
+
+        var st = {
+            appId: id,
+            idx: idx,
+            dock: dock,
+            observer: null,
+            syncTimer: null,
+            pausedByModal: false,
+            onKey: onKey
+        };
         activeTour = st;
-        function renderStep() {
-            if (st.el) st.el.classList.remove('lfo-tour-target');
-            var step = steps[st.idx];
-            var target = document.querySelector(step.sel);
-            st.el = target || null;
-            if (target) {
-                target.classList.add('lfo-tour-target');
-                try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+
+        patchState(id, { tourPaused: false, tourStep: idx });
+
+        function recordVisited(stepKey) {
+            var cur = getState(id);
+            var visited = Array.isArray(cur.visitedSteps) ? cur.visitedSteps.slice() : [];
+            if (!visited.includes(stepKey)) visited.push(stepKey);
+            patchState(id, { tourStep: st.idx, visitedSteps: visited });
+        }
+
+        function syncModalPause() {
+            if (!activeTour || activeTour !== st) return;
+            var modalOpen = isAnyEditorModalOpen();
+            if (modalOpen && !st.pausedByModal) {
+                st.pausedByModal = true;
+                dock.hidden = true;
+                dock.setAttribute('data-paused-by-modal', '1');
+                clearHighlights();
+            } else if (!modalOpen && st.pausedByModal) {
+                st.pausedByModal = false;
+                dock.hidden = false;
+                dock.removeAttribute('data-paused-by-modal');
+                applyHighlight(GUIDED_STEPS[st.idx], false);
+                renderExtra();
             }
-            layer.querySelector('[data-lfo-tour-count]').textContent = (st.idx + 1) + ' / ' + steps.length;
-            layer.querySelector('[data-lfo-tour-title]').textContent = t(step.title);
-            layer.querySelector('[data-lfo-tour-body]').textContent = t(step.body);
-            layer.querySelector('[data-lfo-tour-prev]').disabled = st.idx === 0;
-            layer.querySelector('[data-lfo-tour-next]').textContent = t(st.idx === steps.length - 1 ? 'lfoTourFinish' : 'lfoNext');
         }
+
+        function applyHighlight(step, shouldScroll) {
+            clearHighlights();
+            if (!step.sel || st.pausedByModal) return;
+            var targets = Array.from(document.querySelectorAll(step.sel)).filter(function (el) {
+                return el.offsetParent !== null;
+            });
+            if (!targets.length) return;
+            targets.forEach(function (el) { el.classList.add('lfo-tour-target'); });
+            if (shouldScroll) {
+                try { targets[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+            }
+        }
+
+        function renderExtra() {
+            var step = GUIDED_STEPS[st.idx];
+            var extraEl = dock.querySelector('[data-lfo-tour-extra]');
+            var proj = findProject(id) || project;
+            if (step.kind === 'thematic-bridge') {
+                extraEl.innerHTML = buildBridgeThematicHtml(proj);
+            } else if (step.kind === 'thematic-formats') {
+                extraEl.innerHTML = buildFormatsThematicHtml();
+            } else if (step.kind === 'summary') {
+                extraEl.innerHTML = buildSummaryHtml(proj);
+            } else {
+                extraEl.innerHTML = '';
+            }
+        }
+
+        function renderStep(navigate) {
+            var step = GUIDED_STEPS[st.idx];
+            recordVisited(step.key);
+            if (navigate && step.section && window.LFProjectSpace?.openSection) {
+                window.LFProjectSpace.openSection(id, step.section);
+            }
+            dock.setAttribute('data-lfo-step-key', step.key);
+            dock.querySelector('[data-lfo-tour-count]').textContent = (st.idx + 1) + ' / ' + GUIDED_STEPS.length;
+            dock.querySelector('[data-lfo-tour-bar]').style.width = Math.round(((st.idx + 1) * 100) / GUIDED_STEPS.length) + '%';
+            dock.querySelector('[data-lfo-tour-title]').textContent = t(step.title);
+            dock.querySelector('[data-lfo-tour-body]').textContent = t(step.body);
+            renderExtra();
+
+            var prevBtn = dock.querySelector('[data-lfo-tour-prev]');
+            var nextBtn = dock.querySelector('[data-lfo-tour-next]');
+            prevBtn.disabled = st.idx === 0;
+            if (st.idx === GUIDED_STEPS.length - 1) nextBtn.textContent = t('lfoTourFinish');
+            else if (step.kind === 'thematic-bridge') nextBtn.textContent = t('lfoTourContinue');
+            else nextBtn.textContent = t('lfoNext');
+            var sc = dock.querySelector('.lfo-tour-scroll');
+            if (sc) sc.scrollTop = 0;
+
+            // Apply spotlight after LFProjectSpace.paint() frame settles
+            clearTimeout(st.syncTimer);
+            requestAnimationFrame(function () {
+                applyHighlight(step, true);
+                syncModalPause();
+            });
+            st.syncTimer = setTimeout(function () {
+                if (activeTour === st) applyHighlight(step, false);
+            }, 140);
+        }
+
         function onKey(ev) {
-            if (ev.key === 'Escape') { ev.preventDefault(); stopTour(true); }
+            if (ev.key !== 'Escape') return;
+            // Never destroy the tour if an editor modal is open — let the modal handle Escape first
+            if (st.pausedByModal || isAnyEditorModalOpen()) return;
+            ev.preventDefault();
+            stopTour('pause');
         }
+
+        if (typeof MutationObserver === 'function') {
+            st.observer = new MutationObserver(function () {
+                syncModalPause();
+            });
+            st.observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+        }
+
         document.addEventListener('keydown', onKey);
-        layer.addEventListener('click', function (ev) {
-            if (ev.target.closest('[data-lfo-tour-skip]')) { stopTour(true); return; }
-            if (ev.target.closest('[data-lfo-tour-prev]') && st.idx > 0) { st.idx--; haptic('select'); renderStep(); return; }
+        dock.addEventListener('click', function (ev) {
+            if (ev.target.closest('[data-lfo-tour-pause]')) {
+                haptic('light');
+                stopTour('pause');
+                return;
+            }
+            var actBtn = ev.target.closest('[data-lfo-act]');
+            if (actBtn) {
+                var act = actBtn.dataset.lfoAct;
+                if (act === 'bridge-quick') {
+                    openBridgeQuickLaunch(id, {
+                        onActivated: function () {
+                            if (activeTour === st && st.idx < GUIDED_STEPS.length - 1) {
+                                st.idx++;
+                                renderStep(true);
+                            }
+                        }
+                    });
+                } else if (act === 'bridge-edit') {
+                    window.LFProjectSpace?.openSection?.(id, 'bridge');
+                    // Note: stays paused until user clicks Resume on Overview or Next on dock
+                }
+                return;
+            }
+            if (ev.target.closest('[data-lfo-tour-prev]') && st.idx > 0) {
+                st.idx--;
+                haptic('select');
+                renderStep(true);
+                return;
+            }
             if (ev.target.closest('[data-lfo-tour-next]')) {
-                if (st.idx < steps.length - 1) { st.idx++; haptic('select'); renderStep(); }
-                else { haptic('success'); stopTour(true); }
+                if (st.idx < GUIDED_STEPS.length - 1) {
+                    st.idx++;
+                    haptic('select');
+                    renderStep(true);
+                } else {
+                    haptic('success');
+                    window.LFProjectSpace?.openSection?.(id, 'overview');
+                    stopTour('done');
+                }
             }
         });
-        renderStep();
+
+        renderStep(true);
         return true;
     }
 
-    // §3 — React to successful history import immediately
+    // Refresh summary/bridge thematic card when project campaign data updates
+    window.addEventListener('live-campaigns:data', function (ev) {
+        if (!activeTour || Number(ev.detail?.appId) !== activeTour.appId) return;
+        var step = GUIDED_STEPS[activeTour.idx];
+        if (step && (step.kind === 'thematic-bridge' || step.kind === 'summary')) {
+            var extraEl = activeTour.dock?.querySelector('[data-lfo-tour-extra]');
+            var proj = findProject(activeTour.appId);
+            if (extraEl && proj) {
+                extraEl.innerHTML = step.kind === 'thematic-bridge' ? buildBridgeThematicHtml(proj) : buildSummaryHtml(proj);
+            }
+        }
+    });
+
+    // §5 — React to successful history import immediately
     window.addEventListener('live-history:imported', function (ev) {
         var id = Number(ev.detail?.appId);
         if (!id) return;
@@ -555,12 +665,14 @@
     window.LFOnboarding = {
         getState: getState,
         patchState: patchState,
+        shouldShowResumeRow: shouldShowResumeRow,
+        getResumeMeta: getResumeMeta,
         openHistoryPrompt: openHistoryPrompt,
         maybeOfferHistoryAfterWelcome: maybeOfferHistoryAfterWelcome,
-        openStartCooperation: openStartCooperation,
         openBridgeQuickLaunch: openBridgeQuickLaunch,
-        openGuidedRouteSetup: openGuidedRouteSetup,
-        startTour: startTour,
-        stopTour: stopTour
+        startGuidedExperience: startGuidedExperience,
+        startTour: startGuidedExperience,
+        stopTour: stopTour,
+        pauseTourForProjectSwitch: pauseTourForProjectSwitch
     };
 })();
