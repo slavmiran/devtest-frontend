@@ -70,48 +70,98 @@
     }
 
     function menu(project, entries, row, t, e, number) {
-        const groups = [
-            ['mgGroupCooperation', ['cooperation','bridge','contracts']],
-            ['mgGroupIntake', ['flow']],
-            ['mgGroupPresentation', ['publication']],
-            ['mgGroupAdvanced', ['campaigns']]
-        ];
+        const iconFn = window.LFProjectSpace?.icon;
+        const ico = name => iconFn ? iconFn(name) : '';
         const control = project.live_project_control;
         const configured = project.live_campaign_rows;
         const bridge = configured?.find(item => item.kind === 'closed_bridge');
         const route = mainRoute(project);
-        const definition = route?.definition || {};
-        const sources = definition.allowed_sources || (definition.source ? [definition.source] : []);
-        const days = definition.preferred_track?.days || definition.retention?.days;
-        const ret = definition.retention || {};
+        const def = route?.definition || {};
+        const sources = def.allowed_sources || (def.source ? [def.source] : []);
+        const sourceLabels = window.lang === 'en' ? {link:'Direct link', web:'Web search', keywords:'Google Play keys'} : {link:'Прямая ссылка', web:'Веб-поиск', keywords:'Ключи Google Play'};
+        const sourceText = sources.map(s => sourceLabels[s] || s).join(' · ') || '—';
+        const ret = def.retention || {};
+        const days = def.preferred_track?.days || ret.days;
         const durShort = ret.min_days && ret.max_days && ret.min_days !== ret.max_days
             ? ret.min_days + '–' + ret.max_days + ' ' + t('mgDays')
-            : (days ? days + ' ' + t('mgDays') : '');
-        const cooperationValue = route ? [durShort, sources.length ? t('mgSourceCount', {n:sources.length}) : ''].filter(Boolean).join(' · ') : '';
-        const bridgeValue = !configured ? '' : !bridge ? t('mgDisabled') :
-            (bridge.free_occupied != null && bridge.total_slots != null ? number(bridge.free_occupied) + ' / ' + number(bridge.total_slots) : t(bridge.status === 'active' ? 'mgEnabled' : 'mgDisabled'));
-        const poolValue = control?.pool_available == null ? '' : number(control.pool_available) + ' BUST';
-        const queueValue = control?.queue_count == null ? '' : t('mgInQueue', {n:number(control.queue_count)});
-        const extra = (configured || []).filter(item => item.kind !== 'closed_bridge' && item.definition && !item.parent_campaign_id && !item.scenario_deleted_at && Number(item.id) !== Number(route?.id));
-        const activeExtra = extra.filter(item => item.status === 'active').length;
-        const limit = project.live_campaign_capacity?.limit;
-        const campaignValue = !configured ? '' : t('mgActiveCount', {n:number(activeExtra)}) + (limit == null ? '' : ' / ' + number(limit));
-        const values = {
-            cooperation: cooperationValue,
-            bridge: bridgeValue,
-            contracts: poolValue,
-            flow: queueValue,
-            publication: visibilityLabel(project, t) || '',
-            campaigns: campaignValue
-        };
-        const descriptions = {
-            cooperation: 'mgDescCooperation', bridge: 'mgDescBridge', contracts: 'mgDescContracts',
-            flow: 'mgDescFlow', publication: 'mgDescPublication', campaigns: 'mgDescCampaigns'
-        };
-        return '<p class="lf-mg-lead">' + e(t('mgManageLead')) + '</p>' +
-            groups.map(([label, keys]) => panel(e(t(label)),
-                keys.map(key => row(t('lf_' + key), t(descriptions[key]),
-                    entries.find(entry => entry[0] === key)[1], key, false, values[key] || '')).join(''))).join('');
+            : (days ? days + ' ' + t('mgDays') : '—');
+        const volume = def.volume || {};
+        const limitVal = volume.limit_mode === 'installs' && Number.isFinite(Number(volume.totalInstalls)) ? number(volume.totalInstalls) : null;
+        const limitShort = volume.limit_mode === 'budget' ? t('volModeUnlimited') : (limitVal ? t('mgParticipantsShort', {n:limitVal}) : '—');
+        const summaryChip = route ? [durShort, limitVal ? t('mgParticipantsShort', {n:limitVal}) : ''].filter(Boolean).join(' · ') : t('mgStatusDraft');
+        const scenarioOn = !!def.activity?.enabled;
+        const mutualOn = !!(route && route.status === 'active');
+        const contractsOn = !!(route && route.contracts_enabled);
+
+        // Bridge standalone card (never mixed with custom campaign slots!)
+        const brActive = !!(bridge && bridge.status === 'active');
+        const brCap = Number(bridge?.total_slots || 0);
+        const brOcc = Number(bridge?.free_occupied || 0);
+        const brFree = bridge?.free_available != null ? Number(bridge.free_available) : Math.max(0, brCap - brOcc);
+        const brPct = brCap > 0 ? Math.min(100, Math.round(brOcc * 100 / brCap)) : 0;
+        const bridgeCard = '<section class="lf-mg-section">' +
+            '<div class="lf-mg-ghead"><span>' + e(t('mgSecBridge')) + '</span></div>' +
+            '<div class="lf-mg-card lf-mg-bridge-card">' +
+            '<button type="button" class="lf-mg-card-head" data-lf-action="bridge">' +
+            ico('link') +
+            '<span class="lf-row-copy"><strong>Bridge</strong><small>' + e(t('mgMutualShort')) + '</small></span>' +
+            '<em class="lf-mg-state' + (brActive ? ' is-good' : '') + '">' + e(t(bridge ? (brActive ? 'mgStatusBridgeOn' : 'mgStatusBridgeOff') : 'mgDisabled')) + '</em>' +
+            ico('chev') + '</button>' +
+            (bridge ? '<div class="lf-mg-bridge-body">' +
+                '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgSlotsOccupied')) + '</small><strong class="lf-mg-slots-num">' + e(number(brOcc)) + ' / ' + e(number(brCap)) + '</strong></div>' +
+                '<div class="lf-meter"><i style="width:' + brPct + '%"></i></div>' +
+                '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgCycle14')) + '</small><small class="lf-summary-meta">' + e(t('mgSlotsFree', {n:number(brFree)})) + '</small></div>' +
+            '</div>' : '') +
+            '</div></section>';
+
+        // Main cooperation card (status + collapsible read-only summary -> full editor)
+        const extraRoutes = (configured || []).filter(item => item.kind !== 'closed_bridge' && item.definition && !item.parent_campaign_id && !item.scenario_deleted_at && Number(item.id) !== Number(route?.id));
+        const extraItems = extraRoutes.map(item =>
+            '<button type="button" class="lf-mg-extra-item" data-lf-action="campaigns">' +
+            '<span class="lf-row-copy"><strong>' + e(item.name || t('lcCampaign')) + '</strong>' +
+            '<small>' + e(t(item.contracts_enabled ? 'mgContractsFormat' : 'mgMutualFormat')) + ' · ' + e(t(item.status === 'active' ? 'mgEnabled' : 'mgDisabled')) + '</small></span>' +
+            ico('chev') + '</button>'
+        ).join('');
+        const coopSection = '<section class="lf-mg-section">' +
+            '<div class="lf-mg-ghead"><span>' + e(t('mgSecMain')) + '</span></div>' +
+            '<div class="lf-mg-card lf-mg-coop-card">' +
+            '<button type="button" class="lf-row lf-mg-status-row" data-lf-action="cooperation">' +
+            ico('repeat') + '<span class="lf-row-copy"><strong>' + e(t('mgMutualFormat')) + '</strong></span>' +
+            '<span class="lf-status-chip' + (mutualOn ? ' is-good' : '') + '"><i></i>' + e(t(!route ? 'mgStatusDraft' : (mutualOn ? 'mgStatusOn' : 'mgStatusOff'))) + '</span></button>' +
+            '<button type="button" class="lf-row lf-mg-status-row" data-lf-action="cooperation">' +
+            ico('wallet') + '<span class="lf-row-copy"><strong>' + e(t('mgContractsFormat')) + '</strong></span>' +
+            '<span class="lf-status-chip' + (contractsOn ? ' is-good' : '') + '"><i></i>' + e(t(contractsOn ? 'mgStatusOn' : 'mgStatusOff')) + '</span></button>' +
+            '<details class="lf-mg-details lf-coop-summary">' +
+            '<summary><strong>' + e(t('mgCommonTerms')) + '</strong><span class="lf-mg-sum-right"><em>' + e(summaryChip) + '</em>' + ico('down') + '</span></summary>' +
+            '<div class="lf-coop-sum-body">' +
+            '<dl class="lf-mg-values">' +
+            '<div><dt>' + e(t('mgSourcesEntry')) + '</dt><dd>' + e(sourceText) + '</dd></div>' +
+            '<div><dt>' + e(t('mgRetention')) + '</dt><dd>' + e(durShort) + '</dd></div>' +
+            '<div><dt>' + e(t('mgScenario')) + '</dt><dd>' + e(t(scenarioOn ? 'mgEnabled' : 'mgDisabled')) + '</dd></div>' +
+            '<div><dt>' + e(t('mgVolume')) + '</dt><dd>' + e(limitShort) + '</dd></div>' +
+            '</dl>' +
+            '<button type="button" class="lf-mg-edit-link" data-lf-action="cooperation"><span>' + e(t('mgEditTerms')) + '</span>' + ico('chev') + '</button>' +
+            '</div></details>' +
+            '</div>' +
+            '<div class="lf-mg-extra-card">' +
+            '<details class="lf-mg-details lf-extra-details">' +
+            '<summary><span class="lf-mg-extra-title">' + ico('route') + '<strong>' + e(t('mgExtraCampaigns')) + '</strong></span><span class="lf-mg-sum-right"><em>' + e(String(extraRoutes.length)) + '</em>' + ico('down') + '</span></summary>' +
+            '<div class="lf-extra-body">' +
+            (extraItems || '') +
+            '<button type="button" class="lf-mg-create-link" data-lf-action="mg-campaign-create">+ ' + e(t('mgAddCampaign')) + '</button>' +
+            (extraRoutes.length ? '<button type="button" class="lf-mg-edit-link" data-lf-action="campaigns"><span>' + e(t('mgManageCampaigns')) + '</span>' + ico('chev') + '</button>' : '') +
+            '</div></details></div></section>';
+
+        // Shared rules & resources
+        const paceMode = control?.policy?.mode;
+        const paceLabel = paceMode === 'auto' ? 'Auto' : paceMode === 'manual' ? (window.lang === 'en' ? 'Manual' : 'Ручной') : paceMode === 'free' ? (window.lang === 'en' ? 'Free' : 'Свободный') : '';
+        const queueVal = control?.queue_count != null ? t('mgInQueue', {n:number(control.queue_count)}) : paceLabel;
+        const poolVal = control?.pool_available == null ? '' : number(control.pool_available) + ' BUST';
+        const rulesSection = panel(e(t('mgSecRules')),
+            row(t('lf_flow'), t('mgDescFlow'), 'activity', 'flow', false, queueVal) +
+            row(t('lf_contracts'), t('mgDescContracts'), 'wallet', 'contracts', false, poolVal));
+
+        return '<p class="lf-mg-lead">' + e(t('mgManageLead')) + '</p>' + bridgeCard + coopSection + rulesSection;
     }
 
     function renderCooperation(project, row, t, e, number) {
@@ -287,28 +337,36 @@
         const control = project.live_project_control;
         const bust = amount => amount == null ? null : number(amount) + ' BUST';
         const reserves = control?.reserves;
-        const money = amount => amount == null ? null : number(amount);
-        const unit = amount => amount == null ? '' : 'BUST';
+        const availNum = control?.pool_available != null ? Number(control.pool_available) : null;
+        const resNum = reserves?.total != null ? Number(reserves.total) : (control?.reserved_bust != null ? Number(control.reserved_bust) : null);
+        const totalPool = (availNum || 0) + (resNum || 0);
+        const availPct = totalPool > 0 && availNum != null ? Math.round(availNum * 100 / totalPool) : 0;
+        const resPct = totalPool > 0 && resNum != null ? Math.max(0, 100 - availPct) : 0;
         const mainRoutes = routes?.filter(route => route.definition && !route.parent_campaign_id && !route.scenario_deleted_at) || [];
+        const quotaVal = window.currentUser?.review_credits != null ? number(window.currentUser.review_credits) : (window.currentUser?.growth_quotas != null ? number(window.currentUser.growth_quotas) : '');
+        const reserveKeys = ['checkpoints','bridge','contracts','scenarios','reviews','extensions'].concat(reserves?.impressions != null ? ['impressions'] : []);
         return '<p class="lf-mg-lead">' + e(t('mgContractsLead')) + '</p>' +
             '<section class="lf-summary-card lf-finance-card">' +
-            '<div class="lf-finance-head"><div><small>' + e(t('mgPool')) + '</small>' +
-            '<div class="lf-summary-big is-money">' + e(money(control?.pool_available) ?? '—') + '<small>' + e(unit(control?.pool_available)) + '</small></div></div>' +
-            '<button type="button" class="lf-finance-btn" data-lf-action="mg-pool">' + e(t('mgPoolAction')) + '</button></div>' +
-            '<div class="lf-finance-grid"><div><small>' + e(t('mgReserved')) + '</small><b>' +
-            e(bust(reserves?.total ?? control?.reserved_bust) ?? '—') + '</b></div>' +
-            '<div><small>' + e(t('walletTitle')) + '</small><button type="button" class="lf-link" data-lf-action="mg-wallet">' + e(t('mgTopUp')) + ' ›</button></div></div>' +
+            '<small class="lf-summary-meta">' + e(t('mgBudgetTitle')) + '</small>' +
+            '<div class="lf-finance-grid lf-fin-top">' +
+            '<div><small>' + e(t('mgBudgetAvail')) + '</small><div class="lf-summary-big">' + e(availNum == null ? '—' : number(availNum)) + '</div><small>$BUST</small></div>' +
+            '<div><small>' + e(t('mgBudgetReserved')) + '</small><div class="lf-summary-big is-warn">' + e(resNum == null ? '—' : number(resNum)) + '</div><small>$BUST</small></div>' +
+            '</div>' +
+            (totalPool > 0 ? '<div class="lf-fin-bar" aria-hidden="true"><i class="is-avail" style="width:' + availPct + '%"></i><i class="is-res" style="width:' + resPct + '%"></i></div>' : '') +
+            '<div class="lf-fin-row-wrap">' + row(t('mgPoolDepositWithdraw'), '', '', 'mg-pool') + '</div>' +
             (reserves ? '<details class="lf-mg-details"><summary><span>' + e(t('mgReserveBreakdown')) +
                 '</span><svg class="lf-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>' +
-                fields(['checkpoints','bridge','contracts','scenarios','reviews','extensions']
-                    .map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>' : '') +
+                fields(reserveKeys.map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>' : '') +
             '</section>' +
+            panel('',
+                row(t('mgGrowthQuotas'), '', 'bolt', 'mg-wallet', false, quotaVal) +
+                row(t('mgOpsHistory'), '', 'clock', 'mg-wallet')) +
+            '<p class="lf-note lf-ledger-note">' + e(t('mgLedgerNote')) + '</p>' +
             panel(e(t('mgContractRoutes')),
                 mainRoutes.map((route, idx) => row(route.name || t('mgPrimaryRoute'),
                     idx === 0 ? t('mgContractMainHint') : t('mgContractExtraHint'), 'sliders', 'mg-contract-edit-' + Number(route.id), false,
                     t(route.contracts_enabled ? 'mgEnabled' : 'mgDisabled'))).join('') ||
                 '<p class="lf-note" style="padding:12px">' + e(t('mgNoContractRoutes')) + '</p>') +
-            panel('', row(t('mgSeparateContractTitle'), t('mgSeparateContractHint'), 'layers', 'campaigns')) +
             '<p class="lf-note">' + e(t('mgAccounting')) + '</p>' +
             '<p class="lf-note">' + e(t('mgHiring')) + '</p>';
     }
@@ -320,6 +378,7 @@
         const paceMode = control?.policy?.mode;
         const paceLabel = paceMode === 'auto' ? 'Auto' : paceMode === 'manual' ? (window.lang === 'en' ? 'Manual' : 'Ручной') : paceMode === 'free' ? (window.lang === 'en' ? 'Free' : 'Свободный') : '';
         return '<p class="lf-mg-lead">' + e(t('mgFlowLead')) + '</p>' +
+            '<p class="lf-note lf-flow-note">' + e(t('mgFlowCompatNote')) + '</p>' +
             panel(e(t('mgFlowGroup1')),
                 row(t('mgMutualAdmission'), t('mgFlowAdmissionHint'), 'users', 'mg-admission', false, modeLabel) +
                 row(t('mgProfileFilters'), t('mgFlowFiltersHint'), 'sliders', 'mg-profile-filters')) +

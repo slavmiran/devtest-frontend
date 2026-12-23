@@ -46,26 +46,24 @@
         bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>'
     });
     const tabs = [
-        ['overview', 'lfOverview', 'grid'], ['manage', 'lfManage', 'sliders'],
-        ['people', 'lfPeople', 'users'], ['tasks', 'lfTasks', 'tasks'],
-        ['analytics', 'lfAnalytics', 'chart'], ['intelligence', 'Intelligence', 'spark']
+        ['overview', 'lfOverview', 'grid'],
+        ['manage', 'lfManage', 'sliders'],
+        ['people', 'lfPeople', 'users'],
+        ['results', 'lfResults', 'inbox'],
+        ['growth', 'lfGrowth', 'chart']
     ];
     const menus = {
         manage: [
-            ['publication', 'send'], ['cooperation', 'route'], ['bridge', 'link'],
+            ['cooperation', 'route'], ['bridge', 'link'],
             ['contracts', 'wallet'], ['flow', 'activity'], ['campaigns', 'grid']
         ],
         people: [['partners', 'users'], ['contractors', 'tasks'], ['history', 'clock']],
-        tasks: [['assignments', 'tasks'], ['catalog', 'grid'], ['results', 'inbox']],
-        analytics: [
-            ['pulse', 'activity'], ['search', 'search'], ['passport', 'phone'],
-            ['feedback', 'message'], ['console', 'chart'], ['vitals', 'shield']
-        ],
-        intelligence: [
-            ['keywords', 'search'], ['aso', 'chart'], ['competitors', 'users'],
-            ['competitorReviews', 'message'], ['brief', 'spark']
+        results: [['assignments', 'tasks'], ['results', 'inbox']],
+        growth: [
+            ['pulse', 'activity'], ['search', 'search'], ['passport', 'phone'], ['feedback', 'message']
         ]
     };
+    const futureGrowth = [['console', 'chart'], ['vitals', 'shield'], ['aso', 'chart'], ['competitors', 'users'], ['competitorReviews', 'message'], ['brief', 'spark']];
     const future = new Set(['catalog', 'console', 'vitals', 'keywords', 'aso', 'competitors', 'competitorReviews', 'brief']);
     let selected = null;
     let shell;
@@ -110,17 +108,49 @@
         if (tab === 'manage' && window.LFManagement) {
             return window.LFManagement.menu(project, menus.manage, row, t, e, number);
         }
-        const id = idOf(project);
         const hist = project.live_metrics?.history_import;
-        const histRow = tab === 'analytics' && hist?.available && !hist?.imported
-            ? row(t('lfoHistoryEntry'), t('lfoHistoryEntryDesc'), 'clock', 'history-import')
-            : '';
-        return '<section class="lf-section"><h3>' + e(t(tabs.find(item => item[0] === tab)[1])) + '</h3>' +
-            histRow +
-            menus[tab].map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, future.has(key))).join('') +
+        const hasPendingHist = !!(hist?.available && !hist?.imported);
+        if (tab === 'people') {
+            return '<section class="lf-section"><h3>' + e(t('lfPeople')) + '</h3>' +
+                menus.people.map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key)).join('') +
+                row(t('paQueueShortcut'), t('paQueueShortcutDesc'), 'clock', 'mg-queue') +
+                row(t('paResultsShortcut'), t('paResultsShortcutDesc'), 'inbox', 'open-results') +
+                '</section>';
+        }
+        if (tab === 'results') {
+            const qCount = Number(project.feedback_new_count || 0);
+            return '<section class="lf-section"><h3>' + e(t('lfResults')) + '</h3>' +
+                '<div class="lf-panel"><div class="lf-panel-body">' +
+                row(t('resQueueTitle'), t('resQueueDesc'), 'inbox', 'review-queue', false, qCount > 0 ? number(qCount) : '', '', qCount > 0 ? 'warn' : '') +
+                row(t('resCoverageTitle'), t('resCoverageDesc'), 'camera', 'results') +
+                row(t('resScenariosTitle'), t('resScenariosDesc'), 'tasks', 'assignments') +
+                '</div></div>' +
+                '<p class="lf-note">' + e(t('resScopeNote')) + '</p>' +
+                '</section>';
+        }
+        if (tab === 'growth') {
+            const histRow = hasPendingHist ? row(t('lfoHistoryEntry'), t('lfoHistoryEntryDesc'), 'clock', 'history-import') : '';
+            const analyticsPanel = '<section class="lf-panel"><div class="lf-mg-ghead"><span>' + e(t('grAnalyticsGroup')) + '</span></div><div class="lf-panel-body">' +
+                histRow +
+                row(t('lf_pulse'), t('lf_pulse_desc'), 'activity', 'pulse') +
+                row(t('lf_search'), t('lf_search_desc'), 'search', 'search') +
+                row(t('lf_feedback'), t('lf_feedback_desc'), 'message', 'feedback') +
+                row(t('lf_passport'), t('lf_passport_desc'), 'phone', 'passport') +
+                '</div></section>';
+            const researchPanel = '<section class="lf-panel"><div class="lf-mg-ghead"><span>' + e(t('grResearchGroup')) + '</span></div><div class="lf-panel-body">' +
+                row(t('grSearchWsTitle'), t('grSearchWsDesc'), 'spark', 'search') +
+                '</div></section>';
+            const futurePanel = '<details class="lf-mg-details lf-future-group"><summary><span>' + e(t('grFutureGroup')) + '</span>' + icon('down') + '</summary>' +
+                '<div class="lf-future-body"><p class="lf-note">' + e(t('grFutureNote')) + '</p>' +
+                futureGrowth.map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, true)).join('') +
+                '</div></details>';
+            return '<section class="lf-section"><h3>' + e(t('lfGrowth')) + '</h3>' + analyticsPanel + researchPanel + futurePanel + '</section>';
+        }
+        return '<section class="lf-section"><h3>' + e(t(tabs.find(item => item[0] === tab)?.[1] || 'lfOverview')) + '</h3>' +
+            (menus[tab] || []).map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, future.has(key))).join('') +
             '</section>';
     }
-    const widgetsDefault = ['pulse','resources','search'];
+    const widgetsDefault = ['attention','pulse','cooperation','kpis','topic','search'];
 
     function storageKey() {
         return 'dth.live.overview.v1:' + selected.actor + ':' + selected.id;
@@ -128,9 +158,24 @@
     function preferences() {
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem(storageKey())) || {}; } catch (_) {}
+        let widgets;
+        if (Array.isArray(saved.widgets)) {
+            const migrated = saved.widgets.map(k => k === 'resources' ? 'kpis' : k).filter(k => widgetsDefault.includes(k));
+            widgets = [...new Set(migrated)];
+            // Append newly introduced widgets non-destructively only if user never explicitly hid them
+            const hiddenSet = new Set(Array.isArray(saved.hiddenWidgets) ? saved.hiddenWidgets : []);
+            const legacySet = new Set(['pulse','resources','kpis','search']);
+            widgetsDefault.forEach(k => {
+                if (!legacySet.has(k) && !widgets.includes(k) && !hiddenSet.has(k)) widgets.push(k);
+            });
+        } else {
+            widgets = widgetsDefault.slice();
+        }
+        const hiddenWidgets = Array.isArray(saved.hiddenWidgets) ? saved.hiddenWidgets.filter(k => widgetsDefault.includes(k)) : [];
         return {
             steps: saved.steps === true,
-            widgets: Array.isArray(saved.widgets) ? [...new Set(saved.widgets.filter(key => widgetsDefault.includes(key)))] : widgetsDefault.slice()
+            widgets,
+            hiddenWidgets
         };
     }
     function save() {
@@ -152,21 +197,31 @@
             '</div></section>';
     }
     function pulse(project) {
-        const values = project.live_metrics?.installs?.daily_7d;
+        const metrics = project.live_metrics || {};
+        const values = metrics.installs?.daily_7d;
+        const vel = metrics.install_velocity || {};
         const title = '<div class="lf-between"><button class="lf-link lf-widget-heading" data-lf-action="pulse" type="button">' +
-            e(t('lf_pulse')) + '</button><small>' + e(t('lfSevenDays')) + '</small></div>';
+            e(t('ovDynamics')) + '</button><small>' + e(t('lfSevenDays')) + '</small></div>';
         if (!Array.isArray(values) || values.length !== 7 || !values.every(n => Number.isInteger(n) && n >= 0)) {
-            return '<section class="lf-section">' + title + '<p>' + e(t('lfCollecting')) + '</p></section>';
+            return '<section class="lf-ov-card">' + title + '<p class="lf-note">' + e(t('lfCollecting')) + '</p></section>';
         }
+        const sum = values.reduce((a,b) => a+b, 0);
+        const perDay = vel.per_day != null ? Number(vel.per_day) : Math.round(sum * 10 / 7) / 10;
+        const trendOk = vel.trend_available && vel.trend_percent != null;
+        const trendHtml = trendOk ? '<em class="lf-ov-trend ' + (Number(vel.trend_percent) >= 0 ? 'is-up' : 'is-down') + '">' +
+            (Number(vel.trend_percent) >= 0 ? '↑ ' : '↓ ') + Math.abs(Number(vel.trend_percent)) + '%</em>' : '';
         const max = Math.max(1,...values);
-        const points = values.map((n,i) => (i*60) + ',' + (95-78*n/max)).join(' ');
-        return '<section class="lf-section">' + title + '<p>' + e(t('lfObserved',{n:number(values.reduce((a,b) => a+b,0))})) +
-            '</p><svg class="lf-graph" viewBox="0 0 360 105" preserveAspectRatio="none" role="img" aria-label="' +
-            e(t('lwsGraph',{values:values.join(', ')})) + '"><path d="M0 96H360 M0 48H360"/><polygon points="0,105 ' +
-            points + ' 360,105"/><polyline points="' + points + '"/></svg></section>';
+        const points = values.map((n,i) => (i*60) + ',' + (92-74*n/max)).join(' ');
+        return '<section class="lf-ov-card">' + title +
+            '<div class="lf-ov-chart-stats"><div><small>' + e(t('ovInstalls')) + '</small><div class="lf-ov-stat-val"><strong>' + number(sum) + '</strong>' + trendHtml + '</div></div>' +
+            '<div><small>' + e(t('ovAvgPace')) + '</small><div class="lf-ov-stat-val"><strong>' + e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits:1}).format(perDay)) + '</strong><small>' + e(t('ovPerDay')) + '</small></div></div></div>' +
+            '<svg class="lf-graph" viewBox="0 0 360 102" preserveAspectRatio="none" role="img" aria-label="' +
+            e(t('lwsGraph',{values:values.join(', ')})) + '"><path d="M0 94H360 M0 48H360"/><polygon points="0,102 ' +
+            points + ' 360,102"/><polyline points="' + points + '"/></svg>' +
+            '<small class="lf-ov-caption">' + e(t('ovObservedDthNote')) + '</small></section>';
     }
     function widgetSettings(widgets) {
-        const labels = {pulse:'lf_pulse',resources:'lfResources',search:'lf_search'};
+        const labels = {attention:'ovWidgetAttention',pulse:'ovDynamics',cooperation:'ovWidgetCooperation',kpis:'ovWidgetKpis',topic:'ovWidgetTopic',search:'lf_search'};
         return '<div class="lf-widget-settings"><p>' + e(t('lfWidgetHint')) + '</p>' +
             widgetsDefault.map(key => '<label><input type="checkbox" data-lf-widget="' + key + '"' +
                 (widgets.includes(key) ? ' checked' : '') + '> ' + e(t(labels[key])) + '</label>').join('') +
@@ -180,6 +235,7 @@
     function overview(project) {
         const {widgets} = selected.prefs;
         const pool = project.live_project_control?.pool_available;
+        const queueCount = Number(project.live_project_control?.queue_count || 0);
         const hist = project.live_metrics?.history_import;
         const hasPendingHist = !!(hist?.available && !hist?.imported);
         const onb = window.LFOnboarding;
@@ -200,26 +256,57 @@
                 icon('chev') + '</button>');
         }
         const first = ctxRows.length ? '<div class="lfo-ctx-stack">' + ctxRows.join('') + '</div>' : '';
+
+        const count = Number(project.feedback_new_count || 0);
+        const routes = (project.live_campaign_rows || []).filter(r => r.definition && !r.parent_campaign_id && !r.scenario_deleted_at);
+        const mainRoute = routes.find(r => r.route_priority) || routes.find(r => r.status === 'active' || r.contracts_enabled) || routes[0];
+        const bridge = (project.live_campaign_rows || []).find(r => r.kind === 'closed_bridge');
+        const brActive = !!(bridge && bridge.status === 'active');
+        const mutualOn = !!(mainRoute && mainRoute.status === 'active');
+        const contractsOn = !!(mainRoute && mainRoute.contracts_enabled);
+        const avgRet = project.live_metrics?.retention?.avg_retention_days ?? project.live_metrics?.avg_retention_days;
+        const topic = window.LiveTopic?.ensureSummary ? window.LiveTopic.ensureSummary(selected.id) : {loaded:false,loading:false,error:null,published:false,coolLeft:0};
+        const topicMeta = (() => {
+            if (topic.loading) return t('ovTopicLoading');
+            if (topic.error) return t('ovTopicError');
+            if (!topic.published) return t('ovTopicNone');
+            if (topic.updatedAt) {
+                const mins = Math.max(0, Math.floor((Date.now() - Date.parse(topic.updatedAt)) / 60000));
+                const when = mins < 60 ? (mins + (window.lang === 'en' ? 'm' : ' мин')) : Math.floor(mins / 60) + (window.lang === 'en' ? 'h' : ' ч');
+                return t('ovTopicUpdated', {when});
+            }
+            return t('ovTopicPublished');
+        })();
+        const topicBtnLabel = !topic.published ? t('ovTopicSetup') : (topic.coolLeft > 0 ? t('ovTopicCooldown', {min:Math.ceil(topic.coolLeft/60)}) : t('ovTopicBump'));
+
         const blocks = {
+            attention: () => {
+                const items = [];
+                if (count > 0) items.push('<button type="button" class="lf-ov-list-row" data-lf-action="review-queue"><span>' + e(t('ovNewResults')) + '</span><strong class="is-warn">' + number(count) + '</strong></button>');
+                if (queueCount > 0) items.push('<button type="button" class="lf-ov-list-row" data-lf-action="mg-queue"><span>' + e(t('ovQueueCount')) + '</span><strong>' + number(queueCount) + '</strong></button>');
+                return '<section class="lf-ov-card"><div class="lf-between"><button type="button" class="lf-link lf-widget-heading" data-lf-action="open-results">' + e(t('ovAttentionTitle')) + '</button>' + icon('chev') + '</div>' +
+                    (items.length ? '<div class="lf-ov-list">' + items.join('') + '</div>' : '<p class="lf-note">' + e(t('ovAllClear')) + '</p>') + '</section>';
+            },
             pulse: () => pulse(project),
-            resources: () => '<section class="lf-section lf-resources"><div><small>' + e(t('lfNewPeople')) +
-                '</small><strong>—</strong></div><div><small>' + e(t('lfPool')) + '</small><strong>' +
-                number(pool) + (pool == null ? '' : ' <small>BUST</small>') + '</strong></div></section>',
-            search: () => '<section class="lf-section">' + row(t('lf_search'),t('lfNoMeasurements'),'search','search') + '</section>'
+            cooperation: () => '<section class="lf-ov-card"><div class="lf-between"><button type="button" class="lf-link lf-widget-heading" data-lf-action="open-manage">' + e(t('ovCooperation')) + '</button>' + icon('chev') + '</div>' +
+                '<div class="lf-ov-list">' +
+                '<div class="lf-ov-coop-row"><span>' + icon('link') + 'Bridge</span><em class="lf-status-chip' + (brActive ? ' is-good' : '') + '"><i></i>' + e(bridge ? (bridge.free_occupied != null && bridge.total_slots != null ? number(bridge.free_occupied) + ' / ' + number(bridge.total_slots) : t(brActive ? 'mgStatusBridgeOn' : 'mgStatusBridgeOff')) : '—') + '</em></div>' +
+                '<div class="lf-ov-coop-row"><span>' + icon('repeat') + e(t('mgMutualFormat')) + '</span><em class="lf-status-chip' + (mutualOn ? ' is-good' : '') + '"><i></i>' + e(t(!mainRoute ? 'mgStatusDraft' : (mutualOn ? 'mgStatusOn' : 'mgStatusOff'))) + '</em></div>' +
+                '<div class="lf-ov-coop-row"><span>' + icon('wallet') + e(t('mgContractsFormat')) + '</span><em class="lf-status-chip' + (contractsOn ? ' is-good' : '') + '"><i></i>' + e(t(contractsOn ? 'mgStatusOn' : 'mgStatusOff')) + '</em></div>' +
+                '</div></section>',
+            kpis: () => '<section class="lf-ov-metrics-2">' +
+                '<button type="button" class="lf-ov-mini" data-lf-action="pulse"><small>' + e(t('ovAvgRetention')) + '</small><strong>' + (avgRet == null ? '—' : e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits:1}).format(Number(avgRet)))) + '</strong><small>' + e(t('mgDays')) + '</small></button>' +
+                '<button type="button" class="lf-ov-mini" data-lf-action="open-contracts"><small>' + e(t('lfPool')) + '</small><strong>' + number(pool) + '</strong><small>BUST</small></button>' +
+                '</section>',
+            topic: () => '<section class="lf-ov-card lf-ov-topic"><div class="lf-ov-topic-copy"><span class="lf-ov-topic-head">' + icon('send') + '<strong>' + e(t('ovTopicTitle')) + '</strong></span><small>' + e(topicMeta) + '</small></div>' +
+                '<button type="button" class="lf-ov-topic-btn" data-lf-action="mg-topic">' + e(topicBtnLabel) + '</button></section>',
+            search: () => '<section class="lf-ov-card lf-ov-search">' + row(t('lf_search'),t('lfNoMeasurements'),'search','search') + '</section>'
         };
-        // The dashboard counts app_feedback rows in actionable statuses; photo views and unread badges are separate.
-        const count = Number(project.feedback_new_count);
-        const plural = new Intl.PluralRules(window.lang === 'en' ? 'en' : 'ru').select(count);
-        const queue = count > 0
-            ? row(t('lfReviewQueue_' + plural,{n:number(count)}),'','inbox','review-queue') : '';
-        const queueIndex = widgets.includes('resources') ? widgets.indexOf('resources') + 1 :
-            widgets.includes('search') ? widgets.indexOf('search') : widgets.length;
-        const blocksWithQueue = widgets.map(key => blocks[key]());
-        blocksWithQueue.splice(queueIndex,0,queue);
         return first + '<div class="lf-between lf-overview-title"><h3>' + e(t('lfMyOverview')) +
             '</h3><button type="button" class="lf-link" data-lf-action="widgets" aria-expanded="' + !!selected.editing + '">' +
             icon('sliders') + e(t(selected.editing?'lfDone':'lfWidgets')) + '</button></div>' +
-            (selected.editing ? widgetSettings(widgets) : '') + blocksWithQueue.join('');
+            (selected.editing ? widgetSettings(widgets) : '') +
+            '<div class="lf-ov-stack">' + widgets.map(key => blocks[key]?.() || '').join('') + '</div>';
     }
     function ensureShell() {
         if (shell?.isConnected) return;
@@ -279,6 +366,8 @@
             row(t('mgVisibility'), t('mgVisibilityHint'), 'eye', 'visibility', false, visibility?.label || '') +
             row(t('ppPin'), t('mgPinHint'), 'pin', 'settings-pin', false, pinned, 'switch') +
             row(t('pcQuickSettingsEdit'), t('mgProjectDataHint'), 'sliders', 'settings-edit') +
+            row(t('mgPassport'), t('mgPassportShort'), 'phone', 'mg-passport') +
+            row(t('mgAnnouncement'), t('mgTopicShort'), 'send', 'mg-topic') +
             '</div></section><section class="lf-panel"><h4>' + e(t('mgNotifyGroup')) + '</h4><div>' +
             row(t('pcPingTitle'), t('mgNotifyHint'), 'message', 'settings-ping', false, notifications == null ? '' : t(notifications ? 'mgEnabled' : 'mgDisabled')) +
             row(t('lcardTelegramTopics'), t('mgTopicsHint'), 'message', 'settings-topics') +
@@ -453,7 +542,7 @@
     }
     function clicked(event) {
         const sum = event.target.closest('summary');
-        if (sum && sum.parentElement?.matches('details.lf-preview-details, details.lf-mg-details')) {
+        if (sum && sum.parentElement?.matches('details.lf-preview-details, details.lf-mg-details, details.lf-future-group')) {
             lfHaptic('select');
             if (lfAnimateDetails(sum)) { event.preventDefault(); event.stopPropagation(); }
             return;
@@ -509,7 +598,7 @@
         }
         else if (action === 'history-import') { window.LiveHistoryImport?.open?.(id); }
         else if (action === 'widgets') { selected.editing = !selected.editing; paint(); }
-        else if (action === 'reset') { selected.prefs.widgets = widgetsDefault.slice(); save(); paint(); }
+        else if (action === 'reset') { selected.prefs.widgets = widgetsDefault.slice(); selected.prefs.hiddenWidgets = []; save(); paint(); }
         else if (action?.startsWith('up-') || action?.startsWith('down-')) {
             const [direction, widget] = action.split('-');
             const items = selected.prefs.widgets;
@@ -529,10 +618,13 @@
         }
         else if (action === 'search') {
             if (window.LiveCampaignWizard?.openResearch) window.LiveCampaignWizard.openResearch(id, 'menu');
-            else { selected.tab = 'intelligence'; paint(); }
+            else { selected.tab = 'growth'; paint(); }
         }
+        else if (action === 'open-results') { selected.tab = 'results'; selected.management = ''; selected.legacy = ''; paint(); }
+        else if (action === 'open-manage') { selected.tab = 'manage'; selected.management = ''; selected.legacy = ''; paint(); }
+        else if (action === 'open-contracts') { selected.tab = 'manage'; selected.management = 'contracts'; selected.legacy = ''; paint(); }
         else if (action === 'create-task') { selected.tab = 'manage'; selected.management = 'cooperation'; selected.legacy = ''; paint(); }
-        else if (action === 'growth') { selected.tab = 'intelligence'; paint(); }
+        else if (action === 'growth') { selected.tab = 'growth'; paint(); }
         else if (action === 'settings') {
             if (selected.settings) { exitDetail(); return; }
             selected.settingsReturn = {management:selected.management, legacy:selected.legacy, scrollY:window.scrollY};
@@ -591,8 +683,9 @@
         selected.welcome = false;
         selected.settings = false;
         selected.legacy = '';
-        const normalized = section === 'participants' ? 'people' : section;
-        if (['overview','analytics','people','tasks','intelligence','manage'].includes(normalized)) {
+        const alias = {participants:'people', tasks:'results', analytics:'growth', intelligence:'growth', publication:'overview'};
+        const normalized = alias[section] || section;
+        if (['overview','manage','people','results','growth'].includes(normalized)) {
             selected.tab = normalized; selected.management = '';
         } else {
             selected.tab = 'manage'; selected.management = normalized;
@@ -646,7 +739,15 @@
         const key = event.target.dataset.lfWidget;
         if (widgetsDefault.includes(key)) {
             const widgets = selected.prefs.widgets;
-            selected.prefs.widgets = event.target.checked ? [...new Set([...widgets,key])] : widgets.filter(widget => widget !== key);
+            const hidden = new Set(selected.prefs.hiddenWidgets || []);
+            if (event.target.checked) {
+                selected.prefs.widgets = [...new Set([...widgets,key])];
+                hidden.delete(key);
+            } else {
+                selected.prefs.widgets = widgets.filter(widget => widget !== key);
+                hidden.add(key);
+            }
+            selected.prefs.hiddenWidgets = [...hidden];
             save(); paint();
         }
     }
@@ -689,6 +790,9 @@
     }
     window.addEventListener('live-campaigns:data', event => {
         if (selected?.id === event.detail.appId) schedule();
+    });
+    window.addEventListener('live-topic:updated', event => {
+        if (selected?.id === event.detail?.appId) schedule();
     });
     async function verified(id) {
         const actor = account();

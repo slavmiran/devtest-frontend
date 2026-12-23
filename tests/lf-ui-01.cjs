@@ -97,8 +97,28 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.evaluate(() => handleAppBack({source:'telegram'}));
         await page.locator('[data-lf-tab="manage"]').click();
         await shot('07-manage');
-        for (const section of ['publication','cooperation','bridge','contracts','flow','campaigns']) {
-            await page.locator('[data-lf-action="' + section + '"]').click();
+        assert.equal(await page.locator('[data-lf-tab]').count(), 5);
+        assert.equal(await page.locator('.lf-management [data-lf-action="publication"]').count(), 0);
+        // Redistributed Publications check inside Project Settings
+        await page.locator('.lf-project-head [data-lf-action="settings"]').click();
+        await page.locator('.lf-settings').waitFor();
+        assert.equal(await page.locator('#settings-drawer-71.active').count(), 0);
+        await page.locator('.lf-settings [data-lf-action="mg-passport"]').waitFor();
+        await page.locator('.lf-settings [data-lf-action="mg-topic"]').waitFor();
+        await shot('management-project-settings');
+        await page.locator('.lf-settings [data-lf-action="settings-pin"]').click();
+        await page.locator('.lf-header-pin').waitFor();
+        await page.locator('.lf-settings [data-lf-action="visibility"]').click();
+        await page.locator('#visibility-mode-modal.active').waitFor();
+        await page.evaluate(() => handleAppBack({source:'telegram'}));
+        await page.locator('.lf-project-head [data-lf-action="settings"]').click();
+        await page.waitForTimeout(80);
+        for (const section of ['cooperation','bridge','contracts','flow','campaigns']) {
+            if (section === 'campaigns') {
+                await page.evaluate(() => window.LFProjectSpace.openSection(71, 'campaigns'));
+            } else {
+                await page.locator('[data-lf-action="' + section + '"]').first().click();
+            }
             await page.locator('#tab-projects[data-lf-management="' + section + '"] .lf-management h3').waitFor();
             if (section === 'cooperation') {
                 await page.locator('.lf-management [data-lf-action="mg-language"]').waitFor();
@@ -116,33 +136,17 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 await page.locator('#live-campaign-wallet-modal').press('Escape');
                 await page.locator('#live-campaign-wallet-modal.active').waitFor({state:'hidden'});
             }
-            if (section === 'publication') {
-                await page.locator('.lf-management [data-lf-action="visibility"]').click();
-                await page.locator('#visibility-mode-modal.active').waitFor();
-                await page.evaluate(() => handleAppBack({source:'telegram'}));
-                await page.locator('.lf-project-head [data-lf-action="settings"]').click();
-                await page.locator('.lf-settings').waitFor();
-                assert.equal(await page.locator('#settings-drawer-71.active').count(), 0);
-                await shot('management-project-settings');
-                await page.locator('.lf-settings [data-lf-action="settings-pin"]').click();
-                await page.locator('.lf-header-pin').waitFor();
-                await page.locator('.lf-settings [data-lf-action="visibility"]').click();
-                await page.locator('#visibility-mode-modal.active').waitFor();
-                await page.evaluate(() => handleAppBack({source:'telegram'}));
-                await page.locator('.lf-project-head [data-lf-action="settings"]').click();
-                await page.locator('#tab-projects[data-lf-management="publication"]').waitFor();
-            }
             await shot('management-' + section);
             await page.locator('[data-lf-action="exit-detail"]').click();
         }
-        await page.locator('[data-lf-tab="tasks"]').click();
+        await page.locator('[data-lf-tab="results"]').click();
         await page.locator('[data-lf-action="results"]').click();
         await page.locator('#project-card-71 .pc-results-block-slot').waitFor();
         await page.locator('[data-lf-action="exit-detail"]').click();
         await page.locator('[data-lf-tab="overview"]').click();
         await page.locator('[data-lf-action="widgets"]').click();
         await page.locator('[data-lf-widget="pulse"]').uncheck();
-        await page.locator('[data-lf-widget="resources"]').uncheck();
+        await page.locator('[data-lf-widget="kpis"]').uncheck();
         assert(await page.locator('[data-lf-action="review-queue"]').isVisible());
         await page.locator('[data-lf-action="widgets"]').focus();
         await page.keyboard.press('Escape');

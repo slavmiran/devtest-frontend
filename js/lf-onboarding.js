@@ -289,8 +289,8 @@
         { key: 'coop_participant', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="participant"]', title: 'lfoG7T', body: 'lfoG7B' },
         { key: 'coop_audience', section: 'cooperation', kind: 'coach', sel: '[data-lf-group="audience"]', title: 'lfoG8T', body: 'lfoG8B' },
         { key: 'resources_flow', section: 'manage', kind: 'coach', sel: '[data-lf-action="contracts"], [data-lf-action="flow"]', title: 'lfoG9T', body: 'lfoG9B' },
-        { key: 'people_tasks', section: 'overview', kind: 'coach', sel: '[data-lf-tab="people"], [data-lf-tab="tasks"]', title: 'lfoG10T', body: 'lfoG10B' },
-        { key: 'analytics_research', section: 'overview', kind: 'coach', sel: '[data-lf-tab="analytics"], [data-lf-tab="intelligence"]', title: 'lfoG11T', body: 'lfoG11B' },
+        { key: 'people_results', section: 'overview', kind: 'coach', sel: '[data-lf-tab="people"], [data-lf-tab="results"]', title: 'lfoG10T', body: 'lfoG10B' },
+        { key: 'growth', section: 'overview', kind: 'coach', sel: '[data-lf-tab="growth"]', title: 'lfoG11T', body: 'lfoG11B' },
         { key: 'summary', section: 'overview', kind: 'summary', sel: null, title: 'lfoG12T', body: 'lfoG12B' }
     ];
 
