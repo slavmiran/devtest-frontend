@@ -857,6 +857,9 @@
         } else {
             _activeCoverageTab = 'overview';
         }
+        if (options && (options.scope === 'current' || options.scope === 'all')) {
+            _activeCoverageScope = options.scope;
+        }
 
         var modal = document.getElementById('project-coverage-modal');
         var body = document.getElementById('project-coverage-body');

@@ -44,7 +44,10 @@
         archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/>',
         book:'<path d="M3 4h7a2 2 0 0 1 2 2v15a3 3 0 0 0-3-2H3ZM21 4h-7a2 2 0 0 0-2 2v15a3 3 0 0 1 3-2h6Z"/>',
         bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
-        house:'<path d="M3 10.5 12 3l9 7.5M5 9.5V20h14V9.5M9.5 20v-6h5v6"/>'
+        house:'<path d="M3 10.5 12 3l9 7.5M5 9.5V20h14V9.5M9.5 20v-6h5v6"/>',
+        bug:'<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM9 4l1.5 2M15 4l-1.5 2M4 12h4m8 0h4M5 17l3-1m11 1-3-1M5 8l3 1m11-1-3 1"/>',
+        bulb:'<path d="M9 18h6m-5 3h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/>',
+        video:'<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/>'
     });
     const tabs = [
         ['overview', 'lfOverview', 'grid'],
@@ -119,15 +122,14 @@
                 '</section>';
         }
         if (tab === 'results') {
+            if (window.LFResults) return window.LFResults.render(project, icon, t, e, number);
             const qCount = Number(project.feedback_new_count || 0);
             return '<section class="lf-section"><h3>' + e(t('lfResults')) + '</h3>' +
                 '<div class="lf-panel"><div class="lf-panel-body">' +
                 row(t('resQueueTitle'), t('resQueueDesc'), 'inbox', 'review-queue', false, qCount > 0 ? number(qCount) : '', '', qCount > 0 ? 'warn' : '') +
                 row(t('resCoverageTitle'), t('resCoverageDesc'), 'camera', 'results') +
                 row(t('resScenariosTitle'), t('resScenariosDesc'), 'tasks', 'assignments') +
-                '</div></div>' +
-                '<p class="lf-note">' + e(t('resScopeNote')) + '</p>' +
-                '</section>';
+                '</div></div></section>';
         }
         if (tab === 'growth') {
             const histRow = hasPendingHist ? row(t('lfoHistoryEntry'), t('lfoHistoryEntryDesc'), 'clock', 'history-import') : '';
@@ -642,6 +644,10 @@
         if (action === 'back') back();
         else if (action === 'switch-project') { lfHaptic('light'); event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
+        else if (action?.startsWith('res-')) {
+            lfHaptic('select');
+            window.LFResults?.act(action, id, button, event);
+        }
         else if (action === 'mg-topic-bump') { lfHaptic('light'); window.LiveTopic?.openBump?.(id); }
         else if (action === 'si-summary-retry') { lfHaptic('light'); window.LiveSearchIntelligence?.ensureSummary?.(id, true); }
         else if (action?.startsWith('mg-')) {
@@ -875,6 +881,9 @@
         if (selected?.id === event.detail?.appId) schedule();
     });
     window.addEventListener('live-search:updated', event => {
+        if (selected?.id === event.detail?.appId) schedule();
+    });
+    window.addEventListener('live-results:updated', event => {
         if (selected?.id === event.detail?.appId) schedule();
     });
     async function verified(id) {

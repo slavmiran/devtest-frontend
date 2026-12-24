@@ -666,5 +666,66 @@ body.lfo-tour-active .lf-space { padding-bottom:360px; }
 .lf-future-body { padding:4px 14px 8px; border-top:1px solid var(--lf-line,var(--border-subtle)); }
 .lf-future-body .lf-row:last-child { border-bottom:0; }
 
+/* LF-RESULTS-01 Standalone Results Workspace */
+.lf-results-ws { display:grid; gap:14px; padding-top:12px; }
+.lf-res-scopes { display:inline-flex; gap:4px; padding:3px; background:var(--lf-surface,var(--bg-surface-1)); border:1px solid var(--border-subtle); border-radius:10px; justify-self:start; }
+.lf-res-scopes button { min-height:30px; padding:0 13px; border:0; border-radius:8px; background:transparent; color:var(--lf-muted,var(--text-secondary)); font:600 12.5px/16px Commissioner,sans-serif; cursor:pointer; transition:background-color .15s ease,color .15s ease; }
+.lf-res-scopes button[aria-selected=true] { background:var(--bg-surface-3); color:var(--text-primary); }
+.lf-res-state { padding:20px 14px; text-align:center; background:var(--lf-surface,var(--bg-surface-1)); border:1px solid var(--border-subtle); border-radius:14px; display:grid; gap:8px; justify-items:center; }
+.lf-res-pending { display:flex; align-items:center; gap:12px; width:100%; padding:14px 15px; border-radius:15px; border:1px solid rgba(139,170,198,.26); background:var(--lf-surface,var(--bg-surface-1)); color:var(--text-primary); text-align:left; cursor:pointer; }
+.lf-res-pending.has-items { background:var(--lf-selected,#253b53); border-color:rgba(139,170,198,.38); }
+.lf-res-pending > .lf-icon:first-child { width:22px; height:22px; color:var(--lf-accent-soft,#8BAAC6); flex:none; }
+.lf-res-pending > .lf-icon:last-child { width:16px; height:16px; color:var(--text-tertiary); flex:none; }
+.lf-res-pending-copy { flex:1; min-width:0; display:grid; gap:2px; }
+.lf-res-pending-copy strong { font:600 15px/19px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
+.lf-res-pending-copy small { font:400 12.5px/16px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); }
+.lf-res-pending-num { font-style:normal; font:600 22px/26px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); flex:none; }
+.lf-res-group { display:grid; gap:8px; }
+.lf-res-glabel { font:600 11px/14px Commissioner,sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--text-tertiary); padding-left:2px; }
+.lf-res-fb-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.lf-res-mini { display:grid; gap:4px; padding:12px 11px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--lf-surface,var(--bg-surface-1)); color:var(--text-primary); text-align:left; cursor:pointer; min-width:0; }
+.lf-res-mini-top { display:flex; align-items:center; justify-content:space-between; }
+.lf-res-mini-top .lf-icon { width:18px; height:18px; color:var(--lf-icon-muted,#929DAA); }
+.lf-res-mini-top.is-bug .lf-icon { color:#d69494; }
+.lf-res-mini-top.is-idea .lf-icon { color:var(--lf-warn,#C4A16E); }
+.lf-res-mini-top.is-imp .lf-icon { color:#b19cd9; }
+.lf-res-dot { width:7px; height:7px; border-radius:50%; background:var(--lf-warn,#C4A16E); flex:none; }
+.lf-res-mini strong { font:600 22px/26px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.lf-res-mini small { font:400 12px/15px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lf-res-card { display:grid; gap:12px; padding:14px 15px; border-radius:15px; border:1px solid var(--border-subtle); background:var(--lf-surface,var(--bg-surface-1)); color:var(--text-primary); text-align:left; width:100%; cursor:pointer; box-sizing:border-box; }
+.lf-res-reports { cursor:default; }
+.lf-res-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:0; border:0; background:transparent; color:var(--text-primary); cursor:pointer; text-align:left; }
+.lf-res-card-head > span:first-child { display:inline-flex; align-items:center; gap:9px; font:600 15px/19px "Wix Madefor Display",sans-serif; }
+.lf-res-card-head > span:first-child .lf-icon { width:18px; height:18px; color:var(--lf-accent-soft,#8BAAC6); flex:none; }
+.lf-res-card-head > .lf-icon, .lf-res-head-right .lf-icon { width:16px; height:16px; color:var(--text-tertiary); flex:none; }
+.lf-res-head-right { display:inline-flex; align-items:center; gap:6px; }
+.lf-res-head-right b { font:600 17px/20px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.lf-res-sc-stats { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:end; }
+.lf-res-sc-stats > div { display:grid; gap:2px; }
+.lf-res-sc-stats strong { font:600 22px/26px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.lf-res-sc-stats strong.is-big { font-size:30px; line-height:34px; }
+.lf-res-sc-stats strong.is-warn { color:var(--lf-warn,#C4A16E); }
+.lf-res-sc-stats small { font:400 12.5px/16px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); }
+.lf-res-rep-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lf-res-subcard { display:grid; gap:4px; padding:11px 12px; border-radius:12px; border:1px solid var(--border-subtle); background:var(--bg-surface-2); color:var(--text-primary); text-align:left; cursor:pointer; }
+.lf-res-subcard .lf-icon { width:16px; height:16px; color:var(--lf-icon-muted,#929DAA); }
+.lf-res-subcard strong { font:600 20px/24px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.lf-res-subcard small { font:400 12px/15px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); }
+.lf-res-cov-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lf-res-cov-tile { display:grid; gap:4px; padding:13px 14px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--lf-surface,var(--bg-surface-1)); color:var(--text-primary); text-align:left; cursor:pointer; }
+.lf-res-cov-top { display:flex; align-items:center; justify-content:space-between; }
+.lf-res-cov-top .lf-icon:first-child { width:18px; height:18px; color:var(--lf-accent-soft,#8BAAC6); }
+.lf-res-cov-top .lf-icon:last-child { width:14px; height:14px; color:var(--text-tertiary); }
+.lf-res-cov-tile strong { font:600 22px/26px "Wix Madefor Display",sans-serif; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+.lf-res-cov-tile small { font:400 12.5px/16px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); }
+.lf-res-archive { display:flex; align-items:center; gap:11px; width:100%; padding:13px 14px; border-radius:14px; border:1px solid var(--border-subtle); background:var(--lf-surface,var(--bg-surface-1)); color:var(--text-primary); text-align:left; cursor:pointer; }
+.lf-res-archive:disabled { opacity:.6; cursor:default; }
+.lf-res-archive > .lf-icon:first-child { width:19px; height:19px; color:var(--lf-icon-muted,#929DAA); flex:none; }
+.lf-res-archive > .lf-icon:last-child { width:16px; height:16px; color:var(--text-tertiary); flex:none; }
+.lf-res-archive-copy { flex:1; min-width:0; display:grid; gap:2px; }
+.lf-res-archive-copy strong { font:600 14px/18px Commissioner,sans-serif; color:var(--text-primary); }
+.lf-res-archive-copy small { font:400 12px/16px Commissioner,sans-serif; color:var(--lf-muted,var(--text-secondary)); }
+.lf-res-footnote { margin:0 2px; font-size:11.5px; }
+
 
 

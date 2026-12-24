@@ -49,6 +49,7 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
                 projects.push(live(72));
                 return route.fulfill({json:{status:'success',result:{app_id:72}}});
             }
+            if (p.endsWith('/live-results/summary')) return route.fulfill({json:{status:'success',summary:{pending:{total:2,in_scope:2,previous_period:0},feedback:{bugs:{total:1,pending:1},ideas:{total:1,pending:1},impressions:{total:0,pending:0},reviews_legacy:{total:0,pending:0}},scenarios:{accepted:0,pending:0,total:0},reports:{total:0,with_comments:0,with_video:0,first_text_proof_id:0,first_video_proof_id:0},coverage:{models_count:0,android_versions_count:0,countries_count:0,screenshots_count:0},archive:{has_closed_history:false,closed_reports_count:0,closed_feedback_count:0,closed_reviews_count:0},meta:{scope:'live',current_run:1,has_multiple_runs:false}}}});
             if (p.endsWith('/live-ownership')) return route.fulfill({json:{status:'success',result:{requests:pending?[{...preview,state:'admin_pending'}]:[]}}});
             if (p.startsWith('/api/')) return route.fulfill({json:{status:'success',items:[]}});
             const file = path.resolve(root,'.'+(p==='/'?'/index.html':decodeURIComponent(p)));
@@ -140,9 +141,7 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
             await page.locator('[data-lf-action="exit-detail"]').click();
         }
         await page.locator('[data-lf-tab="results"]').click();
-        await page.locator('[data-lf-action="results"]').click();
-        await page.locator('#project-card-71 .pc-results-block-slot').waitFor();
-        await page.locator('[data-lf-action="exit-detail"]').click();
+        await page.locator('.lf-results-ws .lf-res-pending').waitFor();
         await page.locator('[data-lf-tab="overview"]').click();
         await page.locator('[data-lf-action="widgets"]').click();
         await page.locator('[data-lf-widget="pulse"]').uncheck();
