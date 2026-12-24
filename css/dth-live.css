@@ -475,13 +475,62 @@
     font-size: 12px;
     line-height: 16px;
 }
-#lf-project-space.dth-live .lf-results-ws .dth-row {
+#lf-project-space.dth-live .lf-results-ws .dth-row,
+#lf-project-space.dth-live .lf-growth-ws .dth-row,
+#lf-project-space.dth-live .lf-growth-ws button.dth-card {
     width: 100%;
     border: 0;
     background: transparent;
     color: inherit;
     cursor: pointer;
     text-align: left;
+}
+#lf-project-space.dth-live .lf-growth-ws button.dth-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: var(--dth-surface);
+    border: 1px solid var(--dth-outline-subtle);
+}
+#lf-project-space.dth-live .dth-kicker {
+    margin: 0;
+    color: var(--dth-text-secondary);
+    font: 600 13px/18px Commissioner, sans-serif;
+}
+#lf-project-space.dth-live .dth-source-bar {
+    display: flex;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--dth-surface-recessed);
+}
+#lf-project-space.dth-live .dth-source-bar i { display: block; min-width: 0; }
+#lf-project-space.dth-live .dth-source-bar .is-link { background: var(--dth-primary); }
+#lf-project-space.dth-live .dth-source-bar .is-web { background: var(--dth-text-secondary); }
+#lf-project-space.dth-live .dth-source-bar .is-key { background: var(--dth-success); }
+#lf-project-space.dth-live .dth-source-bar .is-unknown { background: var(--dth-outline); }
+#lf-project-space.dth-live .dth-factor { display: grid; gap: 4px; padding-top: 8px; }
+#lf-project-space.dth-live .dth-cohorts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+#lf-project-space.dth-live .dth-cohort {
+    display: grid;
+    gap: 4px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--dth-surface-recessed);
+}
+#lf-project-space.dth-live .lf-growth-ws .dth-row span {
+    display: grid;
+    gap: 2px;
+}
+#lf-project-space.dth-live .lf-growth-ws .lm-thermal,
+#lf-project-space.dth-live .lf-growth-ws .lm-equalizer {
+    margin-top: 8px;
 }
 #lf-project-space.dth-live .lf-results-ws .dth-rel {
     width: 100%;

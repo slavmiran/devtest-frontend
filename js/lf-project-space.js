@@ -133,22 +133,10 @@
                 '</div></div></section>';
         }
         if (tab === 'growth') {
+            if (window.LFGrowth) return window.LFGrowth.render(project);
             const histRow = hasPendingHist ? row(t('lfoHistoryEntry'), t('lfoHistoryEntryDesc'), 'clock', 'history-import') : '';
-            const analyticsPanel = '<section class="lf-panel"><div class="lf-mg-ghead"><span>' + e(t('grAnalyticsGroup')) + '</span></div><div class="lf-panel-body">' +
-                histRow +
-                row(t('lf_pulse'), t('lf_pulse_desc'), 'activity', 'pulse') +
-                row(t('lf_search'), t('lf_search_desc'), 'search', 'search') +
-                row(t('lf_feedback'), t('lf_feedback_desc'), 'message', 'feedback') +
-                row(t('lf_passport'), t('lf_passport_desc'), 'phone', 'passport') +
-                '</div></section>';
-            const researchPanel = '<section class="lf-panel"><div class="lf-mg-ghead"><span>' + e(t('grResearchGroup')) + '</span></div><div class="lf-panel-body">' +
-                row(t('grSearchWsTitle'), t('grSearchWsDesc'), 'spark', 'search') +
-                '</div></section>';
-            const futurePanel = '<details class="lf-mg-details lf-future-group"><summary><span>' + e(t('grFutureGroup')) + '</span>' + icon('down') + '</summary>' +
-                '<div class="lf-future-body"><p class="lf-note">' + e(t('grFutureNote')) + '</p>' +
-                futureGrowth.map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, true)).join('') +
-                '</div></details>';
-            return '<section class="lf-section"><h3>' + e(t('lfGrowth')) + '</h3>' + analyticsPanel + researchPanel + futurePanel + '</section>';
+            return '<section class="lf-section"><h3>' + e(t('lfGrowth')) + '</h3>' + histRow +
+                row(t('lf_pulse'), t('lf_pulse_desc'), 'activity', 'pulse') + '</section>';
         }
         return '<section class="lf-section"><h3>' + e(t(tabs.find(item => item[0] === tab)?.[1] || 'lfOverview')) + '</h3>' +
             (menus[tab] || []).map(([key, glyph]) => row(t('lf_' + key), t('lf_' + key + '_desc'), glyph, key, future.has(key))).join('') +
@@ -427,7 +415,7 @@
             e(visibility.label) + '" title="' + e(visibility.label) + '">' +
             icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</button>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
-        const nested = !!(selected.settings || selected.legacy || selected.welcome || window.LFParticipants?.hasDetail(selected.id) || window.LFResults?.hasNested(selected.id));
+        const nested = !!(selected.settings || selected.legacy || selected.welcome || window.LFParticipants?.hasDetail(selected.id) || window.LFResults?.hasNested(selected.id) || window.LFGrowth?.hasNested(selected.id));
         return '<header class="lf-project-head">' + (nested ? '<button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button>' : '') + '<span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
             (projects.length > 1 ? '<button type="button" class="lf-picker" data-lf-action="switch-project" aria-haspopup="dialog"><span>' + e(nameOf(project)) + '</span>' + icon('down') + '</button>' :
@@ -556,6 +544,12 @@
             window.scrollTo(0, y);
             return true;
         }
+        if (selected && window.LFGrowth?.hasNested(selected.id)) {
+            const y = window.LFGrowth.closeNested(selected.id) || 0;
+            paint();
+            window.scrollTo(0, y);
+            return true;
+        }
         if (selected?.settings) {
             window.closeAllSettingsDrawers?.();
             const returnTo = selected.settingsReturn;
@@ -675,6 +669,7 @@
             if (selected.tab === 'people') selected.peopleSnap = window.LFParticipants?.snapshot(selected.id);
             window.LFParticipants?.closeDetail(selected.id);
             if (selected.tab === 'results') window.LFResults?.closeNested(selected.id);
+            if (selected.tab === 'growth') window.LFGrowth?.closeNested(selected.id);
             selected.tab = button.dataset.lfTab;
             selected.management = '';
             selected.legacy = '';
@@ -705,6 +700,11 @@
         else if (action?.startsWith('res-')) {
             lfHaptic('select');
             window.LFResults?.act(action, id, button, event);
+            paint();
+        }
+        else if (action?.startsWith('gr-')) {
+            lfHaptic('select');
+            window.LFGrowth?.act(action, id);
             paint();
         }
         else if (action === 'mg-topic-bump') { lfHaptic('light'); window.LiveTopic?.openBump?.(id); }
@@ -788,7 +788,13 @@
             const target = cardOf(id)?.querySelector('[data-pc-ping-drawer] .pc-quick-tile__toggle');
             target?.click();
         }
-        else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
+        else if (action === 'pulse') {
+            selected.tab = 'growth';
+            selected.management = '';
+            selected.legacy = '';
+            window.LFGrowth?.openView(id, 'pulse');
+            paint();
+        }
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);
         else if (action === 'feedback') window.openProjectResultsFeedback?.(id);
         else if (action === 'review-queue') { selected.tab = 'results'; selected.management = ''; selected.legacy = ''; window.LFResults?.openQueue(id); paint(); }
@@ -968,6 +974,9 @@
         if (selected?.id === event.detail?.appId) schedule();
     });
     window.addEventListener('live-results:updated', event => {
+        if (selected?.id === event.detail?.appId) schedule();
+    });
+    window.addEventListener('live-growth:updated', event => {
         if (selected?.id === event.detail?.appId) schedule();
     });
     async function verified(id) {
