@@ -43,7 +43,8 @@
         target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
         archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v13h14V8M9 12h6"/>',
         book:'<path d="M3 4h7a2 2 0 0 1 2 2v15a3 3 0 0 0-3-2H3ZM21 4h-7a2 2 0 0 0-2 2v15a3 3 0 0 1 3-2h6Z"/>',
-        bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>'
+        bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+        house:'<path d="M3 10.5 12 3l9 7.5M5 9.5V20h14V9.5M9.5 20v-6h5v6"/>'
     });
     const tabs = [
         ['overview', 'lfOverview', 'grid'],
@@ -265,19 +266,91 @@
         const mutualOn = !!(mainRoute && mainRoute.status === 'active');
         const contractsOn = !!(mainRoute && mainRoute.contracts_enabled);
         const avgRet = project.live_metrics?.retention?.avg_retention_days ?? project.live_metrics?.avg_retention_days;
-        const topic = window.LiveTopic?.ensureSummary ? window.LiveTopic.ensureSummary(selected.id) : {loaded:false,loading:false,error:null,published:false,coolLeft:0};
-        const topicMeta = (() => {
-            if (topic.loading) return t('ovTopicLoading');
-            if (topic.error) return t('ovTopicError');
-            if (!topic.published) return t('ovTopicNone');
-            if (topic.updatedAt) {
-                const mins = Math.max(0, Math.floor((Date.now() - Date.parse(topic.updatedAt)) / 60000));
-                const when = mins < 60 ? (mins + (window.lang === 'en' ? 'm' : ' мин')) : Math.floor(mins / 60) + (window.lang === 'en' ? 'h' : ' ч');
-                return t('ovTopicUpdated', {when});
+        const relTime = iso => {
+            if (!iso) return '';
+            const ms = Date.parse(iso);
+            if (!Number.isFinite(ms)) return '';
+            const mins = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+            if (mins < 1) return window.lang === 'en' ? 'just now' : 'только что';
+            if (mins < 60) return mins + (window.lang === 'en' ? 'm ago' : ' мин назад');
+            const hrs = Math.floor(mins / 60);
+            if (hrs < 48) return hrs + (window.lang === 'en' ? 'h ago' : ' ч назад');
+            return Math.floor(hrs / 24) + (window.lang === 'en' ? 'd ago' : ' дн назад');
+        };
+        const renderTopicWidget = () => {
+            const topic = window.LiveTopic?.ensureSummary ? window.LiveTopic.ensureSummary(selected.id) : {loaded:false,loading:false,error:null,published:false,coolLeft:0,bumpPrice:100};
+            const head = '<button type="button" class="lf-ov-whead" data-lf-action="mg-topic"><span>' + icon('send') + '<strong>' + e(t('ovTopicTitle')) + '</strong></span>' + icon('chev') + '</button>';
+            if (topic.loading) return '<section class="lf-ov-card lf-ov-topic-v2">' + head + '<p class="lf-note">' + e(t('ovTopicLoading')) + '</p></section>';
+            if (topic.error) return '<section class="lf-ov-card lf-ov-topic-v2">' + head + '<p class="lf-note">' + e(t('ovTopicError')) + '</p></section>';
+            if (!topic.published) {
+                return '<section class="lf-ov-card lf-ov-topic-v2">' + head +
+                    '<div class="lf-ov-topic-empty"><small>' + e(t('ovTopicNone')) + '</small>' +
+                    '<button type="button" class="lf-ov-topic-btn" data-lf-action="mg-topic">' + e(t('ovTopicPublish')) + '</button></div></section>';
             }
-            return t('ovTopicPublished');
-        })();
-        const topicBtnLabel = !topic.published ? t('ovTopicSetup') : (topic.coolLeft > 0 ? t('ovTopicCooldown', {min:Math.ceil(topic.coolLeft/60)}) : t('ovTopicBump'));
+            const refAt = topic.lastBumpAt && topic.updatedAt
+                ? (Date.parse(topic.lastBumpAt) >= Date.parse(topic.updatedAt) ? {key:'ovTopicBumped', at:topic.lastBumpAt} : {key:'ovTopicUpdated', at:topic.updatedAt})
+                : (topic.lastBumpAt ? {key:'ovTopicBumped', at:topic.lastBumpAt} : (topic.updatedAt ? {key:'ovTopicUpdated', at:topic.updatedAt} : null));
+            const foot = refAt ? '<small class="lf-ov-caption">' + e(t(refAt.key, {when: relTime(refAt.at)})) + '</small>' : '';
+            const price = number(topic.bumpPrice || 100) + ' $BUST';
+            const disabled = topic.coolLeft > 0 || !topic.isPublic;
+            const bumpBtn = '<button type="button" class="lf-ov-bump-btn" data-lf-action="mg-topic-bump"' + (disabled ? ' disabled' : '') + '>' +
+                '<strong>' + e(topic.coolLeft > 0 ? t('ovTopicCooldown', {min:Math.ceil(topic.coolLeft/60)}) : ('↑ ' + t('ovTopicBumpShort'))) + '</strong>' +
+                '<small>' + e(price) + '</small></button>';
+            if (topic.positionAvailable && topic.position != null && topic.totalActive != null) {
+                const pct = topic.totalActive > 1 ? Math.max(8, Math.min(100, Math.round(((topic.totalActive - topic.position) / (topic.totalActive - 1)) * 100))) : 100;
+                return '<section class="lf-ov-card lf-ov-topic-v2">' + head +
+                    '<div class="lf-ov-topic-main"><div class="lf-ov-topic-rank"><small>' + e(t('ovTopicRankLabel')) + '</small>' +
+                    '<div class="lf-ov-rank-num"><strong>#' + e(number(topic.position)) + '</strong><span>' + e(t('ovTopicOfTotal', {n:number(topic.totalActive)})) + '</span></div></div>' +
+                    bumpBtn + '</div>' +
+                    '<div class="lf-ov-topic-bar"><i style="width:' + pct + '%"></i></div>' +
+                    foot + '</section>';
+            }
+            const reasonKey = topic.positionReason === 'not_public' ? 'ovTopicNotPublic' : 'ovTopicRankUnavailable';
+            return '<section class="lf-ov-card lf-ov-topic-v2">' + head +
+                '<div class="lf-ov-topic-main"><div class="lf-ov-topic-rank"><small>' + e(t(reasonKey)) + '</small>' +
+                '<strong>' + e(t('ovTopicPublished')) + '</strong></div>' + bumpBtn + '</div>' + foot + '</section>';
+        };
+        const renderSearchWidget = () => {
+            const st = window.LiveSearchIntelligence?.ensureSummary ? window.LiveSearchIntelligence.ensureSummary(selected.id) : {loaded:false,loading:false,error:null,unavailable:true,data:null};
+            const head = '<button type="button" class="lf-ov-whead" data-lf-action="search"><span>' + icon('search') + '<strong>' + e(t('ovSearchTitle')) + '</strong></span>' + icon('chev') + '</button>';
+            if (st.loading) return '<section class="lf-ov-card lf-ov-search-v2">' + head + '<p class="lf-note">' + e(t('ovSearchLoading')) + '</p></section>';
+            if (st.error) return '<section class="lf-ov-card lf-ov-search-v2">' + head + '<div class="lf-ov-search-err"><small>' + e(t('ovSearchError')) + '</small><button type="button" class="lf-link" data-lf-action="si-summary-retry">' + e(t('ovSearchRetry')) + '</button></div></section>';
+            const d = st.data;
+            if (!d || d.unavailable || (!d.tracked_count && (!d.items || !d.items.length))) {
+                return '<section class="lf-ov-card lf-ov-search-v2">' + head + '<p class="lf-note">' + e(t('lfNoMeasurements')) + '</p>' +
+                    '<div class="lf-ov-search-foot"><span></span><button type="button" class="lf-link" data-lf-action="search">' + e(t('ovSearchMore')) + '</button></div></section>';
+            }
+            const topLabel = d.recent_only ? t('ovSearchRecentCount') : t('ovSearchTrackedCount');
+            const topNum = d.recent_only ? number(d.measured_count || d.items.length) : number(d.tracked_count);
+            const rowsHtml = (d.items || []).slice(0, 3).map(item => {
+                const localeText = [item.country, item.language ? item.language.toUpperCase() : ''].filter(Boolean).join(' · ');
+                const sbPill = item.source_mode === 'sandbox' ? '<em class="lf-si-pill">Sandbox</em>' : '';
+                let rightHtml;
+                if (item.position != null) {
+                    const ch = item.change;
+                    const delta = ch != null && ch !== 0
+                        ? '<em class="lf-si-delta ' + (ch > 0 ? 'is-up' : 'is-down') + '">' + (ch > 0 ? '+' + ch : '−' + Math.abs(ch)) + '</em>'
+                        : '';
+                    rightHtml = '<span class="lf-si-pos"><strong>#' + e(number(item.position)) + '</strong>' + delta + '</span>';
+                } else if (item.quality === 'partial') {
+                    rightHtml = '<span class="lf-si-state is-warn">' + e(t('ovSearchPartial')) + '</span>';
+                } else if (item.quality === 'empty') {
+                    rightHtml = '<span class="lf-si-state">' + e(t('ovSearchEmptySerp')) + '</span>';
+                } else if (!item.measured_at) {
+                    rightHtml = '<span class="lf-si-state">' + e(t('ovSearchUnmeasured')) + '</span>';
+                } else {
+                    rightHtml = '<span class="lf-si-state">' + e(t('ovSearchNotFound')) + '</span>';
+                }
+                return '<div class="lf-si-row"><div class="lf-si-copy"><strong>' + e(item.query) + '</strong>' +
+                    '<small>' + e(localeText || '—') + sbPill + '</small></div>' + rightHtml + '</div>';
+            }).join('');
+            const footLeft = d.last_measured_at ? t('ovSearchLastMeasure', {when: relTime(d.last_measured_at)}) : '';
+            return '<section class="lf-ov-card lf-ov-search-v2">' + head +
+                '<div class="lf-ov-search-stats"><div><small>' + e(topLabel) + '</small><strong>' + topNum + '</strong></div>' +
+                '<div><small>' + e(t('ovSearchObservedCount')) + '</small><strong>' + number(d.observed_count || 0) + '</strong></div></div>' +
+                '<div class="lf-si-list">' + rowsHtml + '</div>' +
+                '<div class="lf-ov-search-foot"><small>' + e(footLeft) + '</small><button type="button" class="lf-link" data-lf-action="search">' + e(t('ovSearchMore')) + '</button></div></section>';
+        };
 
         const blocks = {
             attention: () => {
@@ -298,9 +371,8 @@
                 '<button type="button" class="lf-ov-mini" data-lf-action="pulse"><small>' + e(t('ovAvgRetention')) + '</small><strong>' + (avgRet == null ? '—' : e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits:1}).format(Number(avgRet)))) + '</strong><small>' + e(t('mgDays')) + '</small></button>' +
                 '<button type="button" class="lf-ov-mini" data-lf-action="open-contracts"><small>' + e(t('lfPool')) + '</small><strong>' + number(pool) + '</strong><small>BUST</small></button>' +
                 '</section>',
-            topic: () => '<section class="lf-ov-card lf-ov-topic"><div class="lf-ov-topic-copy"><span class="lf-ov-topic-head">' + icon('send') + '<strong>' + e(t('ovTopicTitle')) + '</strong></span><small>' + e(topicMeta) + '</small></div>' +
-                '<button type="button" class="lf-ov-topic-btn" data-lf-action="mg-topic">' + e(topicBtnLabel) + '</button></section>',
-            search: () => '<section class="lf-ov-card lf-ov-search">' + row(t('lf_search'),t('lfNoMeasurements'),'search','search') + '</section>'
+            topic: () => renderTopicWidget(),
+            search: () => renderSearchWidget()
         };
         return first + '<div class="lf-between lf-overview-title"><h3>' + e(t('lfMyOverview')) +
             '</h3><button type="button" class="lf-link" data-lf-action="widgets" aria-expanded="' + !!selected.editing + '">' +
@@ -342,13 +414,19 @@
     function projectNav(project) {
         const metrics = project.live_metrics || {};
         const score = project.live_market_score?.market_score ?? metrics.market?.market_score;
+        const ovTab = tabs[0];
+        const restTabs = tabs.slice(1);
         return '<div class="lf-kpis"><div><small>MarketScore</small><strong>' + number(score) +
             '</strong></div><div><small>Health Index</small><strong>' + number(metrics.health_score) +
             (metrics.health_score == null ? '' : '<small>/100</small>') + '</strong></div><div><small>' + e(t('lfPeople')) +
             '</small><strong>' + number(metrics.active_users) + '</strong></div></div>' +
-            '<nav class="lf-project-nav" aria-label="LIVE">' + tabs.map(([tab, label, glyph]) =>
+            '<nav class="lf-project-nav" aria-label="LIVE">' +
+            '<div class="lf-nav-head"><span class="lf-nav-label">' + e(t('lfWorkspaceLabel')) + '</span>' +
+            '<button type="button" class="lf-home-pill" data-lf-tab="' + ovTab[0] + '" aria-pressed="' + (selected.tab === ovTab[0]) + '">' +
+            icon('house') + '<span>' + e(t(ovTab[1])) + '</span></button></div>' +
+            '<div class="lf-nav-grid">' + restTabs.map(([tab, label, glyph]) =>
                 '<button type="button" data-lf-tab="' + tab + '" aria-pressed="' + (selected.tab === tab) + '">' +
-                icon(glyph) + e(label === 'Intelligence' ? label : t(label)) + '</button>').join('') + '</nav>';
+                icon(glyph) + '<span>' + e(t(label)) + '</span></button>').join('') + '</div></nav>';
     }
     function paint() {
         paintFrame = 0;
@@ -564,6 +642,8 @@
         if (action === 'back') back();
         else if (action === 'switch-project') { lfHaptic('light'); event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
+        else if (action === 'mg-topic-bump') { lfHaptic('light'); window.LiveTopic?.openBump?.(id); }
+        else if (action === 'si-summary-retry') { lfHaptic('light'); window.LiveSearchIntelligence?.ensureSummary?.(id, true); }
         else if (action?.startsWith('mg-')) {
             if (action === 'mg-preview-market' || action === 'mg-preview-activity') { lfHaptic('select'); selected._lfAnimDir = 'fade'; }
             else if (action === 'mg-route-status') lfHaptic('select');
@@ -792,6 +872,9 @@
         if (selected?.id === event.detail.appId) schedule();
     });
     window.addEventListener('live-topic:updated', event => {
+        if (selected?.id === event.detail?.appId) schedule();
+    });
+    window.addEventListener('live-search:updated', event => {
         if (selected?.id === event.detail?.appId) schedule();
     });
     async function verified(id) {

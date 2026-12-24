@@ -478,6 +478,7 @@
                     if (si.research) delete si.research[JSON.stringify([locale(si).country, locale(si).language, query])];
                 }
                 si.watchQuery = '';
+                invalidateSummary(s.draft.appId);
                 readResearch(s, redraw);
                 if (mode === 'rank' && si.rank?.query) readResearch(s, redraw, si.rank.query);
             } catch (error) {
@@ -502,6 +503,7 @@
                     mode: si.workspace.mode, target_package: target || null, depth: depth || 30, priority: priority || 1});
                 if (group.query === query && group.target === target && locale(si).country === country &&
                         locale(si).language === language && group.depth === depth && group.priority === priority) group.job = outcome;
+                invalidateSummary(s.draft.appId);
                 ensure(s, redraw, true);
                 if (mode === 'rank' && query) readResearch(s, redraw, query);
             } else if (group) {
@@ -536,6 +538,73 @@
         si.rank.job = null;
     }
 
+    const summaryCache = new Map();
+    const summaryAt = new Map();
+    const summaryErr = new Map();
+    const summaryInflight = new Set();
+    const SUMMARY_TTL_MS = 60000;
+
+    function notifySummary(appId) {
+        try { window.dispatchEvent(new CustomEvent('live-search:updated', {detail: {appId: Number(appId)}})); } catch (_) {}
+    }
+
+    function invalidateSummary(appId) {
+        const id = Number(appId);
+        summaryCache.delete(id);
+        summaryAt.delete(id);
+        summaryErr.delete(id);
+    }
+
+    function loadSummary(appId, force = false) {
+        const id = Number(appId);
+        const auth = window.Telegram?.WebApp?.initData || '';
+        if (!id || !auth || summaryInflight.has(id)) return;
+        if (!force && summaryCache.has(id) && (Date.now() - (summaryAt.get(id) || 0) < SUMMARY_TTL_MS)) return;
+        summaryInflight.add(id);
+        summaryErr.delete(id);
+        const endpoint = String(window.API_BASE || '/api').replace(/\/$/, '') +
+            '/apps/' + id + '/search-intelligence/summary';
+        fetch(endpoint, {
+            method: 'POST', cache: 'no-store',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({init_data: auth}),
+            signal: AbortSignal.timeout(20000),
+        }).then(async response => {
+            if (response.status === 404) {
+                summaryCache.set(id, {unavailable: true, tracked_count: 0, observed_count: 0, measured_count: 0, recent_only: false, last_measured_at: null, items: []});
+                summaryAt.set(id, Date.now());
+                return;
+            }
+            const data = await response.json();
+            if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'unavailable');
+            summaryCache.set(id, data);
+            summaryAt.set(id, Date.now());
+        }).catch(err => {
+            summaryErr.set(id, (err && err.message) || 'unavailable');
+        }).finally(() => {
+            summaryInflight.delete(id);
+            notifySummary(id);
+        });
+    }
+
+    function summaryState(appId) {
+        const id = Number(appId);
+        const data = summaryCache.get(id) || null;
+        return {
+            loaded: summaryCache.has(id),
+            loading: summaryInflight.has(id) && !data,
+            error: summaryErr.get(id) || null,
+            unavailable: !!(data && data.unavailable),
+            data,
+        };
+    }
+
+    function ensureSummary(appId, force = false) {
+        loadSummary(appId, force);
+        return summaryState(appId);
+    }
+
     window.LiveSearchIntelligence = {ensure, playData, measureView, setInput, setFile, act, seed, label,
-        readResearch, researchState, marketControls, watchButton, state, locale, t, esc, note, button, stamp, waiting, marketName, absence};
+        readResearch, researchState, marketControls, watchButton, state, locale, t, esc, note, button, stamp, waiting, marketName, absence,
+        ensureSummary, summaryState, invalidateSummary};
 })();
