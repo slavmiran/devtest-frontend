@@ -409,5 +409,14 @@
 
     window.addEventListener('live-participants:updated', () => window.LFProjectSpace?.paint?.());
 
-    window.LFParticipants = {render, act, search, snapshot, restore, closeDetail, hasDetail, loadTesters, stateOf};
+    function focusTester(appId, testerId) {
+        const st = stateOf(appId);
+        const project = (window.myProjects || []).find(p => Number(p.id || p.app_id) === Number(appId));
+        const match = (project?.testers || []).find(tester => Number(tester.tester_id) === Number(testerId) && isActive(tester));
+        if (match) {
+            st.detail = Number(match.progress_id);
+            st.view = 'active';
+        }
+    }
+    window.LFParticipants = {render, act, search, snapshot, restore, closeDetail, hasDetail, loadTesters, stateOf, focusTester};
 })();

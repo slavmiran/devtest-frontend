@@ -475,6 +475,19 @@
     font-size: 12px;
     line-height: 16px;
 }
+#lf-project-space.dth-live .lf-results-ws .dth-row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+#lf-project-space.dth-live .lf-results-ws .dth-rel {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+}
 #lf-project-space.dth-live .dth-queue-item,
 #lf-project-space.dth-live .dth-history-item {
     display: grid;

@@ -94,8 +94,9 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
         await page.locator('.lf-graph').waitFor();
         await shot('06-active');
         await page.locator('[data-lf-action="review-queue"]').click();
-        await page.locator('#project-feedback-modal.active').waitFor();
-        await page.evaluate(() => handleAppBack({source:'telegram'}));
+        await page.locator('[data-lf-tab="results"][aria-pressed="true"]').waitFor();
+        await page.locator('.lf-results-ws').waitFor();
+        await page.locator('[data-lf-tab="overview"]').click();
         await page.locator('[data-lf-tab="manage"]').click();
         await shot('07-manage');
         assert.equal(await page.locator('[data-lf-tab]').count(), 5);
@@ -141,7 +142,7 @@ const closed = {app_id:73, name:'Photo Studio', phase:'testing', status:'active'
             await page.locator('[data-lf-action="exit-detail"]').click();
         }
         await page.locator('[data-lf-tab="results"]').click();
-        await page.locator('.lf-results-ws .lf-res-pending').waitFor();
+        await page.locator('.lf-results-ws').waitFor();
         await page.locator('[data-lf-tab="overview"]').click();
         await page.locator('[data-lf-action="widgets"]').click();
         await page.locator('[data-lf-widget="pulse"]').uncheck();

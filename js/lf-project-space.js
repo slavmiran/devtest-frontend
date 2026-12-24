@@ -408,6 +408,11 @@
                 clearTimeout(shell._lfSearchTimer);
                 shell._lfSearchTimer = setTimeout(schedule, 80);
             }
+            if (event.target.matches('[data-lf-results-search]') && selected) {
+                window.LFResults?.search(selected.id, event.target.value);
+                clearTimeout(shell._lfSearchTimer);
+                shell._lfSearchTimer = setTimeout(schedule, 80);
+            }
         });
         shell.addEventListener('keydown', event => {
             if (event.key === 'Escape' && !event.defaultPrevented && back()) event.preventDefault();
@@ -422,7 +427,7 @@
             e(visibility.label) + '" title="' + e(visibility.label) + '">' +
             icon(visibility.mode === 'public' ? 'eye' : visibility.mode === 'isolated' ? 'lock' : 'eyeOff') + '</button>' : '';
         const tone = ['active','warning','paused'].includes(status?.tone) ? ' is-' + status.tone : '';
-        const nested = !!(selected.settings || selected.legacy || selected.welcome || window.LFParticipants?.hasDetail(selected.id));
+        const nested = !!(selected.settings || selected.legacy || selected.welcome || window.LFParticipants?.hasDetail(selected.id) || window.LFResults?.hasNested(selected.id));
         return '<header class="lf-project-head">' + (nested ? '<button class="lf-icon-button" type="button" data-lf-action="back" aria-label="' + e(t('lfBack')) + '">' +
             icon('back') + '</button>' : '') + '<span class="lf-project-avatar">' + avatar(project) + indicator + '</span><div class="lf-title">' +
             (projects.length > 1 ? '<button type="button" class="lf-picker" data-lf-action="switch-project" aria-haspopup="dialog"><span>' + e(nameOf(project)) + '</span>' + icon('down') + '</button>' :
@@ -545,6 +550,12 @@
             window.scrollTo(0, y);
             return true;
         }
+        if (selected && window.LFResults?.hasNested(selected.id)) {
+            const y = window.LFResults.closeNested(selected.id) || 0;
+            paint();
+            window.scrollTo(0, y);
+            return true;
+        }
         if (selected?.settings) {
             window.closeAllSettingsDrawers?.();
             const returnTo = selected.settingsReturn;
@@ -663,6 +674,7 @@
             lfHaptic('select');
             if (selected.tab === 'people') selected.peopleSnap = window.LFParticipants?.snapshot(selected.id);
             window.LFParticipants?.closeDetail(selected.id);
+            if (selected.tab === 'results') window.LFResults?.closeNested(selected.id);
             selected.tab = button.dataset.lfTab;
             selected.management = '';
             selected.legacy = '';
@@ -689,9 +701,11 @@
         }
         else if (action === 'switch-project') { lfHaptic('light'); event.preventDefault(); event.stopPropagation(); setTimeout(openProjectPicker, 0); }
         else if (action === 'visibility') window.openVisibilityModeModal?.(id, event);
+        else if (action === 'open-people') { selected.tab = 'people'; selected.management = ''; selected.legacy = ''; paint(); }
         else if (action?.startsWith('res-')) {
             lfHaptic('select');
             window.LFResults?.act(action, id, button, event);
+            paint();
         }
         else if (action === 'mg-topic-bump') { lfHaptic('light'); window.LiveTopic?.openBump?.(id); }
         else if (action === 'si-summary-retry') { lfHaptic('light'); window.LiveSearchIntelligence?.ensureSummary?.(id, true); }
@@ -777,7 +791,7 @@
         else if (action === 'pulse') window.LiveMetricsAnalytics?.open(id);
         else if (action === 'passport') window.openPlayStorePassport?.(id, event);
         else if (action === 'feedback') window.openProjectResultsFeedback?.(id);
-        else if (action === 'review-queue') window.openProjectFeedback?.(id, false, {preferUnprocessed:true});
+        else if (action === 'review-queue') { selected.tab = 'results'; selected.management = ''; selected.legacy = ''; window.LFResults?.openQueue(id); paint(); }
         else if (['partners','contractors','history'].includes(action)) detail('team', action);
         else if (action === 'results') detail('results', action);
         else if (action === 'assignments') detail('campaigns', action);
