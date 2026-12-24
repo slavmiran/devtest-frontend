@@ -65,7 +65,7 @@ const live = (id, extra = {}) => Object.assign({
         });
         const shot = async name => {
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: false});
+            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: process.env.LF_TEST_FULL === '1'});
         };
         await page.goto(origin);
         await page.waitForFunction(() => window.currentUser?.username === 'test_user');
@@ -85,15 +85,20 @@ const live = (id, extra = {}) => Object.assign({
         assert.equal(await page.locator('#tab-projects.lf-legacy').count(), 0);
         assert(await page.locator('.dth-rel').count() >= 3);
         await shot(language + '-' + width + '-people');
+        assert.equal(await page.locator('[data-lf-action="pa-format-contract"]').count(), 0);
+        await page.locator('[data-lf-action="pa-filter-toggle"]').click();
         await page.locator('[data-lf-action="pa-format-contract"]').click();
         assert.equal(await page.locator('.dth-rel').count(), 1);
         await page.locator('[data-lf-action="pa-format-all"]').click();
+        await page.locator('[data-lf-action="pa-search-toggle"]').click();
         await page.locator('[data-lf-people-search]').fill('alex');
         await page.waitForFunction(() => document.querySelectorAll('.dth-rel').length === 2);
         await page.locator('[data-lf-people-search]').fill('');
         await page.waitForFunction(() => document.querySelectorAll('.dth-rel').length >= 3);
         await page.locator('[data-lf-action="pa-open-102"]').click();
         await page.locator('.dth-detail').waitFor();
+        assert.equal(await page.locator('[data-lf-tab]').count(), 0);
+        assert.match(await page.locator('.dth-context .dth-back').innerText(), language === 'en' ? /Participants/ : /Участники/);
         await shot(language + '-' + width + '-contract');
         await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('.lf-people-ws').waitFor();

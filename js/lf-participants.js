@@ -170,6 +170,15 @@
         return t(kind === 'bridge' ? 'dthFmtBridgeShort' : kind === 'contract' ? 'mgContractsFormat' : 'mgMutualFormat');
     }
 
+    function icon(name) { return window.LFProjectSpace?.icon ? window.LFProjectSpace.icon(name) : ''; }
+    function note(text) { return '<p class="dth-note">' + e(text) + '</p>'; }
+
+    function when(value) {
+        const date = value ? new Date(value) : null;
+        if (!date || Number.isNaN(date.getTime())) return value || '';
+        return new Intl.DateTimeFormat(window.lang === 'en' ? 'en' : 'ru', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(date);
+    }
+
     function card(project, row) {
         const tester = row.tester;
         const st = stateOf(project.id);
@@ -184,51 +193,58 @@
         return '<article class="dth-rel" data-progress="' + pid + '">' +
             '<button type="button" class="dth-rel-head" data-lf-action="pa-expand-' + pid + '" aria-expanded="' + open + '">' +
             '<div><div class="dth-rel-name notranslate">' + e(nameOf(tester)) +
-            (rel != null ? ' · ' + rel + '%' : '') + '</div>' +
+            (rel != null ? '<span class="dth-rel-rel">' + rel + '%</span>' : '') + '</div>' +
             '<div class="dth-rel-meta">' + e(formatLabel(formatOf(tester))) +
             (routeOf(tester) === 'campaign' ? ' · ' + e(t('dthRouteCampaign')) : '') +
-            ' · D' + day + ' / ' + duration + '</div></div>' +
-            '<span class="dth-metric-md">D' + day + '</span></button>' +
-            '<div class="dth-progress" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
+            ' · ' + e(t('dthDurationDays', {n: duration})) + '</div></div>' +
+            '<span class="dth-item-mono" style="color:var(--dth-text)">D' + day + ' / ' + duration + '</span></button>' +
+            '<div class="dth-progress" style="height:6px" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
             '<div class="dth-status-line' + (ob.tone ? ' is-' + ob.tone : '') + '"><span>' + e(t(ob.key)) + '</span>' +
-            '<button type="button" class="lf-link" data-lf-action="pa-open-' + pid + '">' + e(t('dthOpenCard')) + '</button></div>' +
-            (open ? '<div class="dth-detail-inline">' +
+            '<button type="button" class="dth-link" data-lf-action="pa-open-' + pid + '">' + e(t('dthOpenCard')) + icon('chev') + '</button></div>' +
+            (open ? '<div class="dth-detail-inline dth-accordion">' +
                 window.DthLive.checkpoints({
                     controlDays: controlDaysOf(tester, project),
                     currentDay: day,
                     timeline: row.control?.timeline || []
                 }) +
-                '<p class="dth-note">' + e(last ? t('dthLastCheckin', {when: last}) : t('dthNoActivityProof')) + '</p>' +
-                '<p class="dth-note">' + e(t('dthElapsedNotDone')) + '</p></div>' : '') +
+                note(last ? t('dthLastCheckin', {when: when(last)}) : t('dthNoActivityProof')) +
+                note(t('dthElapsedNotDone')) + '</div>' : '') +
             '</article>';
     }
 
     function emptyState(project) {
         const configured = window.LFOverview?.cooperationReady?.(project);
         if (!configured) {
-            return '<section class="dth-card dth-empty">' +
-                '<h2 class="dth-h2">' + e(t('dthNoPeopleTitle')) + '</h2>' +
-                '<p>' + e(t('dthNoPeopleBody')) + '</p>' +
-                '<button type="button" class="dth-primary" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button></section>';
+            return '<section class="dth-card dth-empty"><span class="dth-badge">' + icon('users') + '</span>' +
+                '<div class="dth-stack" style="gap:4px"><h2 class="dth-h2">' + e(t('dthNoPeopleTitle')) + '</h2>' +
+                '<p>' + e(t('dthNoPeopleBody')) + '</p></div>' +
+                '<button type="button" class="dth-primary" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button></section>' +
+                '<section class="dth-section"><h3 class="dth-group-title">' + e(t('dthFormatsTitle')) + '</h3><div class="dth-list">' +
+                window.DthLive.item({icon: 'repeat', title: t('mgMutualFormat'), sub: t('dthFmtMutualHint'), small: true, wrap: true, top: true}) +
+                window.DthLive.item({icon: 'link', title: t('dthFmtBridgeShort'), sub: t('dthFmtBridgeHint'), small: true, wrap: true, top: true}) +
+                window.DthLive.item({icon: 'wallet', title: t('mgContractsFormat'), sub: t('dthFmtContractHint'), small: true, wrap: true, top: true}) +
+                '</div></section>';
         }
-        return '<section class="dth-card dth-empty"><h2 class="dth-h2">' + e(t('dthNoActiveTitle')) + '</h2>' +
-            '<p>' + e(t('dthNoActiveBody')) + '</p></section>';
+        return '<section class="dth-card dth-empty"><span class="dth-badge">' + icon('users') + '</span>' +
+            '<div class="dth-stack" style="gap:4px"><h2 class="dth-h2">' + e(t('dthNoActiveTitle')) + '</h2>' +
+            '<p>' + e(t('dthNoActiveBody')) + '</p></div></section>';
     }
 
     function renderQueue(project) {
         const id = Number(project.id);
         loadQueue(id);
         const pack = queueCache.get(id) || {};
-        if (pack.loading && !pack.data) return '<p class="dth-note">' + e(t('dthLoading')) + '</p>';
-        if (pack.error) return '<p class="dth-note">' + e(t('dthQueueError')) + '</p>';
+        if (pack.loading && !pack.data) return note(t('dthLoading'));
+        if (pack.error) return note(t('dthQueueError'));
         const rows = pack.data?.participants || [];
         if (!rows.length) return '<section class="dth-card dth-empty"><p>' + e(t('lqNoWaiting')) + '</p></section>';
-        return rows.map(item => '<article class="dth-queue-item"><strong>' + e(item.tester_name || '') + '</strong>' +
-            '<p class="dth-note">' + e(item.kind === 'contract' ? t('mgContractsFormat') : t('mgMutualFormat')) +
-            (item.leg?.state ? ' · ' + e(item.leg.state) : '') + '</p>' +
+        return '<div class="dth-stack">' + rows.map(item => '<article class="dth-rel dth-queue-item">' +
+            '<div class="dth-rel-head" style="cursor:default"><div><div class="dth-rel-name notranslate">' + e(item.tester_name || '') + '</div>' +
+            '<div class="dth-rel-meta">' + e(item.kind === 'contract' ? t('mgContractsFormat') : t('mgMutualFormat')) +
+            (item.leg?.state ? ' · ' + e(item.leg.state) : '') + '</div></div></div>' +
             (item.leg?.early_start_allowed ? '<button type="button" class="dth-secondary" data-lf-action="mg-queue">' + e(t('dthQueueManage')) + '</button>' : '') +
-            '</article>').join('') +
-            '<button type="button" class="dth-secondary" data-lf-action="mg-queue">' + e(t('dthQueueFull')) + '</button>';
+            '</article>').join('') + '</div>' +
+            '<button type="button" class="dth-secondary dth-block" data-lf-action="mg-queue">' + e(t('dthQueueFull')) + '</button>';
     }
 
     function renderHistory(project) {
@@ -237,67 +253,79 @@
         const ended = merge(project).filter(row => !isActive(row.tester));
         const pack = historyCache.get(id) || {};
         const events = pack.data?.items || pack.data?.events || pack.data?.history || [];
-        const list = ended.map(row => '<article class="dth-history-item"><strong>' + e(nameOf(row.tester)) + '</strong>' +
-            '<p class="dth-note">' + e(formatLabel(formatOf(row.tester))) + ' · ' + e(t('dthEnded')) + '</p></article>').join('');
-        const extra = Array.isArray(events) ? events.slice(0, 20).map(item =>
-            '<article class="dth-history-item"><strong>' + e(item.title || item.kind || item.type || t('dthHistoryEvent')) + '</strong>' +
-            '<p class="dth-note">' + e(item.created_at || item.at || '') + '</p></article>').join('') : '';
+        const list = ended.map(row => '<div class="dth-history-item">' + window.DthLive.item({
+            title: nameOf(row.tester), sub: formatLabel(formatOf(row.tester)) + ' · ' + t('dthEnded'),
+            value: 'D' + currentDayOf(row.tester, row.control) + ' / ' + durationOf(row.tester), mono: true
+        }) + '</div>').join('');
+        const extra = Array.isArray(events) ? events.slice(0, 20).map(item => '<div class="dth-history-item">' + window.DthLive.item({
+            title: item.title || item.kind || item.type || t('dthHistoryEvent'), small: true,
+            sub: when(item.created_at || item.at)
+        }) + '</div>').join('') : '';
         if (!list && !extra) return '<section class="dth-card dth-empty"><p>' + e(t('dthHistoryEmpty')) + '</p></section>';
-        return list + extra;
+        return '<div class="dth-list">' + list + extra + '</div>';
     }
 
     function detail(project, progressId) {
         const row = merge(project).find(item => Number(item.tester.progress_id) === Number(progressId));
-        if (!row) return '<p class="dth-note">' + e(t('dthRelMissing')) + '</p>';
+        if (!row) return '<section class="dth-workspace lf-people-ws">' + note(t('dthRelMissing')) + '</section>';
         const tester = row.tester;
         const day = currentDayOf(tester, row.control);
         const duration = durationOf(tester);
         const format = formatOf(tester);
+        const rel = reliabilityOf(tester);
+        const ob = obligationOf(tester, row.control);
         const last = row.control?.last_checkin_at || tester.last_check_date;
         const contract = tester.live_contract || {};
         const receipt = contract.receipt || contract;
-        const pendingProof = (row.control?.timeline || []).find(item => item.proof && item.proof.available !== false && item.state === 'pending');
         const reviewProof = (row.control?.timeline || []).slice().reverse().find(item => item.proof && item.proof.id);
+        const pct = duration > 0 ? Math.max(0, Math.min(100, Math.round(day * 100 / duration))) : 0;
         const actions = [];
         if (reviewProof?.proof?.id) {
-            actions.push('<button type="button" class="dth-primary" data-lf-action="pa-review-' + Number(reviewProof.proof.id) + '">' + e(t('dthReviewReport')) + '</button>');
+            actions.push('<button type="button" class="dth-primary" data-lf-action="pa-review-' + Number(reviewProof.proof.id) + '">' + icon('check') + e(t('dthReviewReport')) + '</button>');
         } else {
-            actions.push('<button type="button" class="dth-secondary" data-lf-action="open-results">' + e(t('dthOpenResults')) + '</button>');
+            actions.push('<button type="button" class="dth-secondary" data-lf-action="open-results">' + icon('inbox') + e(t('dthOpenResults')) + '</button>');
         }
-        if (obligationOf(tester, row.control).key !== 'dthObOk') {
-            actions.push('<button type="button" class="dth-secondary" data-lf-action="pa-remind-' + Number(tester.tester_id) + '">' + e(t('dthRemind')) + '</button>');
+        if (ob.key !== 'dthObOk') {
+            actions.push('<button type="button" class="dth-secondary" data-lf-action="pa-remind-' + Number(tester.tester_id) + '">' + icon('bell') + e(t('dthRemind')) + '</button>');
         }
         if (tester.username) {
-            actions.push('<button type="button" class="dth-secondary" data-lf-action="pa-write-' + e(tester.username) + '">' + e(t('dthWrite')) + '</button>');
+            actions.push('<button type="button" class="dth-quiet" data-lf-action="pa-write-' + e(tester.username) + '">' + icon('message') + e(t('dthWrite')) + '</button>');
         }
-        actions.push('<button type="button" class="dth-secondary" data-lf-action="pa-manage-' + Number(tester.tester_id) + '">' + e(t('dthManage')) + '</button>');
+        actions.push('<button type="button" class="dth-quiet" data-lf-action="pa-manage-' + Number(tester.tester_id) + '">' + icon('sliders') + e(t('dthManage')) + '</button>');
+        if (actions.length % 2) actions[actions.length - 1] = actions[actions.length - 1].replace('class="dth-quiet"', 'class="dth-quiet is-wide"');
 
-        let finance = '';
-        if (format === 'contract') {
-            finance = '<section class="dth-rows"><div class="dth-row"><span>' + e(t('dthPaid')) + '</span><strong>' +
-                number(receipt.paid || contract.paid_bust || 0) + ' $BUST</strong></div>' +
-                '<div class="dth-row"><span>' + e(t('dthReserved')) + '</span><strong>' +
-                number(contract.buffer_bust || receipt.buffer || 0) + ' $BUST</strong></div></section>';
-        }
-        let reciprocal = '';
-        if (format === 'mutual' || format === 'bridge') {
-            reciprocal = '<section class="dth-rows"><div class="dth-row"><span>' + e(t('dthOwnerDuty')) + '</span><strong>' +
-                e(tester.reciprocal_app_name || t('dthNoReciprocal')) + '</strong></div></section>';
-        }
-        return '<section class="dth-detail">' +
-            '<button type="button" class="dth-rel-head" data-lf-action="pa-profile-' + Number(tester.tester_id) + '">' +
-            '<div><div class="dth-rel-name notranslate">' + e(nameOf(tester)) + '</div>' +
-            '<div class="dth-rel-meta">' + e(project.name || '') + ' · ' + e(formatLabel(format)) + '</div></div></button>' +
-            '<section class="dth-card"><div class="dth-rel-meta">D' + day + ' / ' + duration + '</div>' +
+        const finance = format === 'contract'
+            ? '<section class="dth-card" aria-label="' + e(t('dthContractTerms')) + '"><div class="dth-card-head"><h3 class="dth-title-sm">' + e(t('dthContractTerms')) + '</h3></div>' +
+              '<div class="dth-kvs is-flush">' +
+              window.DthLive.kv(t('dthPaid'), number(receipt.paid || contract.paid_bust || 0) + ' $BUST', 'num') +
+              window.DthLive.kv(t('dthReserved'), number(contract.buffer_bust || receipt.buffer || 0) + ' $BUST', 'num') +
+              '</div></section>'
+            : '';
+        const reciprocal = format === 'mutual' || format === 'bridge'
+            ? '<section class="dth-card"><h3 class="dth-title-sm">' + e(t('dthOwnerDuty')) + '</h3>' +
+              '<p>' + e(tester.reciprocal_app_name || t('dthNoReciprocal')) + '</p></section>'
+            : '';
+        return '<section class="dth-workspace lf-people-ws"><div class="dth-detail">' +
+            '<section class="dth-identity">' +
+            '<div class="dth-identity-head"><button type="button" class="dth-rel-head" style="width:auto;min-width:0" data-lf-action="pa-profile-' + Number(tester.tester_id) + '">' +
+            '<div><h2 class="dth-page-title notranslate">' + e(nameOf(tester)) +
+            (rel != null ? '<span class="dth-rel-rel">' + rel + '%</span>' : '') + '</h2>' +
+            '<span class="dth-body">' + e(formatLabel(format)) + ' · ' + e(t('dthDurationDays', {n: duration})) + '</span></div></button>' +
+            '<span class="dth-metric-md" style="flex:none">D' + day + '<small>/' + duration + '</small></span></div>' +
+            '<div class="dth-progress" aria-hidden="true"><i style="width:' + pct + '%"></i></div></section>' +
+            finance +
+            '<section class="dth-card" aria-label="' + e(t('dthDayScale')) + '"><div class="dth-card-head"><h3 class="dth-title-sm">' + e(t('dthDayScale')) + '</h3>' +
+            '<span class="dth-card-meta">' + e(t('dthDaysRange', {n: duration})) + '</span></div>' +
             window.DthLive.checkpoints({controlDays: controlDaysOf(tester, project), currentDay: day, timeline: row.control?.timeline || []}) +
             '</section>' +
-            '<section class="dth-rows">' +
-            '<div class="dth-row"><span>' + e(t('dthLastConfirmed')) + '</span><strong>' + e(last || t('dthNoActivityProof')) + '</strong></div>' +
-            '<div class="dth-row"><span>' + e(t('dthNextDuty')) + '</span><strong>' + e(t(obligationOf(tester, row.control).key)) + '</strong></div>' +
-            '<div class="dth-row"><span>' + e(t('dthCheckinsDone')) + '</span><strong>' + number(tester.checkins_count || 0) + '</strong></div>' +
-            '</section>' + reciprocal + finance +
-            '<p class="dth-note">' + e(t('dthNoLaunchTelemetry')) + '</p>' +
-            '<div class="dth-actions">' + actions.join('') + '</div></section>';
+            '<section class="dth-card"><div class="dth-kvs is-flush">' +
+            window.DthLive.kv(t('dthLastConfirmed'), last ? when(last) : t('dthNoActivityProof')) +
+            window.DthLive.kv(t('dthCheckinsDone'), number(tester.checkins_count || 0), 'num') +
+            '</div><div class="dth-kvs">' + window.DthLive.kv(t('dthNextDuty'), t(ob.key)) + '</div></section>' +
+            reciprocal +
+            '<section class="dth-actions" aria-label="' + e(t('dthManage')) + '">' + actions.join('') + '</section>' +
+            note(t('dthNoLaunchTelemetry')) +
+            '</div></section>';
     }
 
     function render(project) {
@@ -307,33 +335,47 @@
         if (st.detail) return detail(project, st.detail);
         const err = testersErr.get(id);
         const loading = testersInflight.has(id) && !testersCache.has(id);
-        const chips = [
-            ['view', 'active', 'dthViewActive'],
-            ['view', 'queue', 'dthViewQueue'],
-            ['view', 'history', 'dthViewHistory']
-        ];
+        const views = [['active', 'dthViewActive'], ['queue', 'dthViewQueue'], ['history', 'dthViewHistory']];
         const formats = [['all', 'dthFilterAll'], ['bridge', 'dthFmtBridgeShort'], ['mutual', 'mgMutualFormat'], ['contract', 'mgContractsFormat']];
         const routes = [['all', 'dthFilterAll'], ['main', 'dthRouteMain'], ['campaign', 'dthRouteCampaign']];
+        const seg = '<div class="dth-seg" role="tablist">' + views.map(([value, label]) =>
+            '<button type="button" data-lf-action="pa-view-' + value + '" aria-pressed="' + (st.view === value) + '">' + e(t(label)) + '</button>').join('') + '</div>';
         let body = '';
+        let tools = '';
+        let status = '';
         if (st.view === 'queue') body = renderQueue(project);
         else if (st.view === 'history') body = renderHistory(project);
         else {
+            const active = merge(project).filter(row => isActive(row.tester));
+            const flagged = active.filter(row => obligationOf(row.tester, row.control).key !== 'dthObOk').length;
+            if (active.length) {
+                status = flagged
+                    ? '<div class="dth-status"><span>' + icon('activity') + e(t('dthAttentionN', {n: flagged})) + '</span></div>'
+                    : '<div class="dth-calm"><span>' + icon('check') + e(t('dthObligationsOk')) + '</span></div>';
+            }
+            const filtersOn = st.format !== 'all' || st.route !== 'all';
+            const searchOpen = !!(st.searchOpen || st.query);
+            const filterOpen = !!(st.filterOpen || filtersOn);
+            const formatName = (formats.find(([value]) => value === st.format) || formats[0])[1];
+            tools = '<div class="dth-stack" style="gap:8px"><div class="dth-toolbar">' +
+                '<button type="button" class="dth-quiet dth-tool" data-lf-action="pa-search-toggle" aria-expanded="' + searchOpen + '">' + icon('search') + e(t('dthSearchBtn')) + '</button>' +
+                '<button type="button" class="dth-quiet dth-tool" data-lf-action="pa-filter-toggle" aria-expanded="' + filterOpen + '">' + icon('sliders') +
+                e(st.format === 'all' ? t('dthFilterBtn') : t(formatName)) + '</button>' +
+                '<button type="button" class="dth-chip" style="margin-left:auto" data-lf-action="pa-attention" aria-pressed="' + !!st.attention + '">' + e(t('dthFilterAttention')) + '</button>' +
+                '</div>' +
+                (searchOpen ? '<input type="search" class="dth-search dth-accordion" data-lf-people-search value="' + e(st.query) + '" placeholder="' + e(t('dthSearch')) + '">' : '') +
+                (filterOpen ? '<div class="dth-toolbar dth-accordion">' +
+                    formats.map(([value, label]) => '<button type="button" class="dth-chip" data-lf-action="pa-format-' + value + '" aria-pressed="' + (st.format === value) + '">' + e(t(label)) + '</button>').join('') +
+                    routes.slice(1).map(([value, label]) => '<button type="button" class="dth-chip" data-lf-action="pa-route-' + (st.route === value ? 'all' : value) + '" aria-pressed="' + (st.route === value) + '">' + e(t(label)) + '</button>').join('') +
+                    '</div>' : '') +
+                '</div>';
             const rows = filtered(project);
-            body = (loading ? '<p class="dth-note">' + e(t('dthLoading')) + '</p>' : '') +
-                (err && !testersCache.has(id) ? '<p class="dth-note">' + e(t('dthPeopleError')) + '</p>' : '') +
-                (rows.length ? rows.map(row => card(project, row)).join('') : emptyState(project));
+            body = (loading ? note(t('dthLoading')) : '') +
+                (err && !testersCache.has(id) ? note(t('dthPeopleError')) : '') +
+                (rows.length ? '<div class="dth-stack">' + rows.map(row => card(project, row)).join('') + '</div>' : emptyState(project));
         }
         return '<section class="dth-workspace lf-people-ws">' +
-            '<div class="dth-toolbar">' +
-            chips.map(([kind, value, label]) => '<button type="button" class="dth-chip" data-lf-action="pa-' + kind + '-' + value + '" aria-pressed="' + (st.view === value) + '">' + e(t(label)) + '</button>').join('') +
-            '<button type="button" class="dth-chip" data-lf-action="pa-attention" aria-pressed="' + !!st.attention + '">' + e(t('dthFilterAttention')) + '</button>' +
-            '</div>' +
-            (st.view === 'active' ? '<div class="dth-toolbar"><input class="dth-search" data-lf-people-search value="' + e(st.query) + '" placeholder="' + e(t('dthSearch')) + '">' +
-                formats.map(([value, label]) => '<button type="button" class="dth-chip" data-lf-action="pa-format-' + value + '" aria-pressed="' + (st.format === value) + '">' + e(t(label)) + '</button>').join('') +
-                '</div><div class="dth-toolbar">' +
-                routes.map(([value, label]) => '<button type="button" class="dth-chip" data-lf-action="pa-route-' + value + '" aria-pressed="' + (st.route === value) + '">' + e(t(label)) + '</button>').join('') +
-                '</div>' : '') +
-            body + '</section>';
+            '<div class="dth-stack" style="gap:10px">' + status + seg + '</div>' + tools + body + '</section>';
     }
 
     function act(action, appId, button) {
@@ -343,6 +385,16 @@
             st.view = action.slice('pa-view-'.length); st.detail = 0; return true;
         }
         if (action === 'pa-attention') { st.attention = !st.attention; return true; }
+        if (action === 'pa-search-toggle') {
+            st.searchOpen = !(st.searchOpen || st.query);
+            if (!st.searchOpen) st.query = '';
+            return true;
+        }
+        if (action === 'pa-filter-toggle') {
+            st.filterOpen = !(st.filterOpen || st.format !== 'all' || st.route !== 'all');
+            if (!st.filterOpen) { st.format = 'all'; st.route = 'all'; }
+            return true;
+        }
         if (action && action.startsWith('pa-format-')) { st.format = action.slice('pa-format-'.length); return true; }
         if (action && action.startsWith('pa-route-')) { st.route = action.slice('pa-route-'.length); return true; }
         if (action && action.startsWith('pa-expand-')) {

@@ -199,14 +199,27 @@
         const total = Number(analytics?.install_velocity?.total ?? project.live_metrics?.installs?.total ?? 0);
         return total > 0 || (Array.isArray(project.live_metrics?.installs?.daily_7d) && project.live_metrics.installs.daily_7d.some(n => n > 0));
     }
-    function rowBtn(action, glyph, title, hint) {
-        return '<button type="button" class="dth-row" data-lf-action="' + action + '"><span>' +
-            (glyph ? icon(glyph) + ' ' : '') + e(title) +
-            (hint ? '<small class="dth-note"> · ' + e(hint) + '</small>' : '') +
-            '</span>' + icon('chev') + '</button>';
+    function item(options) { return window.DthLive.item(options); }
+    function kv(label, value, kind) { return window.DthLive.kv(label, value, kind); }
+    function kvs(rows, flush) { return '<div class="dth-kvs' + (flush ? ' is-flush' : '') + '">' + rows.join('') + '</div>'; }
+    function note(text) { return '<p class="dth-note">' + e(text) + '</p>'; }
+    function page(title, lead, extra) {
+        return '<div class="dth-page"><div><h2 class="dth-page-title">' + e(title) + '</h2>' +
+            (lead ? '<p class="dth-lead">' + e(lead) + '</p>' : '') + '</div>' + (extra || '') + '</div>';
     }
-    function kv(label, value) {
-        return '<div class="dth-row"><span>' + e(label) + '</span><strong>' + e(value) + '</strong></div>';
+    function section(title, body, aside) {
+        return '<section class="dth-section"><div class="dth-section-head"><h3 class="dth-group-title">' + e(title) + '</h3>' +
+            (aside || '') + '</div>' + body + '</section>';
+    }
+    function seg(options, current, prefix) {
+        return '<div class="dth-seg" role="tablist">' + options.map(([key, label]) =>
+            '<button type="button" data-lf-action="' + prefix + key + '" aria-pressed="' + (String(current) === String(key)) + '">' + e(label) + '</button>'
+        ).join('') + '</div>';
+    }
+    function emptyCard(glyph, title, body, button) {
+        return '<section class="dth-card dth-empty"><span class="dth-badge">' + icon(glyph) + '</span>' +
+            '<div class="dth-stack" style="gap:4px"><h2 class="dth-h2">' + e(title) + '</h2><p>' + e(body) + '</p></div>' +
+            (button || '') + '</section>';
     }
     function sourceBar(counts, total) {
         if (!total) return '';
@@ -278,33 +291,28 @@
         const hist = metrics.history_import || analytics?.history_import;
         const pendingHist = !!(hist?.available && !hist?.imported);
         const signals = analytics?.action_summary?.signals || [];
-        const sourceBarHtml = '<div class="dth-seg" role="tablist">' +
-            [['dth', 'grSourceDth'], ['gp', 'grSourcePlay'], ['compare', 'grSourceCompare']].map(([key, label]) =>
-                '<button type="button" data-lf-action="gr-source-' + key + '" aria-pressed="' + (st.source === key) + '">' + e(t(label)) + '</button>'
-            ).join('') + '</div>';
+        const sourceSeg = seg([['dth', t('grSourceDth')], ['gp', t('grSourcePlay')], ['compare', t('grSourceCompare')]], st.source, 'gr-source-');
 
         if (analyticsState.error === 'no_access') {
-            return '<section class="dth-workspace lf-growth-ws"><p class="dth-note">' + e(t('pulseNoAccess')) + '</p></section>';
+            return '<section class="dth-workspace lf-growth-ws">' + note(t('pulseNoAccess')) + '</section>';
         }
         if (analyticsState.loading && !analytics && !metrics.installs) {
-            return '<section class="dth-workspace lf-growth-ws"><p class="dth-note">' + e(t('pulseLoading')) + '</p></section>';
+            return '<section class="dth-workspace lf-growth-ws">' + note(t('pulseLoading')) + '</section>';
         }
         if (analyticsState.error && !analytics && !metrics.installs) {
-            return '<section class="dth-workspace lf-growth-ws"><p class="dth-note">' + e(t('pulseError')) + '</p>' +
+            return '<section class="dth-workspace lf-growth-ws">' + note(t('pulseError')) +
                 '<button type="button" class="dth-secondary" data-lf-action="gr-retry">' + e(t('pulseRetry')) + '</button></section>';
         }
 
         const empty = !hasHistory(project, analytics);
-        const status = empty
-            ? ''
-            : signals.length
-                ? '<div class="dth-unknown"><span>' + e(t('grSignalsPresent', {n: number(signals.length, 0)})) + '</span></div>'
-                : '<div class="dth-calm"><span>' + icon('check') + ' ' + e(t('grCalm')) + '</span></div>';
+        const status = empty ? '' : signals.length
+            ? '<div class="dth-status"><span>' + icon('activity') + e(t('grSignalsPresent', {n: number(signals.length, 0)})) + '</span></div>'
+            : '<div class="dth-calm"><span>' + icon('check') + e(t('grCalm')) + '</span></div>';
 
         let widget = '';
         if (st.source === 'gp') widget = renderPlayHome(project, analytics);
-        else if (st.source === 'compare') widget = renderComparePreview(project, analytics);
-        else widget = empty ? renderEmpty() : renderDthWidget(project, analytics, st);
+        else if (st.source === 'compare') widget = renderComparePreview();
+        else widget = empty ? emptyCard('chart', t('grEmptyTitle'), t('grEmptyBody')) : renderDthWidget(project, analytics, st);
 
         const retentionHint = metrics.avg_retention_days != null
             ? t('grRetentionHint', {n: number(metrics.avg_retention_days)})
@@ -315,40 +323,34 @@
         const health = analytics?.health_score ?? metrics.health_score;
         const market = analytics?.market?.market_score ?? metrics.market?.market_score ?? project.live_market_score?.market_score;
 
-        return '<section class="dth-workspace lf-growth-ws">' + status + sourceBarHtml + widget +
-            (empty ? renderStartNow() : '') +
-            '<section class="dth-rows">' +
-            rowBtn('gr-retention', 'clock', t('grRetentionTitle'), retentionHint) +
-            rowBtn('gr-pace', 'activity', t('grPaceTitle'), t('grPaceHint')) +
-            rowBtn('gr-indexes', 'chart', t('grIndexesTitle'), t('grIndexesHint', {
-                h: health == null ? '—' : number(health, 0),
-                m: market == null ? '—' : number(market, 0)
-            })) +
-            '</section>' +
-            '<h2 class="dth-kicker">' + e(t('grResearchGroup')) + '</h2>' +
-            '<section class="dth-rows">' +
-            rowBtn('gr-search', 'search', t('grSearchTitle'), searchHint) +
-            rowBtn('gr-play', 'store', t('grPlayTitle'), t('grPlayHint')) +
-            '</section>' +
-            '<button type="button" class="dth-row dth-card" data-lf-action="gr-signals"><span>' + e(t('grSignalsTitle')) +
-            '<small class="dth-note"> · ' + e(signals.length ? t('grSignalsCount', {n: number(signals.length, 0)}) : t('grSignalsNone')) +
-            '</small></span>' + icon('chev') + '</button>' +
-            (pendingHist ? rowBtn('history-import', 'clock', t('lfoHistoryEntry'), t('lfoHistoryEntryDesc')) : '') +
-            (hist?.imported ? '<p class="dth-note">' + e(t('grHistoryImported')) + '</p>' : '') +
-            '<button type="button" class="lf-link" data-lf-action="gr-learn">' + e(t('pulseLearnFull')) + '</button>' +
+        return '<section class="dth-workspace lf-growth-ws">' +
+            '<div class="dth-stack" style="gap:10px">' + status + sourceSeg + '</div>' + widget +
+            (empty ? section(t('grStartNow'), '<div class="dth-list">' +
+                item({action: 'gr-search', icon: 'search', title: t('grStartSearch'), sub: t('grStartSearchHint'), small: true}) +
+                item({action: 'gr-play-console', icon: 'store', title: t('grStartConsole'), sub: t('grStartConsoleHint'), small: true}) +
+                '</div>') : '') +
+            section(t('grModelsGroup'), '<div class="dth-list">' +
+                item({action: 'gr-retention', icon: 'clock', title: t('grRetentionTitle'), sub: retentionHint}) +
+                item({action: 'gr-pace', icon: 'activity', title: t('grPaceTitle'), sub: t('grPaceHint')}) +
+                item({action: 'gr-indexes', icon: 'chart', title: t('grIndexesTitle'), sub: t('grIndexesHint', {
+                    h: health == null ? '—' : number(health, 0),
+                    m: market == null ? '—' : number(market, 0)
+                })}) +
+                '</div>') +
+            section(t('grResearchPlayGroup'), '<div class="dth-list">' +
+                item({action: 'gr-search', icon: 'search', title: t('grSearchTitle'), sub: searchHint}) +
+                item({action: 'gr-play', icon: 'store', title: t('grPlayTitle'), sub: t('grPlayHint')}) +
+                (pendingHist ? item({action: 'history-import', icon: 'clock', title: t('lfoHistoryEntry'), sub: t('lfoHistoryEntryDesc')}) : '') +
+                '</div>') +
+            '<div class="dth-list">' + item({
+                action: 'gr-signals', title: t('grSignalsTitle'), small: true,
+                sub: signals.length ? t('grSignalsCount', {n: number(signals.length, 0)}) : t('grSignalsNone')
+            }) + '</div>' +
+            (hist?.imported ? note(t('grHistoryImported')) : '') +
+            '<div class="dth-stack" style="gap:4px">' +
+            '<button type="button" class="dth-link" data-lf-action="gr-learn">' + e(t('pulseLearnFull')) + icon('chev') + '</button>' +
             '<details class="lf-future-group"><summary><span>' + e(t('grFutureGroup')) + '</span>' + icon('down') + '</summary>' +
-            '<p class="dth-note">' + e(t('grFutureNote')) + '</p></details>' +
-            '</section>';
-    }
-
-    function renderEmpty() {
-        return '<section class="dth-card dth-empty">' + icon('chart') +
-            '<h2 class="dth-h2">' + e(t('grEmptyTitle')) + '</h2><p>' + e(t('grEmptyBody')) + '</p></section>';
-    }
-    function renderStartNow() {
-        return '<h2 class="dth-kicker">' + e(t('grStartNow')) + '</h2><section class="dth-rows">' +
-            rowBtn('gr-search', 'search', t('grStartSearch'), t('grStartSearchHint')) +
-            rowBtn('gr-play-console', 'store', t('grStartConsole'), t('grStartConsoleHint')) +
+            note(t('grFutureNote')) + '</details></div>' +
             '</section>';
     }
 
@@ -363,6 +365,7 @@
         if (metric === 'slots') {
             value = number(analytics?.engagement?.active_testers ?? project.live_metrics?.active_users, 0);
             hint = t('dthSlotsHint');
+            delta = 'LIVE';
         } else if (metric === 'pace') {
             value = vel.per_day == null ? '—' : number(vel.per_day);
             hint = t('dthPaceHint');
@@ -374,26 +377,27 @@
             delta = vel.per_day == null ? '' : number(vel.per_day) + ' ' + t('ovPerDay');
         }
         const chart = metric === 'slots' || !values.length
-            ? '<p class="dth-note">' + e(metric === 'slots' ? t('dthSlotsHint') : t('lfCollecting')) + '</p>'
+            ? note(metric === 'slots' ? t('dthSlotsHint') : t('lfCollecting'))
             : window.DthLive.chart(values, t('lwsGraph', {values: values.join(', ')}));
-        return '<section class="dth-card">' +
-            '<div class="lf-between"><h2 class="dth-h2">' + e(t('ovDynamics')) + '</h2>' +
-            '<button type="button" class="lf-link" data-lf-action="gr-pulse">' + e(t('grPulseTitle')) + '</button></div>' +
-            '<div class="dth-seg">' +
-            [['installs', 'dthMetricInstalls'], ['pace', 'dthMetricPace'], ['slots', 'dthMetricSlots']].map(([key, label]) =>
-                '<button type="button" data-lf-action="gr-metric-' + key + '" aria-pressed="' + (metric === key) + '">' + e(t(label)) + '</button>'
-            ).join('') + '</div>' +
-            '<div class="lf-between"><div><span class="dth-metric-lg">' + e(value) + '</span><div class="dth-note">' + e(hint) + '</div></div>' +
-            (delta ? '<span class="dth-metric-md">' + e(delta) + '</span>' : '') + '</div>' + chart +
-            '<div class="lf-between"><span class="dth-note">' + e(t('grSourceLine', {n: period})) + '</span>' +
-            '<button type="button" class="lf-link" data-lf-action="gr-toggle-details">' + e(st.details ? t('dthHideDetails') : t('dthShowDetails')) + '</button></div>' +
-            (st.details ? '<div class="dth-rows">' +
-                kv(t('grAvgPace'), vel.per_day == null ? '—' : number(vel.per_day) + ' ' + t('ovPerDay')) +
-                kv(t('grWma'), vel.wma_current == null ? '—' : number(vel.wma_current, 2)) +
-                kv(t('grV28'), vel.per_day_28d == null ? '—' : number(vel.per_day_28d)) +
-                kv(t('dthMetricSlots'), number(project.live_metrics?.active_users, 0)) +
-                kv(t('grTodayUtc'), number(analytics?.market?.today_installs_utc ?? project.live_metrics?.today_installs_utc, 0)) +
-                '</div><p class="dth-note">' + e(t('dthNotDau')) + '</p>' : '') +
+        return '<section class="dth-card is-roomy" aria-label="' + e(t('grDynamics')) + '">' +
+            '<div class="dth-card-head"><h2 class="dth-h2">' + e(t('grDynamics')) + '</h2>' +
+            '<button type="button" class="dth-link" data-lf-action="gr-pulse">' + e(t('grPulseTitle')) + icon('arrow') + '</button></div>' +
+            seg([['installs', t('dthMetricInstalls')], ['pace', t('dthMetricPace')], ['slots', t('dthMetricSlots')]], metric, 'gr-metric-') +
+            '<div class="dth-metric-row"><div><span class="dth-metric-lg">' + e(value) + '</span>' +
+            '<span class="dth-body">' + e(hint) + '</span></div>' +
+            (delta ? '<span class="dth-delta' + (metric === 'pace' && !vel.trend_available ? ' is-muted' : '') + '">' + e(delta) + '</span>' : '') + '</div>' +
+            chart +
+            '<div class="dth-card-head"><span class="dth-note">' + e(t('grSourceLine', {n: period})) + '</span>' +
+            '<button type="button" class="dth-more" data-lf-action="gr-toggle-details" aria-expanded="' + !!st.details + '">' +
+            e(t('dthMore')) + icon('down') + '</button></div>' +
+            (st.details ? '<div class="dth-accordion">' + kvs([
+                kv(t('grAvgPace'), vel.per_day == null ? '—' : number(vel.per_day) + ' ' + t('ovPerDay'), 'num'),
+                kv(t('grWma'), vel.wma_current == null ? '—' : number(vel.wma_current, 2), 'num'),
+                kv(t('grV28'), vel.per_day_28d == null ? '—' : number(vel.per_day_28d), 'num'),
+                kv(t('dthMetricSlots'), number(project.live_metrics?.active_users, 0), 'num'),
+                kv(t('grTodayUtc'), number(analytics?.market?.today_installs_utc ?? project.live_metrics?.today_installs_utc, 0), 'num'),
+                note(t('dthNotDau'))
+            ]) + '</div>' : '') +
             '</section>';
     }
 
@@ -405,31 +409,33 @@
         const snap = (store.countries || {})[country] || {};
         const score = snap.score ?? play.data?.play_store_raw?.score ?? project.play_store_raw?.score;
         const ratings = snap.ratings ?? play.data?.play_store_raw?.ratings ?? project.play_store_raw?.ratings;
-        if (play.loading && !play.data) return '<section class="dth-card"><p class="dth-note">' + e(t('grPlayLoading')) + '</p></section>';
-        if (play.error === 'no_access') return '<section class="dth-card"><p class="dth-note">' + e(t('pulseNoAccess')) + '</p></section>';
-        return '<section class="dth-card">' +
-            '<div class="lf-between"><h2 class="dth-h2">' + e(t('grPlayPublic')) + '</h2>' +
-            '<button type="button" class="lf-link" data-lf-action="gr-play">' + e(t('dthMore')) + '</button></div>' +
-            '<div class="dth-rows">' +
-            kv(t('grPlayRating', {c: country}), score == null ? t('grNoData') : number(score)) +
-            kv(t('grPlayRatings'), ratings == null ? t('grNoData') : number(ratings, 0)) +
-            '</div><p class="dth-note">' + e(t('grPlayPublicNote')) + '</p></section>';
+        if (play.loading && !play.data) return '<section class="dth-card">' + note(t('grPlayLoading')) + '</section>';
+        if (play.error === 'no_access') return '<section class="dth-card">' + note(t('pulseNoAccess')) + '</section>';
+        return '<section class="dth-card is-roomy">' +
+            '<div class="dth-card-head"><h2 class="dth-h2">' + e(t('grPlayPublic')) + '</h2>' +
+            '<button type="button" class="dth-link" data-lf-action="gr-play">' + e(t('dthMore')) + icon('arrow') + '</button></div>' +
+            '<div class="dth-tiles">' +
+            '<div class="dth-tile"><small>' + e(t('grPlayRating', {c: country})) + '</small><strong' + (score == null ? ' class="is-sm"' : '') + '>' +
+            e(score == null ? t('grNoData') : number(score)) + '</strong></div>' +
+            '<div class="dth-tile"><small>' + e(t('grPlayRatings')) + '</small><strong' + (ratings == null ? ' class="is-sm"' : '') + '>' +
+            e(ratings == null ? t('grNoData') : number(ratings, 0)) + '</strong></div></div>' +
+            '<p class="dth-foot">' + e(t('grPlayPublicNote')) + '</p></section>';
     }
 
-    function renderComparePreview(project, analytics) {
+    function renderComparePreview() {
         return '<section class="dth-card">' +
-            '<div class="lf-between"><h2 class="dth-h2">' + e(t('grCompareTitle')) + '</h2>' +
-            '<button type="button" class="lf-link" data-lf-action="gr-compare">' + e(t('dthMore')) + '</button></div>' +
-            '<p class="dth-note">' + e(t('grCompareHint')) + '</p>' +
+            '<div class="dth-card-head"><h2 class="dth-h2">' + e(t('grCompareTitle')) + '</h2></div>' +
+            '<p>' + e(t('grCompareHint')) + '</p>' +
             '<button type="button" class="dth-secondary" data-lf-action="gr-compare">' + e(t('grCompareOpen')) + '</button></section>';
     }
 
     function renderPulse(project, analyticsState) {
         const analytics = analyticsState.data;
         const st = stateOf(project.id || project.app_id);
-        if (analyticsState.loading && !analytics) return loadingView();
-        if (analyticsState.error === 'no_access') return deniedView();
-        if (!analytics) return errorView();
+        const head = page(t('grPulseTitle'), '', seg([7, 14, 28].map(days => [days, t('grPeriodDays', {n: days})]), st.period, 'gr-period-'));
+        if (analyticsState.loading && !analytics) return head + loadingNote();
+        if (analyticsState.error === 'no_access') return head + deniedNote();
+        if (!analytics) return head + errorNote();
         const series = dailySeries(analytics, project);
         const period = st.period;
         const supported = period === 7 || period === 14;
@@ -439,162 +445,162 @@
         const counts = vel.source_counts || {};
         const total = Number(vel.total || 0);
         const planned = plannedChannels(project);
-        return nestedHead(t('grPulseTitle')) +
-            '<div class="dth-seg">' +
-            [7, 14, 28].map(days =>
-                '<button type="button" data-lf-action="gr-period-' + days + '" aria-pressed="' + (period === days) + '">' +
-                e(t('grPeriodDays', {n: days})) + '</button>').join('') + '</div>' +
+        const plannedText = planned.length
+            ? planned.map(code => t(CHANNELS[code === 'web' ? 'browser' : code === 'keywords' ? 'key' : code] || 'pulseUnknownSource')).join(' · ')
+            : t('grPlannedNone');
+        const legend = [['pulseLink', counts.link, 'is-link'], ['pulseBrowser', counts.browser, 'is-web'],
+            ['pulseKey', counts.key, 'is-key'], ['pulseUnknownSource', counts.unknown, 'is-unknown']]
+            .map(([key, n, cls]) => '<div><span><i class="' + cls + '"></i>' + e(t(key)) + '</span><strong>' + number(n || 0, 0) + '</strong></div>').join('');
+        const metricCard = period === 28
+            ? '<section class="dth-card">' + '<p>' + e(t('grPeriod28Limit')) + '</p>' + kvs([
+                kv(t('grCount28'), number(vel.count_28d, 0), 'num'),
+                kv(t('grV28'), vel.per_day_28d == null ? '—' : number(vel.per_day_28d), 'num')
+            ]) + note(t('grSourceLine', {n: 28})) + '</section>'
+            : '<section class="dth-card is-roomy">' +
+              '<div class="dth-metric-row"><div><span class="dth-metric-lg">' + number(values.reduce((a, b) => a + b, 0), 0) + '</span>' +
+              '<span class="dth-sub">' + e(t('grObservedInstalls')) + '</span></div>' +
+              '<span class="dth-delta">' + (vel.per_day == null ? '—' : e(number(vel.per_day) + ' ' + t('ovPerDay'))) + '</span></div>' +
+              (values.length ? window.DthLive.chart(values, t('grObservedInstalls')) : note(t('lfCollecting'))) +
+              note(t('grSourceLine', {n: period})) + '</section>';
+        return head + metricCard +
+            '<section class="dth-card is-roomy" aria-label="' + e(t('grSourcesTitle')) + '">' +
+            '<div class="dth-card-head"><h3 class="dth-card-title">' + e(t('grSourcesTitle')) + '</h3>' +
+            '<span class="dth-card-meta">' + e(t('grSourcesTotal', {n: number(total, 0)})) + '</span></div>' +
+            (total ? '<div class="dth-bar-label"><span>' + e(t('grObservedFact')) + '</span>' + sourceBar(counts, total) + '</div>' : '') +
+            '<div class="dth-legend">' + legend + '</div>' +
+            kv(t('grAttributed'), vel.attributed_percent == null ? '—' : number(vel.attributed_percent) + '%', 'num') +
+            '<div class="dth-kvs"><div class="dth-bar-label"><span>' + e(t('grPlannedShort')) + '</span>' +
+            '<p class="dth-body">' + e(plannedText) + '</p></div>' + note(t('grPlannedFact')) + '</div>' +
+            '<p class="dth-foot">' + e(t('grSourcesLimit', {n: number(total, 0)})) + '</p></section>' +
             '<section class="dth-card">' +
-            (period === 28
-                ? '<p class="dth-note">' + e(t('grPeriod28Limit')) + '</p>' +
-                  kv(t('grCount28'), number(vel.count_28d, 0)) +
-                  kv(t('grV28'), vel.per_day_28d == null ? '—' : number(vel.per_day_28d))
-                : '<div class="lf-between"><div><span class="dth-metric-lg">' + number(values.reduce((a, b) => a + b, 0), 0) +
-                  '</span><div class="dth-note">' + e(t('grObservedInstalls')) + '</div></div>' +
-                  '<span class="dth-metric-md">' + (vel.per_day == null ? '—' : number(vel.per_day) + ' ' + t('ovPerDay')) + '</span></div>' +
-                  (values.length ? window.DthLive.chart(values, t('grObservedInstalls')) : '<p class="dth-note">' + e(t('lfCollecting')) + '</p>')) +
-            '<p class="dth-note">' + e(t('grSourceLine', {n: period === 28 ? 28 : period})) + '</p></section>' +
-            '<section class="dth-card"><h2 class="dth-h2">' + e(t('grSourcesTitle')) + '</h2>' +
-            '<p class="dth-note">' + e(t('grObservedFact')) + '</p>' + sourceBar(counts, total) +
-            '<div class="dth-rows">' +
-            kv(t('pulseLink'), number(counts.link || 0, 0)) +
-            kv(t('pulseBrowser'), number(counts.browser || 0, 0)) +
-            kv(t('pulseKey'), number(counts.key || 0, 0)) +
-            kv(t('pulseUnknownSource'), number(counts.unknown || 0, 0)) +
-            kv(t('grAttributed'), vel.attributed_percent == null ? '—' : number(vel.attributed_percent) + '%') +
-            '</div>' +
-            '<p class="dth-note">' + e(t('grPlannedFact')) + '</p>' +
-            '<p class="dth-note">' + e(planned.length ? planned.map(code => t(CHANNELS[code === 'web' ? 'browser' : code === 'keywords' ? 'key' : code] || 'pulseUnknownSource')).join(' · ') : t('grPlannedNone')) + '</p>' +
-            '<p class="dth-note">' + e(t('grSourcesLimit', {n: number(total, 0)})) + '</p></section>' +
-            '<section class="dth-rows">' +
-            kv(t('grWma'), vel.wma_current == null ? '—' : number(vel.wma_current, 2)) +
-            kv(t('grV7'), vel.per_day == null ? '—' : number(vel.per_day)) +
-            kv(t('grTrend'), vel.trend_available ? number(vel.trend_wma_percent) + '%' : t(vel.trend_reason === 'zero_baseline' ? 'grZeroBaseline' : 'grInsufficientHistory')) +
-            kv(t('grKeywords28'), number((analytics.keywords || []).length, 0)) +
-            kv(t('grFreshness'), analytics.update_freshness?.days_since_update == null ? t('grNoData') : t('lmReleaseAgo', {n: number(analytics.update_freshness.days_since_update, 0)})) +
-            '</section>' +
-            '<p class="dth-note">' + e(t('grFeedbackSecondary')) + '</p>' +
-            '<button type="button" class="dth-secondary" data-lf-action="gr-full-pulse">' + e(t('grFullPulse')) + '</button>' +
-            '<p class="dth-note">' + e(t('dthNotDau')) + '</p>';
+            '<div class="dth-card-head"><h3 class="dth-card-title">' + e(t('grPulseModel')) + '</h3></div>' +
+            kvs([
+                kv(t('grWma'), vel.wma_current == null ? '—' : number(vel.wma_current, 2), 'num'),
+                kv(t('grV7'), vel.per_day == null ? '—' : number(vel.per_day), 'num'),
+                kv(t('grTrend'), vel.trend_available ? number(vel.trend_wma_percent) + '%' : t(vel.trend_reason === 'zero_baseline' ? 'grZeroBaseline' : 'grInsufficientHistory')),
+                kv(t('grKeywords28'), number((analytics.keywords || []).length, 0), 'num'),
+                kv(t('grFreshness'), analytics.update_freshness?.days_since_update == null ? t('grNoData') : t('lmReleaseAgo', {n: number(analytics.update_freshness.days_since_update, 0)}))
+            ]) + '<p class="dth-foot">' + e(t('grFeedbackSecondary')) + '</p></section>' +
+            '<button type="button" class="dth-secondary dth-block" data-lf-action="gr-full-pulse">' + e(t('grFullPulse')) + '</button>' +
+            note(t('dthNotDau'));
     }
 
     function renderRetention(project, analyticsState) {
         const analytics = analyticsState.data;
-        if (analyticsState.loading && !analytics) return loadingView();
-        if (analyticsState.error === 'no_access') return deniedView();
-        if (!analytics) return errorView();
+        const head = page(t('grRetentionTitle'), t('grRetentionLead'));
+        if (analyticsState.loading && !analytics) return head + loadingNote();
+        if (analyticsState.error === 'no_access') return head + deniedNote();
+        if (!analytics) return head + errorNote();
         const ret = analytics.retention || {};
         const eng = analytics.engagement || {};
         const cohorts = [7, 14, 21, 30].map(day => {
             const row = ret['d' + day] || {};
             const ready = row.percent != null && row.eligible > 0;
-            return '<div class="dth-cohort"><span>D' + day + '</span><strong>' +
-                (ready ? number(row.retained, 0) + ' / ' + number(row.eligible, 0) : e(t('pulseNotReady'))) +
-                '</strong></div>';
+            return '<div class="dth-tile"><small>D' + day + '</small><strong class="is-sm' + (ready ? '' : ' is-text') + '">' +
+                (ready ? number(row.retained, 0) + ' / ' + number(row.eligible, 0) : e(t('pulseNotReady'))) + '</strong></div>';
         }).join('');
-        return nestedHead(t('grRetentionTitle')) +
-            '<p class="dth-note">' + e(t('grRetentionLead')) + '</p>' +
-            '<section class="dth-rows">' +
-            kv(t('grAvgDuration'), ret.avg_days == null ? t('lmWaiting') : t('pulseAvgDays', {n: number(ret.avg_days)})) +
-            kv(t('grKdDiscipline'), eng.discipline_percent == null ? t('lmNoCheckpoints') : number(eng.discipline_percent) + '%') +
-            kv(t('grLastReport'), window.LiveMarketUI ? LiveMarketUI.report(eng) : t('lmNoReport')) +
-            kv(t('grActualUsage'), t('grNoSdk')) +
-            kv(t('grEngagement'), eng.score == null ? t('grNoData') : number(eng.score) + (eng.provisional ? ' · ' + t('lmProvisional') : '')) +
-            kv(t('grDepth'), eng.depth_score == null ? '—' : number(eng.depth_score)) +
-            '</section>' +
-            '<h2 class="dth-kicker">' + e(t('grCohortsTitle')) + '</h2>' +
-            '<section class="dth-card"><div class="dth-cohorts">' + cohorts + '</div>' +
-            '<p class="dth-note">' + e(t('grCohortNote')) + '</p>' +
-            (ret.early_uninstalls_count > 0 ? '<p class="dth-note">' + e(t('pulseEarly', {n: number(ret.early_uninstalls_count, 0)})) + '</p>' : '') +
-            (ret.observed_only_count ? '<p class="dth-note">' + e(t('lhiRetentionLower')) + '</p>' : '') +
+        const lastReport = window.LiveMarketUI ? LiveMarketUI.report(eng) : t('lmNoReport');
+        return head +
+            '<div class="dth-list" aria-label="' + e(t('grRetentionTitle')) + '">' +
+            item({title: t('grAvgDuration'), small: true, sub: t('grAvgDurationSub'),
+                value: ret.avg_days == null ? t('lmWaiting') : t('pulseAvgDays', {n: number(ret.avg_days)}), mono: ret.avg_days == null}) +
+            item({title: t('grKdDiscipline'), small: true, sub: t('grLastReport') + ': ' + lastReport,
+                value: eng.discipline_percent == null ? t('lmNoCheckpoints') : number(eng.discipline_percent) + '%', mono: eng.discipline_percent == null}) +
+            item({title: t('grEngagement'), small: true,
+                sub: t('grDepth') + ': ' + (eng.depth_score == null ? '—' : number(eng.depth_score)) + (eng.provisional ? ' · ' + t('lmProvisional') : ''),
+                value: eng.score == null ? t('grNoData') : number(eng.score), mono: eng.score == null}) +
+            item({title: t('grActualUsage'), small: true, sub: t('grNoSdk'), value: t('grNoData'), text: true}) +
+            '</div>' +
+            '<section class="dth-section"><h3 class="dth-card-title">' + e(t('grCohortsTitle')) + '</h3>' +
+            '<div class="dth-card"><div class="dth-tiles">' + cohorts + '</div>' +
+            '<p class="dth-foot">' + e(t('grCohortNote')) + '</p></div>' +
+            (ret.early_uninstalls_count > 0 ? note(t('pulseEarly', {n: number(ret.early_uninstalls_count, 0)})) : '') +
+            (ret.observed_only_count ? note(t('lhiRetentionLower')) : '') +
             '</section>';
     }
 
     function renderPace(project, analyticsState) {
         const analytics = analyticsState.data;
-        if (analyticsState.loading && !analytics) return loadingView();
-        if (analyticsState.error === 'no_access') return deniedView();
-        if (!analytics) return errorView();
+        const head = page(t('grPaceTitle'), t('grThermalDisclaimer'));
+        if (analyticsState.loading && !analytics) return head + loadingNote();
+        if (analyticsState.error === 'no_access') return head + deniedNote();
+        if (!analytics) return head + errorNote();
         const market = analytics.market || {};
         const thermal = market.thermal || {};
         const signals = market.pace_signals || {};
         const week = Array.isArray(market.thermal_week) ? market.thermal_week : [];
         const values = week.map(row => Number(row.C_t) || 0);
-        return nestedHead(t('grPaceTitle')) +
-            '<p class="dth-note">' + e(t('grThermalDisclaimer')) + '</p>' +
-            '<section class="dth-card">' +
-            (values.length ? window.DthLive.chart(values, t('grPaceTitle')) : '<p class="dth-note">' + e(t('pulseNoRhythm')) + '</p>') +
-            '<div class="dth-rows">' +
-            kv(t('grActualPace'), thermal.C_t == null ? '—' : number(thermal.C_t, 0)) +
-            kv('B_t', thermal.B_t == null ? '—' : number(thermal.B_t, 2)) +
-            kv('L_floor', thermal.L_floor == null ? '—' : number(thermal.L_floor, 0)) +
-            kv('U_opt', thermal.U_opt == null ? '—' : number(thermal.U_opt, 0)) +
-            kv('U_crit', thermal.U_crit == null ? '—' : number(thermal.U_crit, 0)) +
-            kv('K_thermal', thermal.K_thermal == null ? '—' : '×' + number(thermal.K_thermal, 3)) +
-            kv('T_t', thermal.T_t == null ? '—' : number(thermal.T_t)) +
-            '</div>' +
+        return head +
+            '<section class="dth-card is-roomy">' +
+            '<div class="dth-metric-row"><div><span class="dth-metric-lg">' + (thermal.C_t == null ? '—' : number(thermal.C_t, 0)) + '</span>' +
+            '<span class="dth-sub">' + e(t('grActualPace')) + '</span></div></div>' +
+            (values.length ? window.DthLive.chart(values, t('grPaceTitle')) : note(t('pulseNoRhythm'))) +
+            kvs([
+                kv('K_thermal', thermal.K_thermal == null ? '—' : '×' + number(thermal.K_thermal, 3), 'num'),
+                kv('B_t', thermal.B_t == null ? '—' : number(thermal.B_t, 2), 'num'),
+                kv('L_floor', thermal.L_floor == null ? '—' : number(thermal.L_floor, 0), 'num'),
+                kv('U_opt', thermal.U_opt == null ? '—' : number(thermal.U_opt, 0), 'num'),
+                kv('U_crit', thermal.U_crit == null ? '—' : number(thermal.U_crit, 0), 'num'),
+                kv('T_t', thermal.T_t == null ? '—' : number(thermal.T_t), 'num')
+            ]) +
             (window.LiveMarketUI?.thermal ? LiveMarketUI.thermal(market) : '') +
             '</section>' +
-            '<section class="dth-rows">' +
-            kv(t('grBelowFloor'), signals.below_floor ? t('grYes') : t('grNo')) +
-            kv(t('grDeficit'), signals.deficit_installs == null ? '—' : number(signals.deficit_installs, 0)) +
-            kv(t('grRecovery'), signals.recovery_installs == null ? '—' : number(signals.recovery_installs, 0)) +
-            '</section>' +
-            '<p class="dth-note">' + e(t('grForecastNote')) + '</p>' +
-            '<button type="button" class="dth-secondary" data-lf-action="gr-open-pace">' + e(t('grOpenFlow')) + '</button>';
+            '<section class="dth-card">' + kvs([
+                kv(t('grBelowFloor'), signals.below_floor ? t('grYes') : t('grNo')),
+                kv(t('grDeficit'), signals.deficit_installs == null ? '—' : number(signals.deficit_installs, 0), 'num'),
+                kv(t('grRecovery'), signals.recovery_installs == null ? '—' : number(signals.recovery_installs, 0), 'num')
+            ], true) + '<p class="dth-foot">' + e(t('grForecastNote')) + '</p></section>' +
+            '<button type="button" class="dth-secondary dth-block" data-lf-action="gr-open-pace">' + e(t('grOpenFlow')) + '</button>';
     }
 
     function renderIndexes(project, analyticsState) {
         const analytics = analyticsState.data;
-        if (analyticsState.loading && !analytics) return loadingView();
-        if (analyticsState.error === 'no_access') return deniedView();
-        if (!analytics) return errorView();
+        const head = page(t('grIndexesTitle')) + '<div class="dth-well"><p>' + e(t('grIndexesDisclaimer')) + '</p></div>';
+        if (analyticsState.loading && !analytics) return head + loadingNote();
+        if (analyticsState.error === 'no_access') return head + deniedNote();
+        if (!analytics) return head + errorNote();
         const health = analytics.health_score;
         const market = analytics.market || {};
         const score = market.market_score;
         const tier = tierOf(score, project);
-        const components = (analytics.components || []).map(item => {
-            const impact = item.available && analytics.coverage_percent
-                ? number(item.points * item.weight / analytics.coverage_percent, 1)
+        const factorRow = (label, value, meta, muted) => '<div class="dth-factor"><div class="dth-kv"><span>' + e(label) + '</span><strong' +
+            (muted ? ' class="is-muted"' : ' class="is-num"') + '>' + e(value) + '</strong></div><small>' + e(meta) + '</small></div>';
+        const components = (analytics.components || []).map(entry => {
+            const impact = entry.available && analytics.coverage_percent
+                ? number(entry.points * entry.weight / analytics.coverage_percent, 1)
                 : '—';
-            return '<div class="dth-factor"><div class="lf-between"><span>' + e(t('grHealth_' + item.code)) +
-                '</span><strong>' + (item.available ? number(item.points) : t('grUnavailable')) + '</strong></div>' +
-                '<small class="dth-note">' + e(t('grWeight', {n: number(item.weight, 0)})) +
-                ' · ' + e(t('grImpact', {n: impact})) +
-                (item.available ? '' : ' · ' + e(t(HEALTH_REASONS[item.reason] || 'grUnavailable'))) +
-                (item.provisional ? ' · ' + e(t('lmProvisional')) : '') +
-                '</small></div>';
+            return factorRow(t('grHealth_' + entry.code), entry.available ? number(entry.points) : t('grUnavailable'),
+                t('grWeight', {n: number(entry.weight, 0)}) + ' · ' + t('grImpact', {n: impact}) +
+                (entry.available ? '' : ' · ' + t(HEALTH_REASONS[entry.reason] || 'grUnavailable')) +
+                (entry.provisional ? ' · ' + t('lmProvisional') : ''), !entry.available);
         }).join('');
-        const factors = (market.factors || []).map(item =>
-            '<div class="dth-factor"><div class="lf-between"><span>' + e(t('lmFactor_' + item.code)) +
-            '</span><strong>' + (item.available ? number(item.score, 0) : t('grUnavailable')) + '</strong></div>' +
-            '<small class="dth-note">' + e(t('grWeight', {n: number(item.weight, 0)})) + '</small></div>'
+        const factors = (market.factors || []).map(entry =>
+            factorRow(t('lmFactor_' + entry.code), entry.available ? number(entry.score, 0) : t('grUnavailable'),
+                t('grWeight', {n: number(entry.weight, 0)}), !entry.available)
         ).join('');
-        return nestedHead(t('grIndexesTitle')) +
-            '<p class="dth-note">' + e(t('grIndexesDisclaimer')) + '</p>' +
-            '<section class="dth-card"><div class="lf-between"><div><h2 class="dth-h2">Health Index</h2>' +
-            '<p class="dth-note">' + e(t('grHealthLead')) + '</p></div>' +
+        return head +
+            '<section class="dth-card" aria-label="Health Index"><div class="dth-card-head"><div><h3 class="dth-card-title">Health Index</h3>' +
+            '<span class="dth-sub">' + e(t('grHealthLead')) + '</span></div>' +
             '<span class="dth-metric-lg">' + (health == null ? '—' : number(health, 0)) + '<small>/100</small></span></div>' +
-            '<div class="dth-rows">' +
-            kv(t('grStatus'), health == null ? t('lmCalibrating') : t('lmHealth_' + (analytics.health_status === 'insufficient_data' ? 'watch' : analytics.health_status || 'watch'))) +
-            kv(t('grCoverage'), analytics.coverage_percent == null ? '—' : number(analytics.coverage_percent, 0) + '%') +
-            kv(t('grModel'), analytics.model_version || '—') +
-            kv(t('grPeriodCalc'), analytics.window ? (analytics.window.current_start + ' — ' + analytics.window.current_end) : '—') +
-            '</div>' + components + '</section>' +
-            '<section class="dth-card"><div class="lf-between"><div><h2 class="dth-h2">MarketScore</h2>' +
-            '<p class="dth-note">' + e(t('grMarketLead')) + '</p></div>' +
+            kvs([
+                kv(t('grStatus'), health == null ? t('lmCalibrating') : t('lmHealth_' + (analytics.health_status === 'insufficient_data' ? 'watch' : analytics.health_status || 'watch'))),
+                kv(t('grCoverage'), analytics.coverage_percent == null ? '—' : number(analytics.coverage_percent, 0) + '%', 'num'),
+                kv(t('grModel'), analytics.model_version || '—', 'num'),
+                kv(t('grPeriodCalc'), analytics.window ? (analytics.window.current_start + ' — ' + analytics.window.current_end) : '—')
+            ]) + (components ? kvs([components]) : '') + '</section>' +
+            '<section class="dth-card" aria-label="MarketScore"><div class="dth-card-head"><div><h3 class="dth-card-title">MarketScore</h3>' +
+            '<span class="dth-sub">' + e(t('grMarketLead')) + '</span></div>' +
             '<span class="dth-metric-lg">' + (score == null ? '—' : number(score, 0)) + '</span></div>' +
-            '<div class="dth-rows">' +
-            kv(t('grTier'), tier == null ? '—' : t('lmTier', {n: tier}) + ' · ' + t('lmTierName' + tier)) +
-            kv('K_thermal', market.thermal?.K_thermal == null ? '—' : '×' + number(market.thermal.K_thermal, 3)) +
-            kv(t('grCoverage'), market.coverage_percent == null ? '—' : number(market.coverage_percent, 0) + '%') +
-            kv(t('grModel'), market.model_version || '—') +
-            kv(t('grCommunity'), t('grCommunityUnknown')) +
-            kv(t('grProGate'), score != null && score >= 400 ? t('grProYes') : t('grProNo')) +
-            '</div>' + factors +
-            (window.LiveMarketUI?.factors && market.factors ? LiveMarketUI.factors(market) : '') +
+            kvs([
+                kv(t('grTier'), tier == null ? '—' : t('lmTier', {n: tier}) + ' · ' + t('lmTierName' + tier)),
+                kv('K_thermal', market.thermal?.K_thermal == null ? '—' : '×' + number(market.thermal.K_thermal, 3), 'num'),
+                kv(t('grCoverage'), market.coverage_percent == null ? '—' : number(market.coverage_percent, 0) + '%', 'num'),
+                kv(t('grModel'), market.model_version || '—', 'num'),
+                kv(t('grCommunity'), t('grCommunityUnknown'), 'muted'),
+                kv(t('grProGate'), score != null && score >= 400 ? t('grProYes') : t('grProNo'))
+            ]) + (factors ? kvs([factors]) : '') +
             '</section>' +
-            '<button type="button" class="lf-link" data-lf-action="gr-learn">' + e(t('pulseLearnFull')) + '</button>';
+            '<button type="button" class="dth-link" data-lf-action="gr-learn">' + e(t('pulseLearnFull')) + icon('chev') + '</button>';
     }
 
     function renderPlay(project) {
@@ -602,127 +608,128 @@
         const st = stateOf(id);
         const play = ensurePlay(id);
         const workspace = ensureWorkspace(id);
-        const tabs = '<div class="dth-seg">' +
-            '<button type="button" data-lf-action="gr-play-card" aria-pressed="' + (st.playTab === 'card') + '">' + e(t('grPlayCard')) + '</button>' +
-            '<button type="button" data-lf-action="gr-play-console" aria-pressed="' + (st.playTab === 'console') + '">' + e(t('grPlayConsole')) + '</button></div>';
+        const head = page(t('grPlayTitle'), '', seg([['card', t('grPlayCard')], ['console', t('grPlayConsole')]], st.playTab, 'gr-play-'));
         if (st.playTab === 'console') {
-            if (workspace.loading && !workspace.data) return nestedHead(t('grPlayTitle')) + tabs + loadingNote();
-            if (workspace.error === 'no_access') return nestedHead(t('grPlayTitle')) + tabs + deniedNote();
+            if (workspace.loading && !workspace.data) return head + loadingNote();
+            if (workspace.error === 'no_access') return head + deniedNote();
             const data = workspace.data || {};
             const reports = data.reports || [];
             const cloud = data.cloud || {};
             const latest = reports[0];
-            return nestedHead(t('grPlayTitle')) + tabs +
-                '<section class="dth-card">' +
-                (latest
-                    ? '<div class="dth-rows">' +
-                      kv(t('grConsolePeriod'), (latest.period_start || '—') + ' — ' + (latest.period_end || '—')) +
-                      kv(t('grVisitors'), metricOrDash(consoleMetricSum(latest, 'visitors'))) +
-                      kv(t('grAcquisitions'), metricOrDash(consoleMetricSum(latest, 'acquisitions'))) +
-                      kv(t('grConversion'), consoleMetricAvg(latest, 'conversion') == null ? '—' : number(consoleMetricAvg(latest, 'conversion'), 2)) +
-                      kv(t('grClicks'), metricOrDash(consoleMetricSum(latest, 'clicks'))) +
-                      kv(t('grImpressions'), metricOrDash(consoleMetricSum(latest, 'impressions'))) +
-                      '</div><p class="dth-note">' + e(t('grConsoleLimit')) + '</p>'
-                    : '<p class="dth-note">' + e(t('grConsoleEmpty')) + '</p>') +
-                '<div class="dth-rows">' +
-                kv(t('grGcs'), cloud.available ? (cloud.connected ? t('grGcsOn') : t('grGcsOff')) : t('grGcsUnavailable')) +
-                (cloud.last_success_at ? kv(t('grGcsLast'), cloud.last_success_at) : '') +
-                '</div>' +
-                '<button type="button" class="dth-primary" data-lf-action="gr-open-console">' + e(t('grOpenConsoleTools')) + '</button>' +
-                '<p class="dth-note">' + e(t('grConsoleNote')) + '</p></section>';
+            const gcs = '<section class="dth-card"><div class="dth-card-head"><h3 class="dth-title-sm">' + e(t('grGcs')) + '</h3>' +
+                '<span class="dth-card-meta">' + e(cloud.available ? (cloud.connected ? t('grGcsOn') : t('grGcsOff')) : t('grGcsUnavailable')) + '</span></div>' +
+                (cloud.last_success_at ? kvs([kv(t('grGcsLast'), cloud.last_success_at)]) : '') + '</section>';
+            const action = '<button type="button" class="dth-primary dth-block" data-lf-action="gr-open-console">' + e(t('grOpenConsoleTools')) + '</button>';
+            if (!latest) {
+                return head + emptyCard('store', t('grConsoleOffTitle'), t('grConsoleEmpty'), action) + gcs + note(t('grConsoleNote'));
+            }
+            const conversion = consoleMetricAvg(latest, 'conversion');
+            return head +
+                '<section class="dth-card"><div class="dth-card-head"><h3 class="dth-card-title">' + e(t('grPlayConsole')) + '</h3>' +
+                '<span class="dth-card-meta">' + e((latest.period_start || '—') + ' — ' + (latest.period_end || '—')) + '</span></div>' +
+                kvs([
+                    kv(t('grVisitors'), metricOrDash(consoleMetricSum(latest, 'visitors')), 'num'),
+                    kv(t('grAcquisitions'), metricOrDash(consoleMetricSum(latest, 'acquisitions')), 'num'),
+                    kv(t('grConversion'), conversion == null ? '—' : number(conversion, 2), 'num'),
+                    kv(t('grClicks'), metricOrDash(consoleMetricSum(latest, 'clicks')), 'num'),
+                    kv(t('grImpressions'), metricOrDash(consoleMetricSum(latest, 'impressions')), 'num')
+                ], true) +
+                '<p class="dth-foot">' + e(t('grConsoleLimit')) + '</p></section>' +
+                gcs + action + note(t('grConsoleNote'));
         }
-        if (play.loading && !play.data) return nestedHead(t('grPlayTitle')) + tabs + loadingNote();
-        if (play.error === 'no_access') return nestedHead(t('grPlayTitle')) + tabs + deniedNote();
+        if (play.loading && !play.data) return head + loadingNote();
+        if (play.error === 'no_access') return head + deniedNote();
         const raw = play.data?.play_store_raw || project.play_store_raw || {};
         const store = play.data?.storefront || {};
         const country = store.reference_country || store.country || project.play_store_reference_country || raw.country || '—';
         const safety = play.data?.data_safety || raw.data_safety;
-        return nestedHead(t('grPlayTitle')) + tabs +
-            '<section class="dth-card"><div class="lf-between"><span>' + e(t('grPublicSnap', {c: country})) + '</span>' +
-            '<span class="dth-note">' + e((play.data?.play_store_synced_at || '').slice(0, 10) || '—') + '</span></div>' +
-            '<div class="dth-rows">' +
-            kv(t('grPlayRating', {c: country}), raw.score == null ? t('grNoData') : number(raw.score)) +
-            kv(t('grPlayRatings'), raw.ratings == null ? t('grNoData') : number(raw.ratings, 0)) +
-            kv(t('grLastUpdate'), raw.updated || raw.version || t('grNoData')) +
-            kv(t('grDataSafety'), safety ? t('grDataSafetyPresent') : t('grDataSafetyMissing')) +
-            '</div>' +
-            '<p class="dth-note">' + e(t('grPlayPublicNote')) + '</p>' +
-            '<p class="dth-note">' + e(t('grDataSafetyNote')) + '</p>' +
-            '<button type="button" class="dth-primary" data-lf-action="passport">' + e(t('grOpenPassport')) + '</button></section>';
+        return head +
+            '<section class="dth-card"><div class="dth-card-head"><h3 class="dth-card-title">' + e(t('grPublicSnap', {c: country})) + '</h3>' +
+            '<span class="dth-card-meta">' + e((play.data?.play_store_synced_at || '').slice(0, 10) || '—') + '</span></div>' +
+            '<div class="dth-tiles">' +
+            '<div class="dth-tile"><small>' + e(t('grPlayRating', {c: country})) + '</small><strong' + (raw.score == null ? ' class="is-sm"' : '') + '>' +
+            e(raw.score == null ? t('grNoData') : number(raw.score)) + '</strong></div>' +
+            '<div class="dth-tile"><small>' + e(t('grPlayRatings')) + '</small><strong' + (raw.ratings == null ? ' class="is-sm"' : '') + '>' +
+            e(raw.ratings == null ? t('grNoData') : number(raw.ratings, 0)) + '</strong></div></div>' +
+            kvs([
+                kv(t('grLastUpdate'), raw.updated || raw.version || t('grNoData')),
+                kv(t('grDataSafety'), safety ? t('grDataSafetyPresent') : t('grDataSafetyMissing'))
+            ]) + '</section>' +
+            note(t('grPlayPublicNote')) + note(t('grDataSafetyNote')) +
+            '<button type="button" class="dth-primary dth-block" data-lf-action="passport">' + e(t('grOpenPassport')) + '</button>';
     }
 
     function renderCompare(project, analyticsState) {
         const id = Number(project.id || project.app_id);
         const analytics = analyticsState.data;
         const workspace = ensureWorkspace(id);
-        if ((analyticsState.loading && !analytics) || (workspace.loading && !workspace.data)) {
-            return nestedHead(t('grCompareTitle')) + loadingNote();
-        }
-        if (analyticsState.error === 'no_access' || workspace.error === 'no_access') {
-            return nestedHead(t('grCompareTitle')) + deniedNote();
-        }
+        const head = page(t('grCompareTitle'), t('grCompareLead'));
+        if ((analyticsState.loading && !analytics) || (workspace.loading && !workspace.data)) return head + loadingNote();
+        if (analyticsState.error === 'no_access' || workspace.error === 'no_access') return head + deniedNote();
         const dth = dailySeries(analytics, project);
         const report = (workspace.data?.reports || [])[0];
         const daily = report ? consoleDaily(report) : null;
         const overlap = overlapDays(dth, daily);
         const dthValues = (overlap.length ? dth.filter(row => overlap.includes(row.day)) : dth).map(row => row.installs);
+        const seriesCard = (title, sub, total, chart, accent) => '<section class="dth-card"><div class="dth-card-head"><div>' +
+            '<h3 class="dth-title-sm">' + e(title) + '</h3><span class="dth-note">' + e(sub) + '</span></div>' +
+            '<span class="dth-metric-md"' + (accent ? ' style="color:var(--dth-primary)"' : '') + '>' + e(total) + '</span></div>' + chart + '</section>';
         let consoleBlock = '';
         if (!report) {
-            consoleBlock = '<section class="dth-card"><p class="dth-note">' + e(t('grCompareNoConsole')) + '</p>' +
-                '<button type="button" class="dth-secondary" data-lf-action="gr-play-console">' + e(t('grStartConsole')) + '</button></section>';
+            consoleBlock = emptyCard('store', t('grConsoleOffTitle'), t('grCompareNoConsole'),
+                '<button type="button" class="dth-secondary" data-lf-action="gr-play-console">' + e(t('grStartConsole')) + '</button>');
         } else if (!daily) {
-            const acq = consoleMetricSum(report, 'acquisitions');
-            consoleBlock = '<section class="dth-card"><div class="lf-between"><div><strong>' + e(t('grConsoleSeries')) +
-                '</strong><p class="dth-note">' + e((report.period_start || '—') + ' — ' + (report.period_end || '—')) +
-                '</p></div><span class="dth-metric-md">' + metricOrDash(acq) + '</span></div>' +
-                '<p class="dth-note">' + e(t('grCompareAggregate')) + '</p></section>';
+            consoleBlock = seriesCard(t('grConsoleSeries'), (report.period_start || '—') + ' — ' + (report.period_end || '—'),
+                metricOrDash(consoleMetricSum(report, 'acquisitions')), note(t('grCompareAggregate')));
         } else if (!overlap.length) {
-            consoleBlock = '<section class="dth-card dth-empty"><h2 class="dth-h2">' + e(t('grCompareNoOverlap')) + '</h2>' +
-                '<p>' + e(t('grCompareNoOverlapBody', {a: report.period_start || '—', b: report.period_end || '—'})) + '</p></section>';
+            consoleBlock = emptyCard('calendar', t('grCompareNoOverlap'),
+                t('grCompareNoOverlapBody', {a: report.period_start || '—', b: report.period_end || '—'}),
+                '<button type="button" class="dth-secondary" data-lf-action="gr-play-console">' + e(t('grStartConsole')) + '</button>');
         } else {
             const values = daily.filter(row => overlap.includes(row.day)).map(row => row.value);
-            consoleBlock = '<section class="dth-card"><div class="lf-between"><div><strong>' + e(t('grConsoleSeries')) +
-                '</strong><p class="dth-note">' + e(t('grAcquisitions')) + '</p></div>' +
-                '<span class="dth-metric-md">' + number(values.reduce((a, b) => a + b, 0), 0) + '</span></div>' +
-                window.DthLive.chart(values, t('grConsoleSeries')) + '</section>';
+            consoleBlock = seriesCard(t('grConsoleSeries'), t('grAcquisitions'), number(values.reduce((a, b) => a + b, 0), 0),
+                window.DthLive.chart(values, t('grConsoleSeries'), true));
         }
-        return nestedHead(t('grCompareTitle')) +
-            '<p class="dth-note">' + e(t('grCompareLead')) + '</p>' +
-            '<section class="dth-card"><div class="lf-between"><div><strong>' + e(t('grDthSeries')) +
-            '</strong><p class="dth-note">' + e(t('grObservedInstalls')) + '</p></div>' +
-            '<span class="dth-metric-md">' + number(dthValues.reduce((a, b) => a + b, 0), 0) + '</span></div>' +
-            (dthValues.length ? window.DthLive.chart(dthValues, t('grDthSeries')) : '<p class="dth-note">' + e(t('lfCollecting')) + '</p>') +
-            '</section>' + consoleBlock +
-            '<p class="dth-note">' + e(t('grCompareDisclaimer')) + '</p>';
+        const axis = overlap.length > 1
+            ? '<div class="dth-axis"><span>' + e(overlap[0].slice(5)) + '</span><span>' + e(overlap[overlap.length - 1].slice(5)) + '</span></div>'
+            : '';
+        return head +
+            seriesCard(t('grDthSeries'), t('grObservedInstalls'), number(dthValues.reduce((a, b) => a + b, 0), 0),
+                dthValues.length ? window.DthLive.chart(dthValues, t('grDthSeries')) : note(t('lfCollecting')), true) +
+            consoleBlock + axis + note(t('grCompareDisclaimer'));
     }
 
     function renderSearch(project) {
         const id = Number(project.id || project.app_id);
         const search = window.LiveSearchIntelligence?.ensureSummary ? window.LiveSearchIntelligence.ensureSummary(id) : {data: null, loading: false};
         const items = search.data?.items || [];
-        const rows = items.slice(0, 8).map(item => {
-            let state = t('ovSearchUnmeasured');
-            if (item.source_mode === 'sandbox') state = 'Sandbox';
-            else if (item.position != null) state = '#' + number(item.position, 0);
-            else if (item.quality === 'partial') state = t('ovSearchPartial');
-            else if (item.quality === 'empty') state = t('ovSearchEmptySerp');
-            else if (item.measured_at) state = t('ovSearchNotFound');
-            return '<div class="dth-row"><span>' + e(item.query) + '<small class="dth-note"> · ' +
-                e([item.country, item.language].filter(Boolean).join(' · ')) + '</small></span><strong>' + e(state) + '</strong></div>';
+        const rows = items.slice(0, 8).map(entry => {
+            let state = t('ovSearchUnmeasured'), accent = false, warn = false;
+            if (entry.source_mode === 'sandbox') state = 'Sandbox';
+            else if (entry.position != null) { state = '#' + number(entry.position, 0); accent = true; }
+            else if (entry.quality === 'partial') { state = t('ovSearchPartial'); warn = true; }
+            else if (entry.quality === 'empty') state = t('ovSearchEmptySerp');
+            else if (entry.measured_at) state = t('ovSearchNotFound');
+            return item({
+                title: '«' + entry.query + '»',
+                sub: [entry.country, entry.language].filter(Boolean).join(' · ') || '—',
+                value: state, mono: !accent, accent, warn
+            });
         }).join('');
-        return nestedHead(t('grSearchTitle')) +
-            '<p class="dth-note">' + e(t('grSearchIndependent')) + '</p>' +
+        return page(t('grSearchTitle'), t('grSearchIndependent')) +
             (search.loading && !search.data ? loadingNote() : '') +
-            (rows ? '<section class="dth-rows">' + rows + '</section>' : '<p class="dth-note">' + e(t('grSearchEmpty')) + '</p>') +
-            '<p class="dth-note">' + e(t('grSearchDepthNote')) + '</p>' +
-            '<button type="button" class="dth-primary" data-lf-action="search">' + e(t('grOpenSearchWs')) + '</button>';
+            (rows ? '<div class="dth-list">' + rows + '</div>'
+                : emptyCard('search', t('grSearchTitle'), t('grSearchEmpty'))) +
+            note(t('grSearchDepthNote')) +
+            '<button type="button" class="dth-primary dth-block" data-lf-action="search">' + e(t('grOpenSearchWs')) + '</button>';
     }
 
     function renderSignals(project, analyticsState) {
         const analytics = analyticsState.data;
-        if (analyticsState.loading && !analytics) return nestedHead(t('grSignalsTitle')) + loadingNote();
-        if (analyticsState.error === 'no_access') return nestedHead(t('grSignalsTitle')) + deniedNote();
-        if (!analytics) return nestedHead(t('grSignalsTitle')) + errorNote();
+        const head = page(t('grSignalsTitle'), t('grSignalsLead'));
+        if (analyticsState.loading && !analytics) return head + loadingNote();
+        if (analyticsState.error === 'no_access') return head + deniedNote();
+        if (!analytics) return head + errorNote();
         const signals = analytics.action_summary?.signals || [];
         const risks = analytics.risk_triggers || [];
         const signalHtml = signals.length ? signals.map(signal => {
@@ -733,28 +740,21 @@
                     channel: t(CHANNELS[signal.channel] || 'pulseUnknownSource')
                 })
                 : signal.code;
-            return '<article class="dth-card"><p class="dth-note">' + e(t('grFactModel')) + '</p><strong>' + e(copy) + '</strong>' +
-                '<p class="dth-note">' + e(t('grSignalMeta', {code: signal.code, period: analytics.window?.current_end || '—'})) + '</p></article>';
-        }).join('') : '<p class="dth-note">' + e(t('grSignalsNone')) + '</p>';
-        const riskHtml = risks.map(item =>
-            kv(item.code, item.status || t('grNoData'))
-        ).join('');
-        return nestedHead(t('grSignalsTitle')) +
-            '<p class="dth-note">' + e(t('grSignalsLead')) + '</p>' + signalHtml +
-            '<h2 class="dth-kicker">' + e(t('grRiskTitle')) + '</h2><section class="dth-rows">' + riskHtml + '</section>' +
-            '<p class="dth-note">' + e(t('grNoFakeAi')) + '</p>';
+            return '<article class="dth-card"><div class="dth-card-head"><span class="dth-event-kicker">' + icon('activity') + e(t('grFactModel')) + '</span>' +
+                '<span class="dth-card-meta">' + e(analytics.window?.current_end || '—') + '</span></div>' +
+                '<div class="dth-insight"><p><b>' + e(t('grObservationLabel')) + ':</b> ' + e(copy) + '</p></div>' +
+                note(t('grSignalMeta', {code: signal.code, period: analytics.window?.current_end || '—'})) + '</article>';
+        }).join('') : emptyCard('check', t('grSignalsNone'), t('grSignalsCalmBody'));
+        const riskHtml = risks.length ? section(t('grRiskTitle'), '<div class="dth-list">' + risks.map(entry =>
+            item({title: entry.code, small: true, value: entry.status || t('grNoData'), mono: true})
+        ).join('') + '</div>') : '';
+        return head + '<div class="dth-stack">' + signalHtml + '</div>' + riskHtml + note(t('grNoFakeAi'));
     }
 
-    function nestedHead(title) {
-        return '<div class="lf-between"><h2 class="dth-h2">' + e(title) + '</h2></div>';
-    }
-    function loadingView() { return nestedHead('') + loadingNote(); }
-    function deniedView() { return nestedHead('') + deniedNote(); }
-    function errorView() { return nestedHead('') + errorNote(); }
-    function loadingNote() { return '<p class="dth-note">' + e(t('pulseLoading')) + '</p>'; }
-    function deniedNote() { return '<p class="dth-note">' + e(t('pulseNoAccess')) + '</p>'; }
+    function loadingNote() { return note(t('pulseLoading')); }
+    function deniedNote() { return note(t('pulseNoAccess')); }
     function errorNote() {
-        return '<p class="dth-note">' + e(t('pulseError')) + '</p><button type="button" class="dth-secondary" data-lf-action="gr-retry">' + e(t('pulseRetry')) + '</button>';
+        return note(t('pulseError')) + '<button type="button" class="dth-secondary" data-lf-action="gr-retry">' + e(t('pulseRetry')) + '</button>';
     }
     function metricOrDash(value) { return value == null ? '—' : number(value, 0); }
 
@@ -782,6 +782,14 @@
         notify(appId);
     }
     function hasNested(appId) { return stateOf(appId).view !== 'home'; }
+    function headerAside(appId) {
+        const view = stateOf(appId).view;
+        if (view === 'pulse') {
+            return '<button type="button" class="dth-context-aside" data-lf-action="gr-compare">' + e(t('grCompareWithPlay')) + '</button>';
+        }
+        if (view === 'indexes') return '<span class="dth-context-aside">' + e(t('grInternalModels')) + '</span>';
+        return '';
+    }
     function closeNested(appId) {
         const st = stateOf(appId);
         if (st.view === 'home') return false;
@@ -833,5 +841,5 @@
         if (id) { playCache.delete(id); playAt.delete(id); notify(id); }
     });
 
-    window.LFGrowth = {render, act, hasNested, closeNested, openView, reset, ensureAnalytics, stateOf};
+    window.LFGrowth = {render, act, hasNested, closeNested, headerAside, openView, reset, ensureAnalytics, stateOf};
 })();

@@ -161,7 +161,7 @@ const live = (id, extra = {}) => Object.assign({
         });
         const shot = async name => {
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: false});
+            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: process.env.LF_TEST_FULL === '1'});
         };
         await page.goto(origin);
         await page.waitForFunction(() => window.currentUser?.username === 'test_user');
@@ -178,12 +178,16 @@ const live = (id, extra = {}) => Object.assign({
         await page.locator('[data-lf-action="gr-pulse"]').click();
         await page.locator('[data-lf-action="gr-period-14"]').waitFor();
         await page.locator('[data-lf-action="gr-period-28"]').click();
-        await page.locator('.lf-growth-ws .dth-note', {hasText: language === 'en' ? '28/30-day daily series' : '28/30 дней'}).waitFor();
+        await page.locator('.lf-growth-ws', {hasText: language === 'en' ? '28/30-day daily series' : '28/30 дней'}).waitFor();
+        assert.equal(await page.locator('[data-lf-tab]').count(), 0);
+        assert.match(await page.locator('.dth-context .dth-back').innerText(), language === 'en' ? /Growth/ : /Развитие/);
+        await page.locator('.dth-context [data-lf-action="gr-compare"]').waitFor();
         await shot(language + '-' + width + '-growth-pulse');
-        await page.evaluate(() => window.LFProjectSpace.back());
+        await page.locator('.dth-context .dth-back').click();
+        await page.locator('[data-lf-tab="growth"][aria-pressed="true"]').waitFor();
         await page.locator('[data-lf-action="gr-retention"]').click();
-        await page.locator('.dth-cohort').first().waitFor();
-        assert.match(await page.locator('.dth-cohort').first().innerText(), /13\s*\/\s*17/);
+        await page.locator('.lf-growth-ws .dth-tile').first().waitFor();
+        assert.match(await page.locator('.lf-growth-ws .dth-tile').first().innerText(), /13\s*\/\s*17/);
         await shot(language + '-' + width + '-growth-retention');
         await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('[data-lf-action="gr-indexes"]').click();
@@ -213,6 +217,7 @@ const live = (id, extra = {}) => Object.assign({
         await page.locator('[data-lf-action="gr-signals"]').click();
         await page.locator('.lf-growth-ws').getByText('SOURCE_IMBALANCE').waitFor();
         await shot(language + '-' + width + '-growth-signals');
+        await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('[data-lf-action="switch-project"]').click();
         await page.locator('[data-lf-pick="72"]').click();
         await page.locator('[data-lf-tab="growth"]').click();

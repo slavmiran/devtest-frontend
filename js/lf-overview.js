@@ -90,6 +90,20 @@
         return metricByApp.get(id) || 'installs';
     }
 
+    function fmt(value, digits) {
+        return new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits: digits == null ? 1 : digits}).format(Number(value));
+    }
+    function note(text) { return '<p class="dth-note">' + e(text) + '</p>'; }
+    function item(options) { return window.DthLive.item(options); }
+    function kv(label, value, kind) { return window.DthLive.kv(label, value, kind); }
+    function section(title, body, aside, label) {
+        return '<section class="dth-section" aria-label="' + e(label || title) + '"><div class="dth-section-head"><h2 class="dth-h2">' + e(title) + '</h2>' +
+            (aside || '') + '</div>' + body + '</section>';
+    }
+    function cardHead(title, aside) {
+        return '<div class="dth-card-head"><h2 class="dth-h2">' + e(title) + '</h2>' + (aside || '') + '</div>';
+    }
+
     function dynamics(project) {
         const metrics = project.live_metrics || {};
         const key = metricState(project);
@@ -97,133 +111,124 @@
         const vel = metrics.installs || metrics.install_velocity || {};
         const avgRet = metrics.avg_retention_days;
         const openSlots = metrics.active_users;
-        const head = '<div class="lf-between"><h2 class="dth-h2">' + e(t('ovDynamics')) + '</h2>' +
-            '<button type="button" class="lf-link" data-lf-action="pulse">' + e(t('dthMore')) + '</button></div>';
+        const head = cardHead(t('ovDynamics'),
+            '<button type="button" class="dth-link" data-lf-action="pulse">' + e(t('dthMore')) + icon('arrow') + '</button>');
         const switcher = '<div class="dth-seg" role="tablist">' +
             [['installs', 'dthMetricInstalls'], ['pace', 'dthMetricPace'], ['slots', 'dthMetricSlots']].map(([id, label]) =>
                 '<button type="button" data-lf-action="ov-metric-' + id + '" aria-pressed="' + (key === id) + '">' + e(t(label)) + '</button>'
             ).join('') + '</div>';
+        const open = (body) => '<section class="dth-card is-roomy" aria-label="' + e(t('ovDynamics')) + '">' + head + switcher + body + '</section>';
+        const metric = (value, hint, delta) => '<div class="dth-metric-row"><div><span class="dth-metric-lg">' + e(value) + '</span>' +
+            '<span class="dth-body">' + e(hint) + '</span></div>' + (delta ? '<span class="dth-delta">' + e(delta) + '</span>' : '') + '</div>';
 
         if (key === 'slots') {
-            return '<section class="dth-card" aria-label="' + e(t('ovDynamics')) + '">' + head + switcher +
-                '<div><span class="dth-metric-lg">' + number(openSlots) + '</span>' +
-                '<div class="dth-note">' + e(t('dthSlotsHint')) + '</div></div>' +
-                '<p class="dth-note">' + e(t('dthNotDau')) + '</p></section>';
+            return open(metric(number(openSlots), t('dthSlotsHint')) + note(t('dthNotDau')));
         }
         if (key === 'pace') {
             const perDay = vel.per_day != null ? Number(vel.per_day) : null;
             const seriesOk = Array.isArray(values) && values.length === 7;
-            return '<section class="dth-card">' + head + switcher +
-                '<div class="lf-between"><div><span class="dth-metric-lg">' +
-                (perDay == null ? '—' : e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits: 1}).format(perDay))) +
-                '</span><div class="dth-note">' + e(t('dthPaceHint')) + '</div></div></div>' +
-                (seriesOk ? window.DthLive.chart(values, t('dthPaceHint')) : '<p class="dth-note">' + e(t('lfCollecting')) + '</p>') +
-                '<p class="dth-note">' + e(t('dthNotDau')) + '</p></section>';
+            return open(metric(perDay == null ? '—' : fmt(perDay), t('dthPaceHint')) +
+                (seriesOk ? window.DthLive.chart(values, t('dthPaceHint')) : note(t('lfCollecting'))) +
+                note(t('dthNotDau')));
         }
         if (!Array.isArray(values) || values.length !== 7 || !values.every(n => Number.isInteger(n) && n >= 0)) {
-            return '<section class="dth-card">' + head + switcher +
-                '<p class="dth-note">' + e(t('lfCollecting')) + '</p>' +
-                (avgRet != null ? '<p class="dth-note">' + e(t('dthRetentionHint', {n: avgRet})) + '</p>' : '') +
-                '</section>';
+            return open('<div class="dth-metric-row"><div><span class="dth-metric-lg is-muted">—</span>' +
+                '<span class="dth-body">' + e(t('lfCollecting')) + '</span></div></div>' +
+                (avgRet != null ? note(t('dthRetentionHint', {n: avgRet})) : ''));
         }
         const sum = values.reduce((a, b) => a + b, 0);
         const perDay = vel.per_day != null ? Number(vel.per_day) : Math.round(sum * 10 / 7) / 10;
         const peak = Math.max(...values);
-        const open = !!detailByApp.get(Number(project.id));
-        return '<section class="dth-card">' + head + switcher +
-            '<div class="lf-between"><div><span class="dth-metric-lg">' + number(sum) + '</span>' +
-            '<div class="dth-note">' + e(t('dthInstallsHint')) + '</div></div>' +
-            '<span class="dth-metric-md">' + e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits: 1}).format(perDay)) +
-            ' ' + e(t('ovPerDay')) + '</span></div>' +
+        const expanded = !!detailByApp.get(Number(project.id));
+        return open(metric(number(sum), t('dthInstallsHint'), fmt(perDay) + ' ' + t('ovPerDay')) +
             window.DthLive.chart(values, t('lwsGraph', {values: values.join(', ')})) +
-            '<button type="button" class="lf-link" data-lf-action="ov-detail" aria-expanded="' + open + '">' +
-            e(t(open ? 'dthHideDetails' : 'dthShowDetails')) + '</button>' +
-            (open ? '<div class="dth-rows"><div class="dth-row"><span>' + e(t('ovAvgPace')) + '</span><strong>' +
-                e(new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits: 1}).format(perDay)) +
-                '</strong></div><div class="dth-row"><span>' + e(t('dthPeak')) + '</span><strong>' + number(peak) +
-                '</strong></div></div>' : '') +
-            '<p class="dth-note">' + e(t('dthNotDau')) + '</p></section>';
+            '<div class="dth-card-head"><span class="dth-note">' + e(t('dthNotDau')) + '</span>' +
+            '<button type="button" class="dth-more" data-lf-action="ov-detail" aria-expanded="' + expanded + '">' +
+            e(t(expanded ? 'dthHideDetails' : 'dthShowDetails')) + icon('down') + '</button></div>' +
+            (expanded ? '<div class="dth-accordion"><div class="dth-kvs">' +
+                kv(t('ovAvgPace'), fmt(perDay) + ' ' + t('ovPerDay'), 'num') +
+                kv(t('dthPeak'), number(peak), 'num') + '</div></div>' : ''));
     }
 
     function renderTopic(project, selectedId) {
         const topic = window.LiveTopic?.ensureSummary ? window.LiveTopic.ensureSummary(selectedId) : {loaded: false, loading: false, error: null, published: false, coolLeft: 0, bumpPrice: 100};
-        const head = '<button type="button" class="lf-ov-whead" data-lf-action="mg-topic"><span>' + icon('send') + '<strong>' + e(t('ovTopicTitle')) + '</strong></span>' + icon('chev') + '</button>';
-        if (topic.loading) return '<section class="lf-ov-card lf-ov-topic-v2 dth-card">' + head + '<p class="lf-note">' + e(t('ovTopicLoading')) + '</p></section>';
-        if (topic.error) return '<section class="lf-ov-card lf-ov-topic-v2 dth-card">' + head + '<p class="lf-note">' + e(t('ovTopicError')) + '</p></section>';
+        const head = cardHead(t('ovTopicTitle'),
+            '<button type="button" class="dth-link" data-lf-action="mg-topic" aria-label="' + e(t('ovTopicTitle')) + '">' + icon('chev') + '</button>');
+        const wrap = body => '<section class="dth-card lf-ov-topic-v2">' + head + body + '</section>';
+        if (topic.loading) return wrap(note(t('ovTopicLoading')));
+        if (topic.error) return wrap(note(t('ovTopicError')));
         if (!topic.published) {
-            return '<section class="lf-ov-card lf-ov-topic-v2 dth-card">' + head +
-                '<div class="lf-ov-topic-empty"><small>' + e(t('ovTopicNone')) + '</small>' +
-                '<button type="button" class="lf-ov-topic-btn" data-lf-action="mg-topic">' + e(t('ovTopicPublish')) + '</button></div></section>';
+            return wrap('<p class="dth-body">' + e(t('ovTopicNone')) + '</p>' +
+                '<button type="button" class="dth-secondary dth-block" data-lf-action="mg-topic">' + icon('send') + '<span>' + e(t('ovTopicPublish')) + '</span></button>');
         }
         const refAt = topic.lastBumpAt && topic.updatedAt
             ? (Date.parse(topic.lastBumpAt) >= Date.parse(topic.updatedAt) ? {key: 'ovTopicBumped', at: topic.lastBumpAt} : {key: 'ovTopicUpdated', at: topic.updatedAt})
             : (topic.lastBumpAt ? {key: 'ovTopicBumped', at: topic.lastBumpAt} : (topic.updatedAt ? {key: 'ovTopicUpdated', at: topic.updatedAt} : null));
-        const foot = refAt ? '<small class="lf-ov-caption">' + e(t(refAt.key, {when: relTime(refAt.at)})) + '</small>' : '';
+        const foot = refAt ? note(t(refAt.key, {when: relTime(refAt.at)})) : '';
         const price = number(topic.bumpPrice || 100) + ' $BUST';
         const disabled = topic.coolLeft > 0 || !topic.isPublic;
-        const bumpBtn = '<button type="button" class="lf-ov-bump-btn" data-lf-action="mg-topic-bump"' + (disabled ? ' disabled' : '') + '>' +
-            '<strong>' + e(topic.coolLeft > 0 ? t('ovTopicCooldown', {min: Math.ceil(topic.coolLeft / 60)}) : ('↑ ' + t('ovTopicBumpShort'))) + '</strong>' +
-            '<small>' + e(price) + '</small></button>';
+        const bumpBtn = '<button type="button" class="dth-secondary" data-lf-action="mg-topic-bump"' + (disabled ? ' disabled' : '') + '>' +
+            '<span>' + e(topic.coolLeft > 0 ? t('ovTopicCooldown', {min: Math.ceil(topic.coolLeft / 60)}) : ('↑ ' + t('ovTopicBumpShort'))) + '</span>' +
+            '<span class="dth-item-mono">' + e(price) + '</span></button>';
         if (topic.positionAvailable && topic.position != null && topic.totalActive != null) {
             const pct = topic.totalActive > 1 ? Math.max(8, Math.min(100, Math.round(((topic.totalActive - topic.position) / (topic.totalActive - 1)) * 100))) : 100;
-            return '<section class="lf-ov-card lf-ov-topic-v2 dth-card">' + head +
-                '<div class="lf-ov-topic-main"><div class="lf-ov-topic-rank"><small>' + e(t('ovTopicRankLabel')) + '</small>' +
-                '<div class="lf-ov-rank-num"><strong>#' + e(number(topic.position)) + '</strong><span>' + e(t('ovTopicOfTotal', {n: number(topic.totalActive)})) + '</span></div></div>' +
-                bumpBtn + '</div><div class="lf-ov-topic-bar"><i style="width:' + pct + '%"></i></div>' + foot + '</section>';
+            return wrap('<div class="dth-metric-row"><div><span class="dth-body">' + e(t('ovTopicRankLabel')) + '</span>' +
+                '<span class="dth-metric-md">#' + e(number(topic.position)) + ' <small>' + e(t('ovTopicOfTotal', {n: number(topic.totalActive)})) + '</small></span></div>' +
+                bumpBtn + '</div><div class="dth-progress"><i style="width:' + pct + '%"></i></div>' + foot);
         }
         const reasonKey = topic.positionReason === 'not_public' ? 'ovTopicNotPublic' : 'ovTopicRankUnavailable';
-        return '<section class="lf-ov-card lf-ov-topic-v2 dth-card">' + head +
-            '<div class="lf-ov-topic-main"><div class="lf-ov-topic-rank"><small>' + e(t(reasonKey)) + '</small>' +
-            '<strong>' + e(t('ovTopicPublished')) + '</strong></div>' + bumpBtn + '</div>' + foot + '</section>';
+        return wrap('<div class="dth-metric-row"><div><span class="dth-title-sm">' + e(t('ovTopicPublished')) + '</span>' +
+            '<span class="dth-body">' + e(t(reasonKey)) + '</span></div>' + bumpBtn + '</div>' + foot);
     }
 
     function renderSearch(selectedId) {
         const st = window.LiveSearchIntelligence?.ensureSummary ? window.LiveSearchIntelligence.ensureSummary(selectedId) : {loaded: false, loading: false, error: null, unavailable: true, data: null};
-        const head = '<button type="button" class="lf-ov-whead" data-lf-action="search"><span>' + icon('search') + '<strong>' + e(t('ovSearchTitle')) + '</strong></span>' + icon('chev') + '</button>';
-        if (st.loading) return '<section class="lf-ov-card lf-ov-search-v2 dth-card">' + head + '<p class="lf-note">' + e(t('ovSearchLoading')) + '</p></section>';
-        if (st.error) return '<section class="lf-ov-card lf-ov-search-v2 dth-card">' + head + '<div class="lf-ov-search-err"><small>' + e(t('ovSearchError')) + '</small><button type="button" class="lf-link" data-lf-action="si-summary-retry">' + e(t('ovSearchRetry')) + '</button></div></section>';
-        const d = st.data;
-        if (!d || d.unavailable || (!d.tracked_count && (!d.items || !d.items.length))) {
-            return '<section class="lf-ov-card lf-ov-search-v2 dth-card">' + head + '<p class="lf-note">' + e(t('lfNoMeasurements')) + '</p>' +
-                '<div class="lf-ov-search-foot"><span></span><button type="button" class="lf-link" data-lf-action="search">' + e(t('ovSearchMore')) + '</button></div></section>';
+        const head = cardHead(t('ovSearchTitle'),
+            '<button type="button" class="dth-link" data-lf-action="search">' + e(t('dthMore')) + icon('arrow') + '</button>');
+        const wrap = body => '<section class="dth-card lf-ov-search-v2">' + head + body + '</section>';
+        if (st.loading) return wrap(note(t('ovSearchLoading')));
+        if (st.error) {
+            return wrap('<div class="dth-card-head"><span class="dth-note">' + e(t('ovSearchError')) + '</span>' +
+                '<button type="button" class="dth-link" data-lf-action="si-summary-retry">' + e(t('ovSearchRetry')) + '</button></div>');
         }
+        const d = st.data;
+        if (!d || d.unavailable || (!d.tracked_count && (!d.items || !d.items.length))) return wrap(note(t('lfNoMeasurements')));
         const topLabel = d.recent_only ? t('ovSearchRecentCount') : t('ovSearchTrackedCount');
         const topNum = d.recent_only ? number(d.measured_count || d.items.length) : number(d.tracked_count);
-        const rowsHtml = (d.items || []).slice(0, 3).map(item => {
-            const localeText = [item.country, item.language ? item.language.toUpperCase() : ''].filter(Boolean).join(' · ');
-            const sbPill = item.source_mode === 'sandbox' ? '<em class="lf-si-pill">Sandbox</em>' : '';
-            let rightHtml;
-            if (item.position != null) {
-                const ch = item.change;
-                const delta = ch != null && ch !== 0
-                    ? '<em class="lf-si-delta ' + (ch > 0 ? 'is-up' : 'is-down') + '">' + (ch > 0 ? '+' + ch : '−' + Math.abs(ch)) + '</em>'
-                    : '';
-                rightHtml = '<span class="lf-si-pos"><strong>#' + e(number(item.position)) + '</strong>' + delta + '</span>';
-            } else if (item.quality === 'partial') {
-                rightHtml = '<span class="lf-si-state is-warn">' + e(t('ovSearchPartial')) + '</span>';
-            } else if (item.quality === 'empty') {
-                rightHtml = '<span class="lf-si-state">' + e(t('ovSearchEmptySerp')) + '</span>';
-            } else if (!item.measured_at) {
-                rightHtml = '<span class="lf-si-state">' + e(t('ovSearchUnmeasured')) + '</span>';
+        const rows = (d.items || []).slice(0, 3).map(row => {
+            const localeText = [row.country, row.language ? row.language.toUpperCase() : ''].filter(Boolean).join(' · ');
+            const sub = (localeText || '—') + (row.source_mode === 'sandbox' ? ' · Sandbox' : '');
+            let value;
+            let mono = false;
+            let warn = false;
+            if (row.position != null) {
+                const ch = row.change;
+                value = '#' + number(row.position) + (ch != null && ch !== 0 ? ' ' + (ch > 0 ? '+' + ch : '−' + Math.abs(ch)) : '');
+                mono = true;
+            } else if (row.quality === 'partial') {
+                value = t('ovSearchPartial');
+                warn = true;
+            } else if (row.quality === 'empty') {
+                value = t('ovSearchEmptySerp');
+            } else if (!row.measured_at) {
+                value = t('ovSearchUnmeasured');
             } else {
-                rightHtml = '<span class="lf-si-state">' + e(t('ovSearchNotFound')) + '</span>';
+                value = t('ovSearchNotFound');
             }
-            return '<div class="lf-si-row"><div class="lf-si-copy"><strong>' + e(item.query) + '</strong>' +
-                '<small>' + e(localeText || '—') + sbPill + '</small></div>' + rightHtml + '</div>';
+            return item({title: row.query, sub, small: true, value, mono, text: !mono, cls: warn ? 'is-warn' : ''});
         }).join('');
-        const footLeft = d.last_measured_at ? t('ovSearchLastMeasure', {when: relTime(d.last_measured_at)}) : '';
-        return '<section class="lf-ov-card lf-ov-search-v2 dth-card">' + head +
-            '<div class="lf-ov-search-stats"><div><small>' + e(topLabel) + '</small><strong>' + topNum + '</strong></div>' +
-            '<div><small>' + e(t('ovSearchObservedCount')) + '</small><strong>' + number(d.observed_count || 0) + '</strong></div></div>' +
-            '<div class="lf-si-list">' + rowsHtml + '</div>' +
-            '<div class="lf-ov-search-foot"><small>' + e(footLeft) + '</small><button type="button" class="lf-link" data-lf-action="search">' + e(t('ovSearchMore')) + '</button></div></section>';
+        return wrap('<div class="dth-tiles">' +
+            '<div class="dth-tile"><small>' + e(topLabel) + '</small><strong>' + topNum + '</strong></div>' +
+            '<div class="dth-tile"><small>' + e(t('ovSearchObservedCount')) + '</small><strong>' + number(d.observed_count || 0) + '</strong></div></div>' +
+            (rows ? '<div class="dth-list">' + rows + '</div>' : '') +
+            (d.last_measured_at ? note(t('ovSearchLastMeasure', {when: relTime(d.last_measured_at)})) : ''));
     }
 
     function renderExtensions(project, compact) {
         const model = window.DthLive.extensionsModel(project);
         const slots = model.occupied.slice(0, 3);
         while (slots.length < 3) slots.push(null);
-        const cards = slots.map((slot, index) => {
+        const cards = slots.map(slot => {
             if (!slot) {
                 return '<button type="button" class="dth-slot is-free" data-lf-action="ext-catalog">' +
                     icon('plus') + '<div><strong>' + e(t('dthSlotFree')) + '</strong><small>' + e(t('dthSlotPick')) + '</small></div></button>';
@@ -232,23 +237,39 @@
                 icon(slot.kind === 'bridge' ? 'link' : slot.kind === 'keywords' ? 'key' : 'route') +
                 '<div><strong>' + e(t(slot.titleKey)) + '</strong><small>' + e(slot.detail || t('mgStatusOn')) + '</small></div></button>';
         }).join('');
-        return '<section class="dth-card" aria-label="' + e(t('dthExtensions')) + '"><div class="lf-between"><h2 class="dth-h2">' +
-            e(t('dthExtensions')) + '</h2><span class="dth-note">' + e(t('dthExtRealOnly')) + '</span></div>' +
-            (compact ? '<p class="dth-note">' + e(t('dthExtOccupied', {n: model.occupied.length})) + '</p>' :
-                '<div class="dth-slots">' + cards + '</div>') +
-            '<p class="dth-note">' + e(t('dthExtNoUniversal')) + '</p></section>';
+        const body = compact
+            ? '<div class="dth-list">' + item({action: 'ext-catalog', icon: 'plus', title: t('dthExtOccupied', {n: model.occupied.length}), sub: t('dthSlotPick')}) + '</div>'
+            : '<div class="dth-slots">' + cards + '</div>';
+        return section(t('dthExtensions'), body + note(t('dthExtNoUniversal')),
+            '<span class="dth-card-meta">' + e(t('dthExtRealOnly')) + '</span>');
     }
 
     function newProject(project) {
-        return '<section class="dth-card dth-empty">' + icon('users') +
+        return '<section class="dth-card is-roomy dth-empty"><span class="dth-badge">' + icon('users') + '</span>' +
             '<h2 class="dth-h2">' + e(t('dthNewTitle')) + '</h2>' +
             '<p>' + e(t('dthNewBody')) + '</p>' +
-            '<button type="button" class="dth-primary" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button></section>' +
-            '<section class="dth-card"><h2 class="dth-h2">' + e(t('dthHowAttract')) + '</h2><div class="dth-rows">' +
-            '<div class="dth-row"><span>' + e(t('mgMutualFormat')) + '</span><strong>' + e(t('dthFmtMutual')) + '</strong></div>' +
-            '<div class="dth-row"><span>Bridge</span><strong>' + e(t('dthFmtBridge')) + '</strong></div>' +
-            '<div class="dth-row"><span>' + e(t('mgContractsFormat')) + '</span><strong>' + e(t('dthFmtContract')) + '</strong></div>' +
-            '</div></section>' + renderExtensions(project, false);
+            '<button type="button" class="dth-primary dth-block" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button></section>' +
+            section(t('dthHowAttract'), '<div class="dth-list">' +
+                item({icon: 'users', title: t('mgMutualFormat'), sub: t('dthFmtMutual'), wrap: true}) +
+                item({icon: 'link', title: 'Bridge', sub: t('dthFmtBridge'), wrap: true}) +
+                item({icon: 'star', title: t('mgContractsFormat'), sub: t('dthFmtContract'), wrap: true}) +
+                '</div>') +
+            renderExtensions(project, false);
+    }
+
+    function attentionCard(events) {
+        if (!events.length) return '';
+        const [lead, ...rest] = events;
+        return '<section class="dth-card is-roomy is-warn dth-attention" aria-label="' + e(t('dthAttentionN', {n: events.length})) + '">' +
+            '<div class="dth-card-head is-top"><div><span class="dth-event-kicker is-warn">' + e(t('dthAttentionN', {n: events.length})) + '</span>' +
+            '<h2 class="dth-h2">' + e(lead.title) + '</h2></div>' + icon('bell') + '</div>' +
+            '<p class="dth-body">' + e(lead.body) + '</p>' +
+            (rest.length ? '<div class="dth-well dth-list">' + rest.map(ev => item({
+                action: ev.action, title: ev.title, sub: ev.body, small: true, wrap: true, warn: ev.tone === 'error',
+                value: ev.cta, text: true, accent: true
+            })).join('') + '</div>' : '') +
+            '<button type="button" class="dth-primary dth-block" data-lf-action="' + lead.action + '">' + e(lead.cta) + icon('arrow') + '</button>' +
+            '</section>';
     }
 
     function render(project, ctx) {
@@ -258,29 +279,25 @@
         const ready = dataReady(project);
         const configured = cooperationReady(project);
         const first = ctx.first || '';
-        const title = '<div class="lf-between lf-overview-title"><h3>' + e(t('lfMyOverview')) +
-            '</h3><button type="button" class="lf-link" data-lf-action="widgets" aria-expanded="' + !!ctx.editing + '">' +
+        const title = '<div class="dth-section-head lf-overview-title"><h2 class="dth-group-title">' + e(t('lfMyOverview')) +
+            '</h2><button type="button" class="dth-link" data-lf-action="widgets" aria-expanded="' + !!ctx.editing + '">' +
             icon('sliders') + e(t(ctx.editing ? 'lfDone' : 'lfWidgets')) + '</button></div>' +
             (ctx.editing ? ctx.widgetSettings : '');
 
         const campaignsKnown = Array.isArray(project.live_campaign_rows);
         if (campaignsKnown && !configured && !(project.testers || []).length) {
-            return first + title + '<div class="dth-workspace">' + newProject(project) + '</div>';
+            return first + '<div class="dth-workspace">' + title + newProject(project) + '</div>';
         }
 
         let status = '';
         if (!ready) {
-            status = '<div class="dth-unknown">' + e(t('dthStatusUnknown')) + '</div>';
+            status = '<div class="dth-unknown"><span>' + icon('hourglass') + e(t('dthStatusUnknown')) + '</span></div>';
         } else if (!events.length) {
-            status = '<div class="dth-calm"><span>' + icon('check') + ' ' + e(t('dthCalm')) + '</span></div>';
+            status = '<div class="dth-calm"><span>' + icon('check') + e(t('dthCalm')) + '</span></div>';
         }
 
         const blocks = {
-            attention: () => events.length ? '<section class="dth-attention">' + events.map(ev =>
-                '<article class="dth-event"><div class="dth-event-kicker is-' + ev.tone + '">' + e(ev.title) + '</div>' +
-                '<p>' + e(ev.body) + '</p><div class="dth-event-actions">' +
-                '<button type="button" class="dth-primary" data-lf-action="' + ev.action + '">' + e(ev.cta) + '</button>' +
-                '</div></article>').join('') + '</section>' : '',
+            attention: () => attentionCard(events),
             pulse: () => dynamics(project),
             cooperation: () => {
                 const main = mainRoute(project);
@@ -288,22 +305,21 @@
                 const brActive = !!(bridge && bridge.status === 'active');
                 const mutualOn = !!(main && main.status === 'active');
                 const contractsOn = !!(main && main.contracts_enabled);
-                return '<section class="dth-card"><div class="lf-between"><button type="button" class="lf-link lf-widget-heading" data-lf-action="open-manage">' +
-                    e(t('ovCooperation')) + '</button>' + icon('chev') + '</div><div class="dth-rows">' +
-                    '<div class="dth-row"><span>Bridge</span><strong>' + e(bridge ? (brActive ? t('mgStatusBridgeOn') : t('mgStatusBridgeOff')) : '—') + '</strong></div>' +
-                    '<div class="dth-row"><span>' + e(t('mgMutualFormat')) + '</span><strong>' + e(t(!main ? 'mgStatusDraft' : (mutualOn ? 'mgStatusOn' : 'mgStatusOff'))) + '</strong></div>' +
-                    '<div class="dth-row"><span>' + e(t('mgContractsFormat')) + '</span><strong>' + e(t(contractsOn ? 'mgStatusOn' : 'mgStatusOff')) + '</strong></div>' +
-                    (intakeStopped(project) ? '<div class="dth-row"><span>' + e(t('dthIntake')) + '</span><strong>' + e(t('dthIntakeStopped')) + '</strong></div>' : '') +
-                    '</div></section>';
+                return section(t('ovCooperation'), '<div class="dth-list">' +
+                    item({icon: 'link', title: 'Bridge', value: bridge ? (brActive ? t('mgStatusBridgeOn') : t('mgStatusBridgeOff')) : '—', text: true, accent: brActive}) +
+                    item({icon: 'users', title: t('mgMutualFormat'), value: t(!main ? 'mgStatusDraft' : (mutualOn ? 'mgStatusOn' : 'mgStatusOff')), text: true, accent: mutualOn}) +
+                    item({icon: 'star', title: t('mgContractsFormat'), value: t(contractsOn ? 'mgStatusOn' : 'mgStatusOff'), text: true, accent: contractsOn}) +
+                    (intakeStopped(project) ? item({icon: 'lock', title: t('dthIntake'), value: t('dthIntakeStopped'), text: true, cls: 'is-warn'}) : '') +
+                    '</div>',
+                    '<button type="button" class="dth-link lf-widget-heading" data-lf-action="open-manage">' + e(t('dthMore')) + icon('chev') + '</button>');
             },
             kpis: () => {
                 const avgRet = project.live_metrics?.avg_retention_days;
                 const pool = project.live_project_control?.pool_available;
-                return '<section class="dth-card"><div class="dth-rows">' +
-                    '<button type="button" class="dth-row" data-lf-action="pulse"><span>' + e(t('ovAvgRetention')) + '</span><strong>' +
-                    (avgRet == null ? '—' : e(String(avgRet))) + '</strong></button>' +
-                    '<button type="button" class="dth-row" data-lf-action="open-contracts"><span>' + e(t('lfPool')) + '</span><strong>' +
-                    number(pool) + ' $BUST</strong></button></div></section>';
+                return '<div class="dth-list">' +
+                    item({action: 'pulse', icon: 'clock', title: t('ovAvgRetention'), value: avgRet == null ? '—' : String(avgRet), mono: true}) +
+                    item({action: 'open-contracts', icon: 'wallet', title: t('lfPool'), value: number(pool) + ' $BUST', mono: true}) +
+                    '</div>';
             },
             topic: () => renderTopic(project, selectedId),
             search: () => renderSearch(selectedId),
@@ -312,7 +328,7 @@
 
         const attentionFirst = widgets.includes('attention') ? blocks.attention() : '';
         const rest = widgets.filter(key => key !== 'attention').map(key => blocks[key]?.() || '').join('');
-        return first + title + '<div class="dth-workspace">' + status + attentionFirst +
+        return first + '<div class="dth-workspace">' + title + status + attentionFirst +
             '<div class="lf-ov-stack">' + rest + '</div></div>';
     }
 

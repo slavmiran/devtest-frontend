@@ -47,7 +47,10 @@
         house:'<path d="M3 10.5 12 3l9 7.5M5 9.5V20h14V9.5M9.5 20v-6h5v6"/>',
         bug:'<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM9 4l1.5 2M15 4l-1.5 2M4 12h4m8 0h4M5 17l3-1m11 1-3-1M5 8l3 1m11-1-3 1"/>',
         bulb:'<path d="M9 18h6m-5 3h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/>',
-        video:'<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/>'
+        video:'<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/>',
+        arrow:'<path d="M5 12h14m-6-6 6 6-6 6"/>',
+        hourglass:'<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>',
+        bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'
     });
     const tabs = [
         ['overview', 'lfOverview', 'grid'],
@@ -438,6 +441,20 @@
                 '<button type="button" data-lf-tab="' + tab + '" aria-pressed="' + (selected.tab === tab) + '">' +
                 e(t(label)) + '</button>').join('') + '</nav></section>';
     }
+    function workspaceModule(tab) {
+        if (tab === 'people') return window.LFParticipants?.hasDetail(selected.id) ? window.LFParticipants : null;
+        if (tab === 'results') return window.LFResults?.hasNested(selected.id) ? window.LFResults : null;
+        if (tab === 'growth') return window.LFGrowth?.hasNested(selected.id) ? window.LFGrowth : null;
+        return null;
+    }
+    function contextBar(project, module) {
+        const tabLabel = (tabs.find(([tab]) => tab === selected.tab) || [])[1];
+        const label = module.backLabel?.(selected.id) || t(tabLabel || 'lfBack');
+        const aside = module.headerAside?.(selected.id) || '<span class="dth-context-aside notranslate">' + e(nameOf(project)) + '</span>';
+        return '<header class="dth-context">' +
+            '<button type="button" class="dth-back" data-lf-action="back" aria-label="' + e(t('lfBack') + ': ' + label) + '">' +
+            icon('back') + '<span>' + e(label) + '</span></button>' + aside + '</header>';
+    }
     function paint() {
         paintFrame = 0;
         if (!selected || selected.actor !== account()) return;
@@ -471,7 +488,8 @@
             (selected.legacy === 'search' ? '<section class="lf-section"><h3>' + e(t('lf_search')) +
                 '</h3><p>' + e(t('lfNoMeasurements')) + '</p>' + row(t('lfRouteKeywords'),t('lfRouteKeywordsDesc'),'search','campaigns') + '</section>' : '') :
             selected.tab === 'overview' ? overview(project) : sectionRows(selected.tab, project);
-        const markup = (management ? '' : (selected.settings || selected.welcome || selected.legacy ? projectHeader(project) : projectNav(project))) +
+        const sub = !management && !selected.settings && !selected.welcome && !selected.legacy ? workspaceModule(selected.tab) : null;
+        const markup = (management ? '' : (selected.settings || selected.welcome || selected.legacy ? projectHeader(project) : sub ? contextBar(project, sub) : projectNav(project))) +
             settings + (selected.settings ? '' : selected.welcome ? welcome() : content);
         if (shell._lfMarkup !== markup) {
             const focused = shell.contains(document.activeElement) ? document.activeElement : null;
@@ -485,6 +503,12 @@
             Array.from(shell.querySelectorAll('details.lf-preview-details, details.lf-mg-details')).forEach((d, idx) => {
                 if (openDetails[idx]) d.open = true;
             });
+            const subKey = sub ? selected.tab : '';
+            if (shell._lfSubKey !== undefined && shell._lfSubKey !== subKey &&
+                !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+                shell.querySelector('.dth-workspace')?.classList.add(subKey ? 'is-dth-enter-fwd' : 'is-dth-enter-back');
+            }
+            shell._lfSubKey = subKey;
             const animDir = selected._lfAnimDir;
             selected._lfAnimDir = '';
             if (animDir && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {

@@ -7,7 +7,33 @@
             .replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     }
 
-    function chart(values, label) {
+    function svg(name) {
+        return window.LFProjectSpace?.icon ? window.LFProjectSpace.icon(name) : '';
+    }
+
+    /* Grouped-list row: icon · title · subtitle · trailing value · chevron. */
+    function item(options) {
+        const o = options || {};
+        const tag = o.action ? 'button' : 'div';
+        const attrs = o.action
+            ? ' type="button" data-lf-action="' + e(o.action) + '"' + (o.disabled ? ' disabled' : '')
+            : '';
+        const end = (o.value != null && o.value !== ''
+            ? '<span class="' + (o.mono ? 'dth-item-mono' : 'dth-item-value' + (o.text ? ' is-text' : '')) + (o.accent ? ' is-accent' : '') + '">' + e(o.value) + '</span>'
+            : '') + (o.endIcon ? svg(o.endIcon) : '') + (o.action && o.chevron !== false ? svg('chev') : '');
+        return '<' + tag + ' class="dth-item' + (o.top ? ' is-top' : '') + (o.cls ? ' ' + o.cls : '') + '"' + attrs + '>' +
+            (o.icon ? svg(o.icon) : '') +
+            '<span class="dth-item-text"><span class="dth-item-title' + (o.small ? ' is-sm' : '') + '">' + e(o.title) + '</span>' +
+            (o.sub ? '<span class="dth-item-sub' + (o.wrap ? ' is-wrap' : '') + (o.warn ? ' is-warn' : '') + '">' + e(o.sub) + '</span>' : '') +
+            '</span>' + (end ? '<span class="dth-item-end">' + end + '</span>' : '') + '</' + tag + '>';
+    }
+
+    function kv(label, value, kind) {
+        return '<div class="dth-kv"><span>' + e(label) + '</span><strong' + (kind ? ' class="is-' + kind + '"' : '') + '>' +
+            e(value == null || value === '' ? '—' : value) + '</strong></div>';
+    }
+
+    function chart(values, label, alt) {
         if (!Array.isArray(values) || !values.length) return '';
         const nums = values.map(n => Number(n) || 0);
         const max = Math.max(1, ...nums);
@@ -19,7 +45,7 @@
             return x.toFixed(1) + ',' + y.toFixed(1);
         });
         const last = points[points.length - 1].split(',');
-        return '<svg class="lf-graph dth-chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="' +
+        return '<svg class="lf-graph dth-chart' + (alt ? ' is-alt' : '') + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="' +
             e(label || '') + '"><line x1="0" y1="' + (h - 8) + '" x2="' + w + '" y2="' + (h - 8) + '"></line>' +
             '<polyline points="' + points.join(' ') + '"></polyline>' +
             '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="4"></circle></svg>';
@@ -110,5 +136,5 @@
         };
     }
 
-    window.DthLive = {chart, checkpoints, checkpointState, extensionsModel, escape: e};
+    window.DthLive = {chart, checkpoints, checkpointState, extensionsModel, item, kv, escape: e};
 })();

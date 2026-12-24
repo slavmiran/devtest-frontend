@@ -62,7 +62,7 @@ const feedback = [
         });
         const shot = async name => {
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: false});
+            if (shots) await page.screenshot({path: path.join(shots, name + '.png'), fullPage: process.env.LF_TEST_FULL === '1'});
         };
         await page.goto(origin);
         await page.waitForFunction(() => window.currentUser?.username === 'test_user');
@@ -73,11 +73,15 @@ const feedback = [
         await page.locator('[data-lf-action="res-queue"]').waitFor();
         assert.equal(await page.locator('[data-lf-action="res-list-bug"]').count() > 0, true);
         await shot(language + '-' + width + '-results-attention');
-        await page.locator('.dth-row[data-lf-action="res-list-bug"]').click();
+        await page.locator('.dth-item[data-lf-action="res-list-bug"]').click();
         await page.locator('[data-lf-action="res-open-501"]').waitFor();
+        assert.equal(await page.locator('[data-lf-tab]').count(), 0);
+        assert.match(await page.locator('.dth-context .dth-back').innerText(), language === 'en' ? /Results/ : /Результаты/);
+        await page.locator('.dth-context [data-lf-action="res-queue"]').waitFor();
         await shot(language + '-' + width + '-results-list');
         await page.locator('[data-lf-action="res-open-501"]').click();
         await page.locator('[data-lf-action="res-accept-501"]').waitFor();
+        assert.match(await page.locator('.dth-context .dth-back').innerText(), language === 'en' ? /Back to list/ : /Назад к списку/);
         await shot(language + '-' + width + '-results-detail');
         await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('[data-lf-action="res-open-501"]').waitFor();
@@ -86,6 +90,7 @@ const feedback = [
         await page.locator('[data-lf-action="res-queue-next"]').waitFor();
         await page.locator('[data-lf-action="res-defer"]').click();
         await shot(language + '-' + width + '-results-queue');
+        while (await page.locator('.dth-context').count()) await page.evaluate(() => window.LFProjectSpace.back());
         await page.locator('[data-lf-action="switch-project"]').click();
         await page.locator('[data-lf-pick="72"]').click();
         await page.locator('[data-lf-tab="results"]').click();
