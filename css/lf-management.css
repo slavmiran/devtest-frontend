@@ -535,8 +535,8 @@ body.lfo-tour-active .lf-space { padding-bottom:360px; }
 .lf-mg-bridge-body { padding:11px 14px 13px; border-top:1px solid var(--lf-line,var(--border-subtle)); display:grid; gap:6px; }
 .lf-mg-slots-num { font:600 14px/18px "Source Code Pro",monospace; font-variant-numeric:tabular-nums; color:var(--text-primary); }
 .lf-mg-bridge-body .lf-meter { margin:2px 0; }
-.lf-mg-status-row { display:flex; align-items:center; gap:11px; width:100%; min-height:50px; padding:12px 14px; border:0; border-bottom:1px solid var(--lf-line,var(--border-subtle)); background:transparent; color:inherit; text-align:left; cursor:pointer; }
-.lf-mg-status-row > .lf-icon:first-child { width:19px; height:19px; color:var(--lf-icon-muted,#929DAA); flex:none; }
+#lf-project-space .lf-mg-coop-card .lf-mg-status-row { display:flex; align-items:center; gap:11px; width:100%; min-height:50px; padding:12px 14px; border:0; border-bottom:1px solid var(--lf-line,var(--border-subtle)); background:transparent; color:inherit; text-align:left; cursor:pointer; box-sizing:border-box; }
+#lf-project-space .lf-mg-coop-card .lf-mg-status-row > .lf-icon:first-child { width:19px; height:19px; color:var(--lf-icon-muted,#929DAA); flex:none; }
 .lf-status-chip { display:inline-flex; align-items:center; gap:6px; font-style:normal; font:500 12.5px/16px Commissioner,sans-serif; color:var(--text-tertiary); flex:none; white-space:nowrap; }
 .lf-status-chip > i { width:7px; height:7px; border-radius:50%; background:var(--text-tertiary); opacity:.6; }
 .lf-status-chip.is-good { color:var(--text-primary); }
@@ -572,7 +572,16 @@ body.lfo-tour-active .lf-space { padding-bottom:360px; }
 .lf-fin-bar .is-avail { background:var(--lf-accent-soft,#8BAAC6); border-radius:99px; }
 .lf-fin-bar .is-res { background:var(--lf-warn,#C4A16E); border-radius:99px; }
 .lf-fin-row-wrap { border-top:1px solid var(--lf-line,var(--border-subtle)); padding-top:2px; }
-.lf-fin-row-wrap .lf-row { padding:9px 0; min-height:42px; border-bottom:0; }
+#lf-project-space .lf-fin-row-wrap .lf-row { padding:10px 0; min-height:42px; border-bottom:0; }
+.lf-est-card { background:var(--lf-surface,var(--bg-surface-1)); border:1px solid var(--border-subtle); border-radius:15px; padding:13px 14px; margin:0 0 12px; display:grid; gap:8px; }
+.lf-est-card h4 { margin:0; font:600 14px/18px "Wix Madefor Display",sans-serif; color:var(--text-primary); }
+.lf-est-card .lf-mg-values { margin:0; font-size:13px; }
+.lf-est-card .lf-mg-values > div { align-items:baseline; gap:12px; }
+.lf-est-card .lf-mg-values dt { min-width:0; }
+.lf-est-card .lf-mg-values dd { text-align:right; white-space:nowrap; flex:none; }
+.lf-est-card .lf-mg-values div:last-child { border-bottom:0; }
+.lf-est-total { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding-top:8px; border-top:1px solid var(--lf-line,var(--border-subtle)); font:600 13.5px/18px Commissioner,sans-serif; color:var(--text-primary); }
+.lf-est-total b { font:700 15px/19px Commissioner,sans-serif; font-variant-numeric:tabular-nums; color:var(--lf-accent-soft,#8BAAC6); white-space:nowrap; }
 .lf-ledger-note { margin:-4px 4px 10px; }
 
 /* Overview personal dashboard widgets */

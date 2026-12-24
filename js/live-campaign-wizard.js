@@ -657,8 +657,11 @@
         layer.innerHTML='<section class="lcw-page" role="dialog" aria-modal="true" aria-labelledby="lcw-title"><header class="gtw-header"><button type="button" class="gtw-back-btn" data-lcw-action="back" aria-label="'+text('lcwBack')+'">‹</button><div class="lcw-header-center">'+LiveCampaignWizardView.header()+'</div><div class="lcw-header-actions"><button type="button" class="meta-chip bp-wallet" data-lcw-action="wallet" data-bp-wallet aria-label="'+text('growthWallet')+'"></button><button type="button" class="gtw-forward-btn lcw-learn-btn" data-lcw-action="learn" data-topic="spikes" aria-haspopup="dialog" aria-label="'+text('lcpLearn')+'" title="'+text('lcpLearn')+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16M12 5C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 1Z"/></svg></button><button type="button" class="gtw-forward-btn" data-lcw-action="close" aria-label="'+text('lcwClose')+'">×</button></div></header><main class="lcw-scroll gtw-body"></main><footer class="lcw-footer"></footer></section><div class="bp-sheet" hidden><section role="dialog" aria-modal="true" aria-labelledby="bp-sheet-title" class="bp-sheet-dialog"><header><button type="button" class="bp-sheet-back" data-lcw-action="sub-back" aria-label="'+text('lcwBack')+'" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><div class="bp-sheet-heading"><div data-bp-progress></div><h2 id="bp-sheet-title" tabindex="-1"></h2></div><button type="button" class="bp-sheet-close" data-lcw-action="done" aria-label="'+text('lcwClose')+'">×</button></header><div class="bp-sheet-body"></div><footer></footer></section></div>';
         function asset(assetId){return assetId?{assetId:assetId,name:text('lcwReference'),url:String(window.API_BASE||'/api').replace(/\/$/,'')+'/apps/'+Number(id)+'/campaigns/'+Number(campaign.id)+'/assets/'+Number(assetId)+'?init_data='+encodeURIComponent(signed)}:null;}
         var draft=initialOpts.draft?JSON.parse(JSON.stringify(initialOpts.draft)):(campaign?LiveCampaignDraft.fromCampaign(p,campaign,asset):LiveCampaignDraft.create(p));
-        session={draft:draft,editing:campaign||null,step:initialOpts.step||0,direct:!!initialOpts.direct,draftMode:!!initialOpts.draftMode,researchOnly:!!initialOpts.researchOnly,onApply:initialOpts.onApply||null,actor:signed,layer:layer,initial:fingerprint(draft),edited:false,webEdited:!!campaign,confirming:false,estimateOpen:false,
-            context:{editing:!!campaign,confirmedInstalls:campaign?campaign.confirmed_installs:0,sourceLocked:false,metrics:p.live_metrics||{},market:p.play_store_raw || null,appIcon:p.icon_url,sourceBaseline:LiveCampaignTraffic.baseline(p.live_analytics_snapshot) || LiveCampaignTraffic.baseline(p.live_metrics),asoOpen:false,manualKey:'',poolAvailable:p.live_project_control?.pool_available??null,sourceSubView:initialOpts.sourceSubView||null},
+        if(initialOpts.autoEnableContracts){
+            draft.contracts=Object.assign({},(window.LiveContracts&&LiveContracts.defaults)||{limit:10,daily_rate_bust:10,kd_rate_bust:10,source_bonus_bust:{link:0,web:20,keywords:40},scenario_bonus_bust:30,required_review_bonus_bust:70,payout_mode:'daily'},draft.contracts||{},{enabled:true});
+        }
+        session={draft:draft,editing:campaign||null,step:initialOpts.step||0,direct:!!initialOpts.direct,draftMode:!!initialOpts.draftMode,researchOnly:!!initialOpts.researchOnly,onApply:initialOpts.onApply||null,actor:signed,layer:layer,initial:fingerprint(draft),edited:!!initialOpts.autoEnableContracts,webEdited:!!campaign,confirming:false,estimateOpen:false,
+            context:{editing:!!campaign,confirmedInstalls:campaign?campaign.confirmed_installs:0,sourceLocked:false,metrics:p.live_metrics||{},market:p.play_store_raw || null,appIcon:p.icon_url,sourceBaseline:LiveCampaignTraffic.baseline(p.live_analytics_snapshot) || LiveCampaignTraffic.baseline(p.live_metrics),asoOpen:false,manualKey:'',poolAvailable:p.live_project_control?.pool_available??null,sourceSubView:initialOpts.sourceSubView||null,directContracts:!!(initialOpts.direct&&initialOpts.step==='contracts')},
             readers:[],media:LiveCampaignWizardMedia.create(),focus:event && event.target && event.target.closest('button') || document.activeElement,overflow:document.body.style.overflow};
         document.body.style.overflow='hidden';document.body.appendChild(layer);
         layer.addEventListener('click',click);layer.addEventListener('input',input);
@@ -682,16 +685,16 @@
     }
     function openSource(id,source){open(id);var s=session;if(!s||s.draft.appId!==Number(id)||s.editing)return false;s.draft=LiveCampaignDraft.change(s.draft,'source',source);s.context.asoOpen=source==='keywords';s.initial=fingerprint(s.draft);showSheet(s,1);return true;}
     window.addEventListener('live-project:pool-saved',function(event){var s=session;if(!s||!accessible(s)||s.draft.appId!==event.detail.appId)return;var control=event.detail.control;s.context.poolAvailable=control.pool_available;if(s.context.projectControl)s.context.projectControl.revision=control.revision;render(s,false);});
-    function editAt(id,campaign,step){
+    function editAt(id,campaign,step,extraOpts){
         var target=LiveCampaignWizardView.order.includes(step)||['volume','contracts'].includes(step)?step:1;
-        open(id,null,campaign,{direct:true,step:target});
+        open(id,null,campaign,Object.assign({direct:true,step:target},extraOpts||{}));
         var s=session;if(!s||!s.editing||s.editing.id!==campaign.id)return false;
         showSheet(s,target);return true;
     }
-    function editDraftAt(id,draft,step,onApply){
+    function editDraftAt(id,draft,step,onApply,extraOpts){
         if(!draft)return false;
         var target=LiveCampaignWizardView.order.includes(step)||['volume','contracts'].includes(step)?step:1;
-        open(id,null,null,{direct:true,draftMode:true,draft:draft,step:target,onApply:onApply});
+        open(id,null,null,Object.assign({direct:true,draftMode:true,draft:draft,step:target,onApply:onApply},extraOpts||{}));
         var s=session;if(!s)return false;
         showSheet(s,target);
         return true;

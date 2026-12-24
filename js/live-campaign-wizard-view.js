@@ -223,7 +223,7 @@
    +'</div>';
  }
  function contractsOnly(d,c){
-  return (window.LiveContracts?LiveContracts.ownerSettings(d):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
+  return (window.LiveContracts?LiveContracts.ownerSettings(d,{hideToggle:!!(c&&c.directContracts)}):'')+'<p class="lcw-input-error" role="status">'+e((c&&c.saveError)||'')+'</p>';
  }
  function campaignVolume(d,c){
   var icons=Object.keys(LiveCampaignGrowthCard.icons).map(function(k){return '<button class="bp-icon-tile" type="button" data-lcw-icon="'+k+'" aria-pressed="'+(d.icon===k)+'">'+LiveCampaignGrowthCard.icons[k]+'</button>';}).join('')+

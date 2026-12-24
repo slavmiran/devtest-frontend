@@ -327,7 +327,7 @@
                 [1,4,7,10,14].map(day => '<button type="button" data-lf-action="mg-bridge-day-' + day +
                     '" aria-pressed="' + (bridge.control_days || []).includes(day) + '"' + (day === 1 ? ' disabled' : '') + '>D' + day + '</button>').join('') +
                 '</div><small class="lf-summary-meta">' + e(t('mgBridgePerKd', {total:number(trackTotal)})) + '</small></div>' +
-                staticRow(t('mgReports'), t('mgBridgeReportsHint'), 'tasks', bridge.additional_reports?.length != null ? String(bridge.additional_reports.length) : '0', e) +
+                row(t('mgReports'), t('mgBridgeReportsHint'), 'camera', 'mg-reports', false, bridge.additional_reports?.length != null ? String(bridge.additional_reports.length) : '0') +
                 row(t('lcBridgeReviews'), t('mgBridgeTestReviewHint'), 'message', 'mg-bridge-reviews')) +
             panel(e(t('mgBridgeResources')),
                 staticRow(t('mgOverlimit'), '', 'wallet', t('mgBridgeOverlimitUnit', {per:number(perKd), total:number(trackTotal)}), e));
@@ -343,8 +343,81 @@
         const availPct = totalPool > 0 && availNum != null ? Math.round(availNum * 100 / totalPool) : 0;
         const resPct = totalPool > 0 && resNum != null ? Math.max(0, 100 - availPct) : 0;
         const mainRoutes = routes?.filter(route => route.definition && !route.parent_campaign_id && !route.scenario_deleted_at) || [];
-        const quotaVal = window.currentUser?.review_credits != null ? number(window.currentUser.review_credits) : (window.currentUser?.growth_quotas != null ? number(window.currentUser.growth_quotas) : '');
+        const quotaVal = window.ReviewCredits?.get?.()?.available != null
+            ? new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits:2}).format(Number(window.ReviewCredits.get().available))
+            : (window.currentUser?.review_credits != null ? number(window.currentUser.review_credits) : '');
         const reserveKeys = ['checkpoints','bridge','contracts','scenarios','reviews','extensions'].concat(reserves?.impressions != null ? ['impressions'] : []);
+        const route = mainRoute(project);
+        const def = route?.definition || {};
+        const bridge = project.live_campaign_rows?.find(item => item.kind === 'closed_bridge');
+        const fmtQ = v => new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits:2}).format(Number(v || 0)) + ' ⚡';
+
+        // Per-participant $BUST estimate (#11)
+        const ret = def.retention || {};
+        const prefDays = def.preferred_track?.days || ret.days || 14;
+        const cps = Array.isArray(ret.checkpoints) && ret.checkpoints.length ? ret.checkpoints : [1, prefDays];
+        const paidKd = Math.max(0, cps.length - 1);
+        const kdCost = paidKd * 10;
+        const scBonus = def.activity?.enabled ? Number(def.activity.owner_bonus_bust || 0) : 0;
+        const impSettings = control?.feedback_settings?.impression;
+        const impBonus = impSettings && impSettings.mode !== 'off' ? Number(impSettings.bonus_bust || 0) : 0;
+        const mutualTotal = kdCost + scBonus + impBonus;
+        let contractRangeText = '';
+        if (route?.definition && window.LiveContracts?.range && route.contracts_enabled) {
+            try {
+                const cr = window.LiveContracts.range(Object.assign({}, route.definition, { allowedSources: route.definition.allowed_sources || [route.definition.source || 'link'], reviews: route.definition.reviews || { config: { mode: 'off' } } }));
+                if (Number.isFinite(cr.min) && Number.isFinite(cr.max)) contractRangeText = number(cr.min) + (cr.min === cr.max ? '' : '–' + number(cr.max)) + ' $BUST';
+            } catch (_) {}
+        }
+        const brOver = bridge?.overlimit_cost != null ? Number(bridge.overlimit_cost) : Math.max(0, ((bridge?.control_days || [1,4,7,10,14]).length - 1)) * 10;
+        const perPersonRows = [
+            [t('mgPerPersonKd', {n: paidKd}), number(kdCost) + ' $BUST'],
+            ...(scBonus > 0 ? [[t('mgPerPersonScenario'), number(scBonus) + ' $BUST']] : []),
+            ...(impBonus > 0 ? [[t('mgPerPersonImpression'), number(impBonus) + ' $BUST']] : []),
+            ...(contractRangeText ? [[t('mgPerPersonContract'), contractRangeText]] : []),
+            ...(bridge ? [[t('mgPerPersonBridge'), t('mgPerPersonBridgeFree', {over: number(brOver) + ' $BUST'})]] : [])
+        ];
+        const perPersonCard = '<section class="lf-est-card"><h4>' + e(t('mgPerPersonTitle')) + '</h4>' +
+            fields(perPersonRows, e) +
+            '<div class="lf-est-total"><span>' + e(t('mgPerPersonMutual')) + '</span><b>' + e(number(mutualTotal) + ' $BUST') + '</b></div></section>';
+
+        // Project-level Growth Quotas estimate (#10)
+        const allowed = def.allowed_sources || (def.source ? [def.source] : ['link']);
+        const quotaRows = [];
+        let maxSourceQuota = 0;
+        if (allowed.includes('link') || (allowed.includes('web') && def.web?.mode === 'web_brand')) {
+            quotaRows.push([t('mgQuotaSourceLink'), fmtQ(0)]);
+        }
+        if (allowed.includes('web') && def.web?.mode !== 'web_brand') {
+            quotaRows.push([t('mgQuotaSourceWeb'), fmtQ(0.15)]);
+            maxSourceQuota = Math.max(maxSourceQuota, 0.15);
+        }
+        if (allowed.includes('keywords')) {
+            quotaRows.push([t('mgQuotaSourceKeys'), fmtQ(0.25)]);
+            maxSourceQuota = Math.max(maxSourceQuota, 0.25);
+        }
+        let scQuota = 0;
+        if (def.activity?.enabled) {
+            if (window.LiveScenarioEditor?.cost) {
+                const scCost = window.LiveScenarioEditor.cost(def.activity);
+                scQuota = Number(scCost?.quota || 0) / 100;
+            }
+            if (!scQuota) {
+                const steps = Array.isArray(def.activity.steps) ? def.activity.steps : [];
+                const rounds = Math.max(1, Number(def.activity.iterations_count || 1));
+                const proofs = steps.filter(st => st?.require_proof || st?.proof_required).length;
+                const qs = steps.filter(st => st?.question && String(st.question.text || st.question).trim()).length;
+                const hasVideo = def.activity.final_proof_type === 'video' ? 1 : 0;
+                scQuota = Math.round(rounds * (0.50 + 0.20 * Math.min(5, proofs) + 0.15 * Math.min(12, qs) + 0.25 * hasVideo) * 100) / 100;
+            }
+            quotaRows.push([t('mgQuotaScenario'), fmtQ(scQuota)]);
+        }
+        const totalMaxQuota = Math.round((maxSourceQuota + scQuota) * 100) / 100;
+        const quotaCard = '<section class="lf-est-card"><h4>' + e(t('mgQuotaEstimateTitle')) + '</h4>' +
+            fields(quotaRows, e) +
+            '<div class="lf-est-total"><span>' + e(t('mgQuotaTotal')) + '</span><b>' + e(fmtQ(totalMaxQuota)) + '</b></div>' +
+            '<button type="button" class="lf-mg-edit-link" data-rv-wallet><span>' + e(t('mgQuotaManage')) + (quotaVal ? ' · ' + e(quotaVal) + ' ⚡' : '') + '</span>' + (window.LFProjectSpace?.icon ? window.LFProjectSpace.icon('chev') : '›') + '</button></section>';
+
         return '<p class="lf-mg-lead">' + e(t('mgContractsLead')) + '</p>' +
             '<section class="lf-summary-card lf-finance-card">' +
             '<small class="lf-summary-meta">' + e(t('mgBudgetTitle')) + '</small>' +
@@ -358,8 +431,9 @@
                 '</span><svg class="lf-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>' +
                 fields(reserveKeys.map(key => [t('mgReserve_' + key), bust(reserves[key])]), e) + '</details>' : '') +
             '</section>' +
+            perPersonCard +
+            quotaCard +
             panel('',
-                row(t('mgGrowthQuotas'), '', 'bolt', 'mg-wallet', false, quotaVal) +
                 row(t('mgOpsHistory'), '', 'clock', 'mg-wallet')) +
             '<p class="lf-note lf-ledger-note">' + e(t('mgLedgerNote')) + '</p>' +
             panel(e(t('mgContractRoutes')),
@@ -500,11 +574,17 @@
         const route = mainRoute(project);
         if (!route) {
             const draft = draftFor(project);
-            if (draft) {
-                draft.contracts = Object.assign({ enabled: false, limit: 10, daily_rate_bust: 10, kd_rate_bust: 10, source_bonus_bust: { link: 0, web: 20, keywords: 40 }, scenario_bonus_bust: 30, required_review_bonus_bust: 70, payout_mode: 'daily' }, draft.contracts || {});
-                draft.contracts.enabled = !draft.contracts.enabled;
+            if (!draft) return;
+            if (!draft.contracts?.enabled) {
+                window.LiveCampaignWizard?.editDraftAt?.(id, draft, 'contracts', updated => setDraft(id, updated), { autoEnableContracts: true });
+            } else {
+                draft.contracts.enabled = false;
                 setDraft(id, draft);
             }
+            return;
+        }
+        if (!route.contracts_enabled) {
+            window.LiveCampaignWizard?.editAt?.(id, route, 'contracts', { autoEnableContracts: true });
             return;
         }
         if (button) button.disabled = true;

@@ -80,7 +80,12 @@
         if (modal) { modal.remove(); document.body.style.overflow = ''; }
         state.draft = null;
     }
-    function open() {
+    async function open() {
+        if (state.saving) return;
+        if (!state.rules) {
+            if (typeof window.showToast === 'function') window.showToast(t('loading'));
+            await load();
+        }
         if (!state.rules || state.saving) return;
         close();
         androidInfoOpen = false;

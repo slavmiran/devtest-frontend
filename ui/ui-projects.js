@@ -1376,7 +1376,10 @@ function buildDeveloperProfileWidget() {
         const projectsList = (typeof myProjects !== 'undefined' && Array.isArray(myProjects)) ? myProjects : ((visibilityStats && visibilityStats.projects) || []);
         const reservedBust = projectsList.reduce(function(acc, p) {
             if (!p) return acc;
-            if(p.phase==='live')return acc+Math.max(0,Number(p.live_project_control&&p.live_project_control.reserved_bust||0));
+            if(p.phase==='live'){
+                const lpc = p.live_project_control || {};
+                return acc + Math.max(0, Number(lpc.pool_available || 0)) + Math.max(0, Number(lpc.reserved_bust || 0));
+            }
             const status = String(p.status || p.app_status || 'active').toLowerCase();
             if (status === 'completed' || status === 'archived') return acc;
             const screenshotPool = Number(p.screenshot_boost_campaign && p.screenshot_boost_campaign.pool_remaining || 0);
