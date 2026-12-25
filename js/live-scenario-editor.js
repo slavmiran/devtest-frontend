@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     var sequence = 0;
-    var limits = { text: 90, description: 220, quick_copy: 100 };
+    var limits = { text: 90, description: 220, quick_copy: 500 };
     var uiState = new WeakMap();
 
     var ICONS = {
@@ -483,7 +483,7 @@
             accRow('description', 'desc', t('lseDescription'), showDesc, !!(step.description && step.description.trim()),
                 '<textarea class="gtw-textarea" maxlength="220"' + field + 'description" placeholder="' + e(t('lseDescription')) + '">' + e(step.description || '') + '</textarea>') +
             accRow('quick_copy', 'copy', t('growthQuickCopy').replace(/^\p{Extended_Pictographic}[\uFE0F\s]*/u, ''), showCopy, !!(step.quick_copy && step.quick_copy.trim()),
-                '<input class="gtw-input" maxlength="100"' + field + 'quick_copy" value="' + e(step.quick_copy || '') + '" placeholder="' + e(t('lseQuickCopyExamples')) + '">' +
+                '<textarea class="gtw-textarea" rows="2" maxlength="500"' + field + 'quick_copy" placeholder="' + e(t('lseQuickCopyExamples')) + '">' + e(step.quick_copy || '') + '</textarea>' +
                 '<small class="lse-explain">' + e(t('lseExplainQuickCopy')) + ' ' + e(t('lseQuickCopyExamples')) + '</small>') +
             accRow('media', 'media', t('lseSample'), showMedia, !!media, mediaBody) +
             accRow('question', 'question', t('lseQuestion'), showQ, !!q, qBody) +
