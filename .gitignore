@@ -1,0 +1,5 @@
+# Generated screenshots from local UI and visual tests.
+/artifacts/**/*.png
+/artifacts/**/*.jpg
+/artifacts/**/*.jpeg
+/artifacts/**/*.webp
