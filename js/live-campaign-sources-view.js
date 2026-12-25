@@ -15,7 +15,8 @@
         copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
         ext: '<path d="M14 3h7v7M10 14 21 3M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',
         upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
-        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+        puzzle: '<path d="M19.5 11.5h-1.2V8.2a1.7 1.7 0 0 0-1.7-1.7h-3.3V5.3a2 2 0 1 0-4 0v1.2H6A1.7 1.7 0 0 0 4.3 8.2v3.1h1.2a2 2 0 1 1 0 4H4.3v3.2A1.7 1.7 0 0 0 6 20.2h3.1V19a2 2 0 1 1 4 0v1.2h3.5a1.7 1.7 0 0 0 1.7-1.7v-3.3h1.2a2 2 0 1 0 0-3.7Z"/>'
     };
     function svg(name, size) {
         size = size || 18;
@@ -148,35 +149,88 @@
             '</div>';
     }
 
-    function sourceCard(d, ctx, source, on, expanded) {
+    function sourceBar(obs, source) {
+        if (!obs || !obs.available || !(obs.total > 0)) return '';
+        var ch = (obs.channels || []).find(function (c) { return c.key === source; });
+        var pct = ch ? Math.round(ch.percent) : 0;
+        var w = Math.max(0, Math.min(100, ch ? ch.percent : 0));
+        return '<div class="dth-src-bar">' +
+            '<div class="dth-src-track"><i class="is-' + source + '" style="width:' + w.toFixed(1) + '%"></i></div>' +
+            '<span class="dth-src-pct">' + pct + '%</span></div>';
+    }
+
+    function sourceCard(d, ctx, source, on, expanded, obs) {
         var name = { keywords: 'lcwKeywords', web: 'lcwWeb', link: 'lcwLink' }[source];
         var hint = t('bpSrcHint_' + source);
+        var hasEdit = false;
         if (source === 'link') {
-            hint = (window.lang === 'en' ? 'Google Play link · ' : 'По ссылке Google Play · ') + t('bpFree');
+            hint = t('extSrcLinkBase');
         } else if (source === 'web') {
+            hasEdit = true;
             hint = d.web.mode === 'web_brand'
-                ? t('bpWebBrand') + ' · ' + t('bpFree')
+                ? t('bpWebBrand')
                 : t('bpWebCustom') + ' · ' + t('bpPerInstall', { n: n(0.15, 2) });
         } else if (source === 'keywords') {
+            hasEdit = true;
             var prim = d.keywords.filter(function (k) { return !k.is_fallback; }).length;
             var res = d.keywords.length - prim;
             hint = d.keywords.length
                 ? (res ? t('swKeysCountSummary', { p: prim, r: res }) : t('swKeysPrimaryOnly', { p: prim })) + ' · ' + t('bpPerInstall', { n: n(0.25, 2) })
                 : t('bpPerInstall', { n: n(0.25, 2) });
         }
-        var expandable = on && (source === 'web' || source === 'keywords');
+        var expandable = on && hasEdit;
         var inner = expandable
             ? '<div class="bp-source-body" aria-hidden="' + (!expanded) + '"' + (expanded ? '' : ' inert') + '><div class="bp-source-body-inner">' +
                 (source === 'web' ? webPanel(d) : keywordsPanel(d, ctx)) + '</div></div>'
             : '';
-        var expandLabel = source === 'web' ? t('mgSourcesSearchSettings') : t('mgSourcesManage');
-        return '<article class="bp-source-card' + (expandable && expanded ? ' is-expanded' : '') + '" data-source-card="' + source + '">' +
-            '<button type="button" class="bp-source-tile' + (on ? ' is-on' : '') + '" data-lcw-field="allowedSource" data-value="' + source + '" aria-pressed="' + on + '">' +
-            '<span class="bp-source-icon" aria-hidden="true">' + svg(source) + '</span>' +
-            '<span class="bp-source-copy"><strong>' + e(t(name)) + '</strong><small>' + e(hint) + '</small></span>' +
-            '<span class="bp-check" aria-hidden="true"></span></button>' +
-            (expandable ? '<button type="button" class="bp-source-expand" data-lcw-action="expand-source" data-source="' + source + '" aria-expanded="' + !!expanded + '"><span>' + e(expandLabel) + '</span>' + svg('down', 16) + '</button>' : '') +
-            inner + '</article>';
+        var editLabel = source === 'web' ? t('extEditShort') : t('extConfigureKeys');
+        var subHtml = '<span>' + e(hint) + '</span>' +
+            (expandable
+                ? '<span>·</span><button type="button" class="dth-src-edit-link" data-lcw-action="expand-source" data-source="' + source + '" aria-expanded="' + !!expanded + '">' + e(editLabel) + '</button>'
+                : '');
+        return '<div class="dth-src-row' + (on ? ' is-on' : '') + (expandable && expanded ? ' is-expanded' : '') + '" data-source-card="' + source + '">' +
+            '<div class="dth-src-top">' +
+            '<div class="dth-src-main">' +
+            '<span class="dth-src-ico" aria-hidden="true">' + svg(source, 20) + '</span>' +
+            '<div class="dth-src-copy"><strong>' + e(t(name)) + '</strong>' +
+            '<div class="dth-src-sub">' + subHtml + '</div></div></div>' +
+            '<button type="button" class="dth-src-switch" data-lcw-field="allowedSource" data-value="' + source + '" aria-pressed="' + on + '" aria-label="' + e(t(name)) + '"><span></span></button>' +
+            '</div>' +
+            sourceBar(obs, source) +
+            inner + '</div>';
+    }
+
+    function keywordsExtensionRow(d, ctx) {
+        var ext = window.LFExtensions?.get?.(d.appId);
+        var kwItem = window.LFExtensions?.keywordsItem?.(d.appId);
+        var isDraining = kwItem?.state === 'draining';
+        var cap = ext?.data?.capacity || { used: 0, limit: 3, free: 3 };
+        var isFull = Number(cap.used) >= Number(cap.limit);
+        var open = !!ctx.kwExtDisclosure;
+        var busy = !!ctx.kwExtBusy;
+        var subText = isDraining ? t('extSrcKwDrainingSub') : t('extSrcKwOffSub');
+        var disclosure = open
+            ? '<div class="dth-src-ext-disclosure" data-kw-ext-disclosure>' +
+                '<p>' + e(isFull
+                    ? t('extSrcKwFullDesc', { limit: n(cap.limit, 0) })
+                    : t('extSrcKwDesc', { free: n(Math.max(0, cap.limit - cap.used), 0), limit: n(cap.limit, 0) })) + '</p>' +
+                (ctx.kwExtError ? '<div class="dth-src-ext-error" role="alert">' + e(ctx.kwExtError) + '</div>' : '') +
+                '<div class="dth-src-ext-actions">' +
+                (isFull && !isDraining
+                    ? '<button type="button" class="dth-src-ext-btn" data-lcw-action="ext-open-manager">' + e(t('extOpenManagerBtn')) + '</button>'
+                    : '<button type="button" class="dth-src-ext-btn" data-lcw-action="ext-keywords-connect"' + (busy ? ' disabled' : '') + '>' +
+                        e(busy ? t('extWorking') : t(isDraining ? 'extResumeBtn' : 'extConnectOneSlot')) + '</button>') +
+                '<button type="button" class="dth-src-ext-cancel" data-lcw-action="ext-keywords-disclosure">' + e(t('extCancelBtn')) + '</button>' +
+                '</div></div>'
+            : '';
+        return '<div class="dth-src-ext-wrap" data-source-card="keywords">' +
+            '<button type="button" class="dth-src-ext-row" data-lcw-action="ext-keywords-disclosure" aria-expanded="' + open + '">' +
+            '<span class="dth-src-main">' +
+            '<span class="dth-src-ico" aria-hidden="true">' + svg('puzzle', 19) + '</span>' +
+            '<span class="dth-src-copy"><strong>' + e(t('lcwKeywords')) + '</strong><small>' + e(subText) + '</small></span>' +
+            '</span>' +
+            '<span class="dth-src-chev" aria-hidden="true">' + svg('chev', 18) + '</span></button>' +
+            disclosure + '</div>';
     }
 
     /* Sub-view: Single Keyword Editor (Image 1.2) */
@@ -273,20 +327,29 @@
 
     function mainBody(d, ctx) {
         var allowed = LiveCampaignDraft.allowed(d), view = LiveCampaignWizardView;
+        var obs = LiveCampaignTraffic.observed(ctx.sourceBaseline);
+        var kwActive = window.LFExtensions?.isKeywordsActive ? window.LFExtensions.isKeywordsActive(d.appId) : null;
         var expandedSource = ctx.expandedSource != null
             ? ctx.expandedSource
-            : (allowed.includes('keywords') && !d.keywords.length ? 'keywords' : allowed.includes('web') && d.web.mode !== 'web_brand' && !d.web.query.trim() ? 'web' : '');
+            : (kwActive !== false && allowed.includes('keywords') && !d.keywords.length ? 'keywords' : allowed.includes('web') && d.web.mode !== 'web_brand' && !d.web.query.trim() ? 'web' : '');
         var shortLabel = function (src) { return window.lang === 'en' ? ({ link: 'Link', web: 'Web', keywords: 'Keys' }[src] || src) : ({ link: 'Ссылка', web: 'Web', keywords: 'Ключи' }[src] || src); };
-        var preferred = allowed.length > 1 && !d.parentCampaignId
+        var visibleAllowed = kwActive === false ? allowed.filter(function (s) { return s !== 'keywords'; }) : allowed;
+        var preferred = visibleAllowed.length > 1 && !d.parentCampaignId
             ? '<div class="sw-preferred"><span class="sw-group-label">' + e(t('mgSourcesPreferred')) + '</span>' +
-                view.segGroup(t('mgSourcesPreferred'), allowed.map(function (src) { return view.seg('preferredSource', src, shortLabel(src), d.source === src); })) +
+                view.segGroup(t('mgSourcesPreferred'), visibleAllowed.map(function (src) { return view.seg('preferredSource', src, shortLabel(src), d.source === src); })) +
                 '<p class="sw-hint">' + e(t('mgSourcesPreferredHint')) + '</p></div>'
             : '';
+        var obsNote = obs.available && obs.total > 0
+            ? '<p class="dth-src-obs-note">' + e(t('extSrcObsNote')) + '</p>'
+            : '<p class="dth-src-obs-note">' + e(t('extSrcObsEmpty')) + '</p>';
         return (ctx.editing ? '<p class="sw-hint">' + e(t('lceFuture')) + '</p>' : '') +
             '<p class="bp-sec-lead">' + e(t('bpSourcesLead')) + '</p>' +
-            '<div class="lcw-source-options">' + ['link', 'web', 'keywords'].map(function (src) {
-                return sourceCard(d, ctx, src, allowed.includes(src), expandedSource === src);
-            }).join('') + '</div>' +
+            '<div class="dth-src-group" role="group" aria-label="' + e(t('mgSourcesEntry')) + '">' +
+            sourceCard(d, ctx, 'link', allowed.includes('link'), false, obs) +
+            sourceCard(d, ctx, 'web', allowed.includes('web'), expandedSource === 'web', obs) +
+            (kwActive === false ? keywordsExtensionRow(d, ctx) : sourceCard(d, ctx, 'keywords', allowed.includes('keywords'), expandedSource === 'keywords', obs)) +
+            '</div>' +
+            obsNote +
             preferred +
             '<div data-lcw-balance>' + balance(d, ctx) + '</div>' +
             '<p class="lcw-input-error" data-lcw-validation role="status">' + e(!LiveCampaignDraft.valid(d, 1) ? t(allowed.includes('keywords') && !d.keywords.length ? 'lcgNeedKey' : 'lcwQueryRequired') : '') + '</p>';

@@ -225,6 +225,83 @@
     }
 
     function renderExtensions(project, compact) {
+        const appId = Number(project.id || project.app_id);
+        const ext = window.LFExtensions?.get?.(appId);
+        const headTitle = '<span class="dth-ext-head-title">' + icon('puzzle') + '<h2 class="dth-h2">' + e(t('dthExtensions')) + '</h2></span>';
+
+        if (ext && ext.loading && !ext.data) {
+            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-section-head">' + headTitle + '</div>' +
+                '<div class="dth-ext-skeleton" aria-busy="true"><div class="dth-ext-skel-line is-short"></div></div></section>';
+        }
+        if (ext && ext.error && !ext.data) {
+            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-section-head">' + headTitle + '</div>' +
+                '<div class="dth-ext-error" role="alert"><p>' + e(ext.error) + '</p>' +
+                '<button type="button" class="dth-secondary dth-block" data-lf-action="ext-retry">' + e(t('extRetry')) + '</button></div></section>';
+        }
+
+        if (ext && ext.data && !ext.unavailable) {
+            const cap = ext.data.capacity || {used: 0, limit: 3, free: 3};
+            const used = Number(cap.used || 0);
+            const limit = Math.max(1, Number(cap.limit || 3));
+            const occ = window.LFExtensions.occupiedItems(ext.data);
+            const useCompact = !!compact || limit > 3;
+            const aside = '<button type="button" class="dth-link" data-lf-action="ext-manager">' +
+                e(numText(used) + ' / ' + numText(limit) + ' · ' + t('extManagerShort')) + icon('chev') + '</button>';
+
+            if (useCompact) {
+                const pills = occ.map(row => {
+                    const isDraining = row.state === 'draining';
+                    let label = row.kind === 'bridge' ? 'Bridge'
+                        : row.kind === 'keywords' ? t('dthExtKeywords')
+                            : row.kind === 'scenario' ? (row.title || t('dthExtScenario'))
+                                : (row.title || t('dthExtCampaign'));
+                    if (row.kind === 'bridge') {
+                        const seats = window.LFExtensions.bridgeSeats(project);
+                        if (seats) label = 'Bridge · ' + numText(seats.occupied) + '/' + numText(seats.total) + ' ' + t('extSeatsUnit');
+                    }
+                    return '<button type="button" class="dth-ext-pill' + (isDraining ? ' is-draining' : '') + '" data-lf-action="ext-info-' + e(row.kind) + '-' + e(row.target_id || 0) + '">' +
+                        icon(window.LFExtensions.itemGlyph(row.kind)) + '<span>' + e(label) + '</span></button>';
+                }).join('');
+                const freePill = used < limit
+                    ? '<button type="button" class="dth-ext-pill is-free" data-lf-action="ext-catalog">' +
+                        icon('plus') + '<span>' + e(t('extSlotIndexed', {n: numText(used + 1)})) + '</span></button>'
+                    : '';
+                return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
+                    '<div class="dth-section-head">' + headTitle + aside + '</div>' +
+                    '<div class="dth-ext-compact"><div class="dth-ext-pills">' + pills + freePill + '</div></div></section>';
+            }
+
+            const slots = occ.slice(0, limit);
+            while (slots.length < limit) slots.push(null);
+            const cards = slots.map((slot, idx) => {
+                if (!slot) {
+                    return '<button type="button" class="dth-slot is-free" data-lf-action="ext-catalog">' +
+                        icon('plus') + '<div><strong>' + e(t('extFreeSlotTitle')) + '</strong><small>' + e(t('extSlotIndexed', {n: numText(idx + 1)})) + '</small></div></button>';
+                }
+                const isDraining = slot.state === 'draining';
+                const title = slot.kind === 'bridge' ? 'Bridge'
+                    : slot.kind === 'keywords' ? t('dthExtKeywords')
+                        : slot.kind === 'scenario' ? t('dthExtScenario')
+                            : t('dthExtCampaign');
+                let sub = isDraining ? t('extStateDrainingShort') : t('mgStatusOn');
+                if (!isDraining && slot.kind === 'bridge') {
+                    const seats = window.LFExtensions.bridgeSeats(project);
+                    if (seats) sub = numText(seats.occupied) + ' / ' + numText(seats.total) + ' ' + t('extSeatsUnit');
+                }
+                const badgeIcon = isDraining ? 'clock' : 'puzzle';
+                return '<button type="button" class="dth-slot' + (isDraining ? ' is-draining' : '') + '" data-lf-action="ext-info-' + e(slot.kind) + '-' + e(slot.target_id || 0) + '">' +
+                    '<div class="dth-slot-head">' + icon(window.LFExtensions.itemGlyph(slot.kind)) +
+                    '<span class="dth-slot-badge">' + icon(badgeIcon) + '</span></div>' +
+                    '<div><strong>' + e(title) + '</strong><small>' + e(sub) + '</small></div></button>';
+            }).join('');
+            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-section-head">' + headTitle + aside + '</div>' +
+                '<div class="dth-slots">' + cards + '</div></section>';
+        }
+
+        // Legacy fallback ONLY when /extensions endpoint is unavailable (e.g., older test fixtures)
         const model = window.DthLive.extensionsModel(project);
         const slots = model.occupied.slice(0, 3);
         while (slots.length < 3) slots.push(null);
@@ -243,6 +320,8 @@
         return section(t('dthExtensions'), body + note(t('dthExtNoUniversal')),
             '<span class="dth-card-meta">' + e(t('dthExtRealOnly')) + '</span>');
     }
+
+    function numText(value) { return number(value); }
 
     function newProject(project) {
         return '<section class="dth-card is-roomy dth-empty"><span class="dth-badge">' + icon('users') + '</span>' +

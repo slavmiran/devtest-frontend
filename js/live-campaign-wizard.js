@@ -10,6 +10,7 @@
     function fingerprint(d){var copy=JSON.parse(JSON.stringify(d));delete copy.appTitle;delete copy.baseline;delete copy.thermalPhase;delete copy.forecastContext;delete copy.paceCampaignCapacity;delete copy.paceOwnCapacity;return JSON.stringify(copy);}
     function dirty(s){if(s.researchOnly)return false;return fingerprint(s.draft)!==s.initial || !!s.context.manualKey || !!s.context.allocationEdited;}
     window.addEventListener('project-feedback:settings',function(event){var s=session;if(s&&accessible(s)&&s.step==='feedback'&&Number(event.detail.appId)===s.draft.appId)render(s,false);});
+    window.addEventListener('live-extensions:updated',function(event){var s=session;if(s&&accessible(s)&&s.step===1&&Number(event.detail?.appId)===Number(s.draft.appId))render(s,false);});
     window.addEventListener('live-campaigns:data',function(event){var s=session;if(!s||!accessible(s)||Number(event.detail.appId)!==Number(s.draft.appId))return;LiveProjectControl.refreshPhase(s.layer,s.draft,event.detail.control);});
     function toast(key){if(window.showToast)window.showToast(text(key));}
     function reducedMotion(){return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
@@ -181,6 +182,7 @@
         if(step===1){
             if(!s.context.sourceBaseline)readData(s,'sources');
             if(!s.context.market)readData(s,'market');
+            if(window.LFExtensions?.ensure)window.LFExtensions.ensure(s.draft.appId);
         }
         if(step==='geo'&&!s.context.geoStats&&!s.context.geoError)readGeo(s,false);
         render(s,true);
@@ -539,6 +541,41 @@
             s.edited=true;render(s,false);return;
         }
         if(action==='save')return save(s,s.editing?s.editing.status:s.context.capacity&&s.context.capacity.active<s.context.capacity.limit?'active':'paused');
+        if(action==='ext-keywords-disclosure'){
+            haptic('select');
+            s.context.kwExtDisclosure=!s.context.kwExtDisclosure;
+            s.context.kwExtError='';
+            render(s,false);return;
+        }
+        if(action==='ext-open-manager'){
+            var extAppId=s.draft.appId;
+            if(!dirty(s)){dispose(s);window.LFExtensions?.openManager(extAppId,'manage');window.LFProjectSpace?.paint?.();return;}
+            s.confirming=true;var okClose=await confirm(text('lcwExit'));s.confirming=false;
+            if(okClose&&accessible(s)){dispose(s);window.LFExtensions?.openManager(extAppId,'manage');window.LFProjectSpace?.paint?.();}
+            return;
+        }
+        if(action==='ext-keywords-connect'){
+            if(s.context.kwExtBusy||!window.LFExtensions?.activate)return;
+            s.context.kwExtBusy=true;s.context.kwExtError='';render(s,false);
+            var actRes=await window.LFExtensions.activate(s.draft.appId,'keywords',0);
+            if(!accessible(s))return;
+            s.context.kwExtBusy=false;
+            if(actRes&&actRes.ok){
+                haptic('success');
+                s.context.kwExtDisclosure=false;
+                s.context.kwExtError='';
+                if(!LiveCampaignDraft.allowed(s.draft).includes('keywords')){
+                    s.draft=LiveCampaignDraft.change(s.draft,'allowedSource','keywords');
+                    s.edited=true;
+                }
+                s.context.expandedSource='keywords';
+            }else{
+                var stExt=window.LFExtensions.get(s.draft.appId);
+                s.context.kwExtError=stExt?.actionError||text('extErrGeneric');
+                haptic('warn');
+            }
+            render(s,false);return;
+        }
         if(action==='expand-source'){
             var src=button.dataset.source;
             var nextExp=s.context.expandedSource===src?'':src;
@@ -591,6 +628,10 @@
             var next=LiveCampaignDraft.change(s.draft,field,value);
             var newlyExpandedSource='';
             if(field==='allowedSource'){
+                var kwGate=window.LFExtensions?.isKeywordsActive?window.LFExtensions.isKeywordsActive(s.draft.appId):null;
+                if(value==='keywords'&&kwGate===false&&!LiveCampaignDraft.allowed(s.draft).includes('keywords')){
+                    s.context.kwExtDisclosure=true;haptic('select');render(s,false);return;
+                }
                 var had=LiveCampaignDraft.allowed(s.draft).includes(value);
                 var has=LiveCampaignDraft.allowed(next).includes(value);
                 haptic('select');

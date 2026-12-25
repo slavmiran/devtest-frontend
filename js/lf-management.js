@@ -108,7 +108,7 @@
             '<em class="lf-mg-state' + (brActive ? ' is-good' : '') + '">' + e(t(bridge ? (brActive ? 'mgStatusBridgeOn' : 'mgStatusBridgeOff') : 'mgDisabled')) + '</em>' +
             ico('chev') + '</button>' +
             (bridge ? '<div class="lf-mg-bridge-body">' +
-                '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgSlotsOccupied')) + '</small><strong class="lf-mg-slots-num">' + e(number(brOcc)) + ' / ' + e(number(brCap)) + '</strong></div>' +
+                '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgSlotsOccupied')) + '</small><strong class="lf-mg-slots-num">' + e(number(brOcc)) + ' / ' + e(number(brCap)) + ' ' + e(t('extSeatsUnit')) + '</strong></div>' +
                 '<div class="lf-meter"><i style="width:' + brPct + '%"></i></div>' +
                 '<div class="lf-between"><small class="lf-summary-meta">' + e(t('mgCycle14')) + '</small><small class="lf-summary-meta">' + e(t('mgSlotsFree', {n:number(brFree)})) + '</small></div>' +
             '</div>' : '') +
@@ -153,11 +153,16 @@
             '</div></details></div></section>';
 
         // Shared rules & resources
+        const extState = window.LFExtensions?.get?.(Number(project.id || project.app_id));
+        const extVal = extState?.data?.capacity && !extState.unavailable
+            ? number(extState.data.capacity.used) + ' / ' + number(extState.data.capacity.limit)
+            : '';
         const paceMode = control?.policy?.mode;
         const paceLabel = paceMode === 'auto' ? 'Auto' : paceMode === 'manual' ? (window.lang === 'en' ? 'Manual' : 'Ручной') : paceMode === 'free' ? (window.lang === 'en' ? 'Free' : 'Свободный') : '';
         const queueVal = control?.queue_count != null ? t('mgInQueue', {n:number(control.queue_count)}) : paceLabel;
         const poolVal = control?.pool_available == null ? '' : number(control.pool_available) + ' BUST';
         const rulesSection = panel(e(t('mgSecRules')),
+            row(t('extManagerTitle'), t('extManagerRowDesc'), 'puzzle', 'ext-manager', false, extVal) +
             row(t('lf_flow'), t('mgDescFlow'), 'activity', 'flow', false, queueVal) +
             row(t('lf_contracts'), t('mgDescContracts'), 'wallet', 'contracts', false, poolVal));
 

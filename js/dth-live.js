@@ -84,12 +84,15 @@
         const occupied = [];
         const bridge = rows.find(r => r.kind === 'closed_bridge');
         if (bridge && bridge.status === 'active') {
+            const seatsUnit = (typeof window.t === 'function')
+                ? String(window.t('extSeatsUnit', {}, window.lang || 'ru'))
+                : '';
             occupied.push({
                 id: 'bridge',
                 kind: 'bridge',
                 titleKey: 'dthExtBridge',
                 detail: (bridge.free_occupied != null && bridge.total_slots != null)
-                    ? String(bridge.free_occupied) + ' / ' + String(bridge.total_slots) : '',
+                    ? String(bridge.free_occupied) + ' / ' + String(bridge.total_slots) + (seatsUnit && seatsUnit !== 'extSeatsUnit' ? ' ' + seatsUnit : '') : '',
                 action: 'bridge'
             });
         }
