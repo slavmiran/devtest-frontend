@@ -1,9 +1,10 @@
-/* LF-UX-IMPLEMENTATION-01 Package A: contextual Overview. */
+/* LF-UX-IMPLEMENTATION-01 / OV-01: Executive contextual Overview (Home monitor). */
 (function () {
     'use strict';
 
     const metricByApp = new Map();
     const detailByApp = new Map();
+    const MONITOR_KEYS = new Set(['cooperation', 'kpis', 'search', 'topic']);
 
     function t(key, vars) { return String(window.t(key, vars || {}, window.lang || 'ru')); }
     function e(value) { return window.DthLive.escape(value); }
@@ -47,6 +48,7 @@
             events.push({
                 kind: 'results',
                 tone: 'warn',
+                glyph: 'inbox',
                 title: t('dthAttResults', {n: number(results)}),
                 body: t('dthAttResultsBody'),
                 action: 'review-queue',
@@ -61,6 +63,7 @@
             events.push({
                 kind: 'overdue',
                 tone: 'error',
+                glyph: 'alert',
                 title: t('dthAttOverdue', {n: number(overdue.length)}),
                 body: t('dthAttOverdueBody'),
                 action: 'open-people-attention',
@@ -72,6 +75,7 @@
             events.push({
                 kind: 'queue',
                 tone: 'warn',
+                glyph: 'clock',
                 title: t('dthAttQueue', {n: number(queue)}),
                 body: t('dthAttQueueBody'),
                 action: 'open-people-queue',
@@ -94,16 +98,9 @@
         return new Intl.NumberFormat(window.lang === 'en' ? 'en' : 'ru', {maximumFractionDigits: digits == null ? 1 : digits}).format(Number(value));
     }
     function note(text) { return '<p class="dth-note">' + e(text) + '</p>'; }
-    function item(options) { return window.DthLive.item(options); }
     function kv(label, value, kind) { return window.DthLive.kv(label, value, kind); }
-    function section(title, body, aside, label) {
-        return '<section class="dth-section" aria-label="' + e(label || title) + '"><div class="dth-section-head"><h2 class="dth-h2">' + e(title) + '</h2>' +
-            (aside || '') + '</div>' + body + '</section>';
-    }
-    function cardHead(title, aside) {
-        return '<div class="dth-card-head"><h2 class="dth-h2">' + e(title) + '</h2>' + (aside || '') + '</div>';
-    }
 
+    /* Tier 2 — Single focal hero card: Dynamics · 7d */
     function dynamics(project) {
         const metrics = project.live_metrics || {};
         const key = metricState(project);
@@ -111,38 +108,40 @@
         const vel = metrics.installs || metrics.install_velocity || {};
         const avgRet = metrics.avg_retention_days;
         const openSlots = metrics.active_users;
-        const head = cardHead(t('ovDynamics'),
-            '<button type="button" class="dth-link" data-lf-action="pulse">' + e(t('dthMore')) + icon('arrow') + '</button>');
-        const switcher = '<div class="dth-seg" role="tablist">' +
+        const head = '<div class="dth-ov-card-head">' +
+            '<span class="dth-ov-card-title">' + e(t('ovDynamics')) + ' <small>· ' + e(t('lfSevenDays')) + '</small></span>' +
+            '<button type="button" class="dth-link" data-lf-action="pulse">' + e(t('ovToAnalytics')) + icon('arrow') + '</button>' +
+            '</div>';
+        const switcher = '<div class="dth-seg is-compact" role="tablist">' +
             [['installs', 'dthMetricInstalls'], ['pace', 'dthMetricPace'], ['slots', 'dthMetricSlots']].map(([id, label]) =>
                 '<button type="button" data-lf-action="ov-metric-' + id + '" aria-pressed="' + (key === id) + '">' + e(t(label)) + '</button>'
             ).join('') + '</div>';
-        const open = (body) => '<section class="dth-card is-roomy" aria-label="' + e(t('ovDynamics')) + '">' + head + switcher + body + '</section>';
-        const metric = (value, hint, delta) => '<div class="dth-metric-row"><div><span class="dth-metric-lg">' + e(value) + '</span>' +
-            '<span class="dth-body">' + e(hint) + '</span></div>' + (delta ? '<span class="dth-delta">' + e(delta) + '</span>' : '') + '</div>';
+        const open = body => '<section class="dth-card dth-ov-pulse" aria-label="' + e(t('ovDynamics')) + '">' + head + switcher + body + '</section>';
+        const hero = (value, hint, delta) => '<div class="dth-ov-hero-row">' +
+            '<div class="dth-ov-hero-main"><span class="dth-ov-hero-num' + (value === '—' ? ' is-muted' : '') + '">' + e(value) + '</span>' +
+            '<span class="dth-ov-hero-hint">' + e(hint) + '</span></div>' +
+            (delta ? '<span class="dth-ov-pace-pill">' + e(delta) + '</span>' : '') + '</div>';
 
         if (key === 'slots') {
-            return open(metric(number(openSlots), t('dthSlotsHint')) + note(t('dthNotDau')));
+            return open(hero(number(openSlots), t('ovSlotsHintShort')));
         }
         if (key === 'pace') {
             const perDay = vel.per_day != null ? Number(vel.per_day) : null;
             const seriesOk = Array.isArray(values) && values.length === 7;
-            return open(metric(perDay == null ? '—' : fmt(perDay), t('dthPaceHint')) +
-                (seriesOk ? window.DthLive.chart(values, t('dthPaceHint')) : note(t('lfCollecting'))) +
-                note(t('dthNotDau')));
+            return open(hero(perDay == null ? '—' : fmt(perDay), t('ovPaceHintShort')) +
+                (seriesOk ? window.DthLive.chart(values, t('dthPaceHint')) : note(t('lfCollecting'))));
         }
         if (!Array.isArray(values) || values.length !== 7 || !values.every(n => Number.isInteger(n) && n >= 0)) {
-            return open('<div class="dth-metric-row"><div><span class="dth-metric-lg is-muted">—</span>' +
-                '<span class="dth-body">' + e(t('lfCollecting')) + '</span></div></div>' +
+            return open(hero('—', t('lfCollecting')) +
                 (avgRet != null ? note(t('dthRetentionHint', {n: avgRet})) : ''));
         }
         const sum = values.reduce((a, b) => a + b, 0);
         const perDay = vel.per_day != null ? Number(vel.per_day) : Math.round(sum * 10 / 7) / 10;
         const peak = Math.max(...values);
         const expanded = !!detailByApp.get(Number(project.id));
-        return open(metric(number(sum), t('dthInstallsHint'), fmt(perDay) + ' ' + t('ovPerDay')) +
+        return open(hero(number(sum), t('ovInstallsHintShort'), fmt(perDay) + ' ' + t('ovPerDay')) +
             window.DthLive.chart(values, t('lwsGraph', {values: values.join(', ')})) +
-            '<div class="dth-card-head"><span class="dth-note">' + e(t('dthNotDau')) + '</span>' +
+            '<div class="dth-ov-pulse-foot">' +
             '<button type="button" class="dth-more" data-lf-action="ov-detail" aria-expanded="' + expanded + '">' +
             e(t(expanded ? 'dthHideDetails' : 'dthShowDetails')) + icon('down') + '</button></div>' +
             (expanded ? '<div class="dth-accordion"><div class="dth-kvs">' +
@@ -150,93 +149,153 @@
                 kv(t('dthPeak'), number(peak), 'num') + '</div></div>' : ''));
     }
 
-    function renderTopic(project, selectedId) {
-        const topic = window.LiveTopic?.ensureSummary ? window.LiveTopic.ensureSummary(selectedId) : {loaded: false, loading: false, error: null, published: false, coolLeft: 0, bumpPrice: 100};
-        const head = cardHead(t('ovTopicTitle'),
-            '<button type="button" class="dth-link" data-lf-action="mg-topic" aria-label="' + e(t('ovTopicTitle')) + '">' + icon('chev') + '</button>');
-        const wrap = body => '<section class="dth-card lf-ov-topic-v2">' + head + body + '</section>';
-        if (topic.loading) return wrap(note(t('ovTopicLoading')));
-        if (topic.error) return wrap(note(t('ovTopicError')));
-        if (!topic.published) {
-            return wrap('<p class="dth-body">' + e(t('ovTopicNone')) + '</p>' +
-                '<button type="button" class="dth-secondary dth-block" data-lf-action="mg-topic">' + icon('send') + '<span>' + e(t('ovTopicPublish')) + '</span></button>');
-        }
-        const refAt = topic.lastBumpAt && topic.updatedAt
-            ? (Date.parse(topic.lastBumpAt) >= Date.parse(topic.updatedAt) ? {key: 'ovTopicBumped', at: topic.lastBumpAt} : {key: 'ovTopicUpdated', at: topic.updatedAt})
-            : (topic.lastBumpAt ? {key: 'ovTopicBumped', at: topic.lastBumpAt} : (topic.updatedAt ? {key: 'ovTopicUpdated', at: topic.updatedAt} : null));
-        const foot = refAt ? note(t(refAt.key, {when: relTime(refAt.at)})) : '';
-        const price = number(topic.bumpPrice || 100) + ' $BUST';
-        const disabled = topic.coolLeft > 0 || !topic.isPublic;
-        const bumpBtn = '<button type="button" class="dth-secondary" data-lf-action="mg-topic-bump"' + (disabled ? ' disabled' : '') + '>' +
-            '<span>' + e(topic.coolLeft > 0 ? t('ovTopicCooldown', {min: Math.ceil(topic.coolLeft / 60)}) : ('↑ ' + t('ovTopicBumpShort'))) + '</span>' +
-            '<span class="dth-item-mono">' + e(price) + '</span></button>';
-        if (topic.positionAvailable && topic.position != null && topic.totalActive != null) {
-            const pct = topic.totalActive > 1 ? Math.max(8, Math.min(100, Math.round(((topic.totalActive - topic.position) / (topic.totalActive - 1)) * 100))) : 100;
-            return wrap('<div class="dth-metric-row"><div><span class="dth-body">' + e(t('ovTopicRankLabel')) + '</span>' +
-                '<span class="dth-metric-md">#' + e(number(topic.position)) + ' <small>' + e(t('ovTopicOfTotal', {n: number(topic.totalActive)})) + '</small></span></div>' +
-                bumpBtn + '</div><div class="dth-progress"><i style="width:' + pct + '%"></i></div>' + foot);
-        }
-        const reasonKey = topic.positionReason === 'not_public' ? 'ovTopicNotPublic' : 'ovTopicRankUnavailable';
-        return wrap('<div class="dth-metric-row"><div><span class="dth-title-sm">' + e(t('ovTopicPublished')) + '</span>' +
-            '<span class="dth-body">' + e(t(reasonKey)) + '</span></div>' + bumpBtn + '</div>' + foot);
+    /* Tier 3A — Cooperation inline summary row */
+    function renderCoopRow(project) {
+        const main = mainRoute(project);
+        const bridge = (project.live_campaign_rows || []).find(r => r.kind === 'closed_bridge');
+        const brActive = !!(bridge && bridge.status === 'active');
+        const mutualOn = !!(main && main.status === 'active');
+        const contractsOn = !!(main && main.contracts_enabled);
+        const brSeats = brActive && bridge.free_occupied != null && bridge.total_slots != null
+            ? number(bridge.free_occupied) + '/' + number(bridge.total_slots)
+            : (brActive ? t('mgStatusOn') : t('mgStatusOff'));
+        const pill = (label, active, warn) => '<em class="dth-mon-pill' + (active ? ' is-on' : '') + (warn ? ' is-warn' : '') + '">' +
+            '<i aria-hidden="true"></i>' + e(label) + '</em>';
+        const pills = [
+            pill('Bridge ' + brSeats, brActive, false),
+            pill(t('ovShortMutual') + ' ' + t(!main ? 'mgStatusDraft' : (mutualOn ? 'ovShortOn' : 'ovShortOff')), mutualOn, false),
+            pill(t('ovShortContracts') + ' ' + t(contractsOn ? 'ovShortOn' : 'ovShortOff'), contractsOn, false)
+        ];
+        if (intakeStopped(project)) pills.push(pill(t('dthIntakeStopped'), false, true));
+        return '<button type="button" class="dth-mon-row" data-lf-action="open-manage">' +
+            '<span class="dth-mon-ico">' + icon('repeat') + '</span>' +
+            '<span class="dth-mon-copy"><span class="dth-mon-title">' + e(t('ovCooperation')) + '</span>' +
+            '<span class="dth-mon-pills">' + pills.join('') + '</span></span>' +
+            '<span class="dth-mon-end">' + icon('chev') + '</span></button>';
     }
 
-    function renderSearch(selectedId) {
-        const st = window.LiveSearchIntelligence?.ensureSummary ? window.LiveSearchIntelligence.ensureSummary(selectedId) : {loaded: false, loading: false, error: null, unavailable: true, data: null};
-        const head = cardHead(t('ovSearchTitle'),
-            '<button type="button" class="dth-link" data-lf-action="search">' + e(t('dthMore')) + icon('arrow') + '</button>');
-        const wrap = body => '<section class="dth-card lf-ov-search-v2">' + head + body + '</section>';
-        if (st.loading) return wrap(note(t('ovSearchLoading')));
-        if (st.error) {
-            return wrap('<div class="dth-card-head"><span class="dth-note">' + e(t('ovSearchError')) + '</span>' +
-                '<button type="button" class="dth-link" data-lf-action="si-summary-retry">' + e(t('ovSearchRetry')) + '</button></div>');
-        }
+    /* Tier 3B — Compact 2-up Pool & Retention split row */
+    function renderKpisRow(project) {
+        const avgRet = project.live_metrics?.avg_retention_days;
+        const pool = project.live_project_control?.pool_available;
+        return '<div class="dth-mon-split">' +
+            '<button type="button" class="dth-mon-cell" data-lf-action="open-contracts">' +
+            '<span class="dth-mon-ico">' + icon('wallet') + '</span>' +
+            '<span class="dth-mon-cell-copy"><small>' + e(t('lfPool')) + '</small>' +
+            '<strong>' + e(number(pool)) + ' <span>$BUST</span></strong></span></button>' +
+            '<button type="button" class="dth-mon-cell" data-lf-action="pulse">' +
+            '<span class="dth-mon-ico">' + icon('clock') + '</span>' +
+            '<span class="dth-mon-cell-copy"><small>' + e(t('ovAvgRetention')) + '</small>' +
+            '<strong>' + e(avgRet == null ? '—' : fmt(avgRet)) + (avgRet == null ? '' : ' <span>' + e(t('ovDaysShort')) + '</span>') + '</strong></span></button>' +
+            '</div>';
+    }
+
+    /* Tier 3C — Search Visibility compact monitor row (no nested buttons) */
+    function renderSearchRow(selectedId) {
+        const st = window.LiveSearchIntelligence?.ensureSummary
+            ? window.LiveSearchIntelligence.ensureSummary(selectedId)
+            : {loaded: false, loading: false, error: null, unavailable: true, data: null};
         const d = st.data;
-        if (!d || d.unavailable || (!d.tracked_count && (!d.items || !d.items.length))) return wrap(note(t('lfNoMeasurements')));
-        const topLabel = d.recent_only ? t('ovSearchRecentCount') : t('ovSearchTrackedCount');
-        const topNum = d.recent_only ? number(d.measured_count || d.items.length) : number(d.tracked_count);
-        const rows = (d.items || []).slice(0, 3).map(row => {
-            const localeText = [row.country, row.language ? row.language.toUpperCase() : ''].filter(Boolean).join(' · ');
-            const sub = (localeText || '—') + (row.source_mode === 'sandbox' ? ' · Sandbox' : '');
-            let value;
-            let mono = false;
-            let warn = false;
-            if (row.position != null) {
-                const ch = row.change;
-                value = '#' + number(row.position) + (ch != null && ch !== 0 ? ' ' + (ch > 0 ? '+' + ch : '−' + Math.abs(ch)) : '');
-                mono = true;
-            } else if (row.quality === 'partial') {
-                value = t('ovSearchPartial');
-                warn = true;
-            } else if (row.quality === 'empty') {
-                value = t('ovSearchEmptySerp');
-            } else if (!row.measured_at) {
-                value = t('ovSearchUnmeasured');
-            } else {
-                value = t('ovSearchNotFound');
+        let sub = '';
+        let end = icon('chev');
+        let extra = '';
+
+        if (st.loading) {
+            sub = t('ovSearchLoading');
+        } else if (st.error) {
+            sub = t('ovSearchError');
+            end = '';
+            extra = '<button type="button" class="dth-mon-chip" data-lf-action="si-summary-retry">' + e(t('ovSearchRetry')) + '</button>';
+        } else if (!d || d.unavailable || (!d.tracked_count && (!d.items || !d.items.length))) {
+            sub = t('lfNoMeasurements');
+        } else {
+            const topNum = d.recent_only ? number(d.measured_count || d.items.length) : number(d.tracked_count);
+            const items = d.items || [];
+            const first = items[0];
+            const best = items.find(row => row.position != null) || null;
+            const summary = d.recent_only
+                ? t('ovSearchRecentShort', {n: topNum})
+                : t('ovSearchTrackedShort', {n: topNum, obs: number(d.observed_count || 0)});
+            sub = summary + (first?.query ? ' · «' + first.query + '»' : '');
+            if (best && best.position != null) {
+                const ch = best.change;
+                const delta = ch != null && ch !== 0
+                    ? '<em class="dth-mon-delta ' + (ch > 0 ? 'is-up' : 'is-down') + '">' + (ch > 0 ? '+' + ch : '−' + Math.abs(ch)) + '</em>'
+                    : '';
+                end = '<span class="dth-mon-rank"><strong>#' + e(number(best.position)) + '</strong>' + delta + '</span>' + icon('chev');
             }
-            return item({title: row.query, sub, small: true, value, mono, text: !mono, cls: warn ? 'is-warn' : ''});
-        }).join('');
-        return wrap('<div class="dth-tiles">' +
-            '<div class="dth-tile"><small>' + e(topLabel) + '</small><strong>' + topNum + '</strong></div>' +
-            '<div class="dth-tile"><small>' + e(t('ovSearchObservedCount')) + '</small><strong>' + number(d.observed_count || 0) + '</strong></div></div>' +
-            (rows ? '<div class="dth-list">' + rows + '</div>' : '') +
-            (d.last_measured_at ? note(t('ovSearchLastMeasure', {when: relTime(d.last_measured_at)})) : ''));
+        }
+
+        return '<div class="dth-mon-item lf-ov-search-v2">' +
+            '<button type="button" class="dth-mon-main" data-lf-action="search">' +
+            '<span class="dth-mon-ico">' + icon('search') + '</span>' +
+            '<span class="dth-mon-copy"><span class="dth-mon-title">' + e(t('ovSearchTitle')) + '</span>' +
+            '<small class="dth-mon-sub">' + e(sub) + '</small></span>' +
+            (end ? '<span class="dth-mon-end">' + end + '</span>' : '') +
+            '</button>' + extra + '</div>';
     }
 
+    /* Tier 3D — Telegram Announcement compact monitor row (no nested buttons) */
+    function renderTopicRow(selectedId) {
+        const topic = window.LiveTopic?.ensureSummary
+            ? window.LiveTopic.ensureSummary(selectedId)
+            : {loaded: false, loading: false, error: null, published: false, coolLeft: 0, bumpPrice: 100};
+        let sub = '';
+        let end = icon('chev');
+        let extra = '';
+
+        if (topic.loading) {
+            sub = t('ovTopicLoading');
+        } else if (topic.error) {
+            sub = t('ovTopicError');
+        } else if (!topic.published) {
+            sub = t('ovTopicNoneShort');
+            end = '<span class="dth-mon-accent">' + e(t('ovTopicPublish')) + '</span>' + icon('chev');
+        } else {
+            const refAt = topic.lastBumpAt && topic.updatedAt
+                ? (Date.parse(topic.lastBumpAt) >= Date.parse(topic.updatedAt) ? topic.lastBumpAt : topic.updatedAt)
+                : (topic.lastBumpAt || topic.updatedAt || null);
+            const when = refAt ? relTime(refAt) : '';
+            if (topic.positionAvailable && topic.position != null && topic.totalActive != null) {
+                sub = '#' + number(topic.position) + ' ' + t('ovTopicOfTotal', {n: number(topic.totalActive)}) + (when ? ' · ' + when : '');
+            } else {
+                const reasonKey = topic.positionReason === 'not_public' ? 'ovTopicNotPublic' : 'ovTopicRankUnavailable';
+                sub = t('ovTopicPublished') + ' · ' + t(reasonKey);
+            }
+            end = '';
+            const price = number(topic.bumpPrice || 100);
+            const disabled = topic.coolLeft > 0 || !topic.isPublic;
+            const label = topic.coolLeft > 0
+                ? t('ovTopicCooldown', {min: Math.ceil(topic.coolLeft / 60)})
+                : ('↑ ' + price);
+            extra = '<button type="button" class="dth-mon-chip" data-lf-action="mg-topic-bump"' + (disabled ? ' disabled' : '') + '>' +
+                '<strong>' + e(label) + '</strong>' +
+                (topic.coolLeft > 0 ? '' : '<span>$BUST</span>') + '</button>';
+        }
+
+        return '<div class="dth-mon-item lf-ov-topic-v2">' +
+            '<button type="button" class="dth-mon-main" data-lf-action="mg-topic">' +
+            '<span class="dth-mon-ico">' + icon('send') + '</span>' +
+            '<span class="dth-mon-copy"><span class="dth-mon-title">' + e(t('ovTopicTitle')) + '</span>' +
+            '<small class="dth-mon-sub">' + e(sub) + '</small></span>' +
+            (end ? '<span class="dth-mon-end">' + end + '</span>' : '') +
+            '</button>' + extra + '</div>';
+    }
+
+    /* Tier 4 — Proportionate Extensions strip */
     function renderExtensions(project, compact) {
         const appId = Number(project.id || project.app_id);
         const ext = window.LFExtensions?.get?.(appId);
-        const headTitle = '<span class="dth-ext-head-title">' + icon('puzzle') + '<h2 class="dth-h2">' + e(t('dthExtensions')) + '</h2></span>';
+        const headTitle = '<span class="dth-ov-sec-title">' + icon('puzzle') + '<span>' + e(t('dthExtensions')) + '</span></span>';
 
         if (ext && ext.loading && !ext.data) {
-            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
-                '<div class="dth-section-head">' + headTitle + '</div>' +
+            return '<section class="dth-ov-ext-sec" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-ov-sec-head">' + headTitle + '</div>' +
                 '<div class="dth-ext-skeleton" aria-busy="true"><div class="dth-ext-skel-line is-short"></div></div></section>';
         }
         if (ext && ext.error && !ext.data) {
-            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
-                '<div class="dth-section-head">' + headTitle + '</div>' +
+            return '<section class="dth-ov-ext-sec" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-ov-sec-head">' + headTitle + '</div>' +
                 '<div class="dth-ext-error" role="alert"><p>' + e(ext.error) + '</p>' +
                 '<button type="button" class="dth-secondary dth-block" data-lf-action="ext-retry">' + e(t('extRetry')) + '</button></div></section>';
         }
@@ -248,7 +307,7 @@
             const occ = window.LFExtensions.occupiedItems(ext.data);
             const useCompact = !!compact || limit > 3;
             const aside = '<button type="button" class="dth-link" data-lf-action="ext-manager">' +
-                e(numText(used) + ' / ' + numText(limit) + ' · ' + t('extManagerShort')) + icon('chev') + '</button>';
+                e(number(used) + ' / ' + number(limit) + ' · ' + t('extManagerShort')) + icon('chev') + '</button>';
 
             if (useCompact) {
                 const pills = occ.map(row => {
@@ -259,17 +318,17 @@
                                 : (row.title || t('dthExtCampaign'));
                     if (row.kind === 'bridge') {
                         const seats = window.LFExtensions.bridgeSeats(project);
-                        if (seats) label = 'Bridge · ' + numText(seats.occupied) + '/' + numText(seats.total) + ' ' + t('extSeatsUnit');
+                        if (seats) label = 'Bridge · ' + number(seats.occupied) + '/' + number(seats.total) + ' ' + t('extSeatsUnit');
                     }
                     return '<button type="button" class="dth-ext-pill' + (isDraining ? ' is-draining' : '') + '" data-lf-action="ext-info-' + e(row.kind) + '-' + e(row.target_id || 0) + '">' +
                         icon(window.LFExtensions.itemGlyph(row.kind)) + '<span>' + e(label) + '</span></button>';
                 }).join('');
                 const freePill = used < limit
                     ? '<button type="button" class="dth-ext-pill is-free" data-lf-action="ext-catalog">' +
-                        icon('plus') + '<span>' + e(t('extSlotIndexed', {n: numText(used + 1)})) + '</span></button>'
+                        icon('plus') + '<span>' + e(t('extSlotIndexed', {n: number(used + 1)})) + '</span></button>'
                     : '';
-                return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
-                    '<div class="dth-section-head">' + headTitle + aside + '</div>' +
+                return '<section class="dth-ov-ext-sec" aria-label="' + e(t('dthExtensions')) + '">' +
+                    '<div class="dth-ov-sec-head">' + headTitle + aside + '</div>' +
                     '<div class="dth-ext-compact"><div class="dth-ext-pills">' + pills + freePill + '</div></div></section>';
             }
 
@@ -278,7 +337,8 @@
             const cards = slots.map((slot, idx) => {
                 if (!slot) {
                     return '<button type="button" class="dth-slot is-free" data-lf-action="ext-catalog">' +
-                        icon('plus') + '<div><strong>' + e(t('extFreeSlotTitle')) + '</strong><small>' + e(t('extSlotIndexed', {n: numText(idx + 1)})) + '</small></div></button>';
+                        '<div class="dth-slot-head">' + icon('plus') + '</div>' +
+                        '<div><strong>' + e(t('extFreeSlotTitle')) + '</strong><small>' + e(t('extSlotIndexed', {n: number(idx + 1)})) + '</small></div></button>';
                 }
                 const isDraining = slot.state === 'draining';
                 const title = slot.kind === 'bridge' ? 'Bridge'
@@ -288,7 +348,7 @@
                 let sub = isDraining ? t('extStateDrainingShort') : t('mgStatusOn');
                 if (!isDraining && slot.kind === 'bridge') {
                     const seats = window.LFExtensions.bridgeSeats(project);
-                    if (seats) sub = numText(seats.occupied) + ' / ' + numText(seats.total) + ' ' + t('extSeatsUnit');
+                    if (seats) sub = number(seats.occupied) + ' / ' + number(seats.total) + ' ' + t('extSeatsUnit');
                 }
                 const badgeIcon = isDraining ? 'clock' : 'puzzle';
                 return '<button type="button" class="dth-slot' + (isDraining ? ' is-draining' : '') + '" data-lf-action="ext-info-' + e(slot.kind) + '-' + e(slot.target_id || 0) + '">' +
@@ -296,59 +356,78 @@
                     '<span class="dth-slot-badge">' + icon(badgeIcon) + '</span></div>' +
                     '<div><strong>' + e(title) + '</strong><small>' + e(sub) + '</small></div></button>';
             }).join('');
-            return '<section class="dth-section" aria-label="' + e(t('dthExtensions')) + '">' +
-                '<div class="dth-section-head">' + headTitle + aside + '</div>' +
+            return '<section class="dth-ov-ext-sec" aria-label="' + e(t('dthExtensions')) + '">' +
+                '<div class="dth-ov-sec-head">' + headTitle + aside + '</div>' +
                 '<div class="dth-slots">' + cards + '</div></section>';
         }
 
-        // Legacy fallback ONLY when /extensions endpoint is unavailable (e.g., older test fixtures)
+        // Fallback when /extensions endpoint is unavailable (older fixtures)
         const model = window.DthLive.extensionsModel(project);
         const slots = model.occupied.slice(0, 3);
         while (slots.length < 3) slots.push(null);
         const cards = slots.map(slot => {
             if (!slot) {
                 return '<button type="button" class="dth-slot is-free" data-lf-action="ext-catalog">' +
-                    icon('plus') + '<div><strong>' + e(t('dthSlotFree')) + '</strong><small>' + e(t('dthSlotPick')) + '</small></div></button>';
+                    '<div class="dth-slot-head">' + icon('plus') + '</div>' +
+                    '<div><strong>' + e(t('dthSlotFree')) + '</strong><small>' + e(t('dthSlotPick')) + '</small></div></button>';
             }
             return '<button type="button" class="dth-slot" data-lf-action="open-' + e(slot.action) + '">' +
-                icon(slot.kind === 'bridge' ? 'link' : slot.kind === 'keywords' ? 'key' : 'route') +
+                '<div class="dth-slot-head">' + icon(slot.kind === 'bridge' ? 'link' : slot.kind === 'keywords' ? 'key' : 'route') + '</div>' +
                 '<div><strong>' + e(t(slot.titleKey)) + '</strong><small>' + e(slot.detail || t('mgStatusOn')) + '</small></div></button>';
         }).join('');
         const body = compact
-            ? '<div class="dth-list">' + item({action: 'ext-catalog', icon: 'plus', title: t('dthExtOccupied', {n: model.occupied.length}), sub: t('dthSlotPick')}) + '</div>'
+            ? '<div class="dth-list">' + window.DthLive.item({action: 'ext-catalog', icon: 'plus', title: t('dthExtOccupied', {n: model.occupied.length}), sub: t('dthSlotPick')}) + '</div>'
             : '<div class="dth-slots">' + cards + '</div>';
-        return section(t('dthExtensions'), body + note(t('dthExtNoUniversal')),
-            '<span class="dth-card-meta">' + e(t('dthExtRealOnly')) + '</span>');
+        return '<section class="dth-ov-ext-sec" aria-label="' + e(t('dthExtensions')) + '">' +
+            '<div class="dth-ov-sec-head">' + headTitle + '<span class="dth-card-meta">' + e(t('dthExtRealOnly')) + '</span></div>' +
+            body + note(t('dthExtNoUniversal')) + '</section>';
     }
 
-    function numText(value) { return number(value); }
-
+    /* New unconfigured LIVE project: calm quick-start + 1-2-3 workspace map */
     function newProject(project) {
-        return '<section class="dth-card is-roomy dth-empty"><span class="dth-badge">' + icon('users') + '</span>' +
-            '<h2 class="dth-h2">' + e(t('dthNewTitle')) + '</h2>' +
-            '<p>' + e(t('dthNewBody')) + '</p>' +
-            '<button type="button" class="dth-primary dth-block" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button></section>' +
-            section(t('dthHowAttract'), '<div class="dth-list">' +
-                item({icon: 'users', title: t('mgMutualFormat'), sub: t('dthFmtMutual'), wrap: true}) +
-                item({icon: 'link', title: 'Bridge', sub: t('dthFmtBridge'), wrap: true}) +
-                item({icon: 'star', title: t('mgContractsFormat'), sub: t('dthFmtContract'), wrap: true}) +
-                '</div>') +
+        const steps = [
+            ['1', 'ovHowStep1T', 'ovHowStep1D', 'open-manage'],
+            ['2', 'ovHowStep2T', 'ovHowStep2D', 'open-people'],
+            ['3', 'ovHowStep3T', 'ovHowStep3D', 'open-results']
+        ];
+        return '<section class="dth-card dth-ov-new">' +
+            '<div class="dth-ov-new-head"><span class="dth-ov-new-ico">' + icon('spark') + '</span>' +
+            '<div><h2 class="dth-ov-new-title">' + e(t('dthNewTitle')) + '</h2>' +
+            '<p class="dth-ov-new-body">' + e(t('dthNewBody')) + '</p></div></div>' +
+            '<div class="dth-ov-new-actions">' +
+            '<button type="button" class="dth-primary dth-block" data-lf-action="open-cooperation">' + e(t('dthNewCta')) + '</button>' +
+            '<button type="button" class="dth-secondary dth-block" data-lf-action="open-bridge">' + icon('link') + '<span>' + e(t('ovNewBridgeCta')) + '</span></button>' +
+            '</div></section>' +
+            '<section class="dth-ov-monitor-sec">' +
+            '<div class="dth-ov-sec-head"><span>' + e(t('ovHowLiveTitle')) + '</span></div>' +
+            '<div class="dth-ov-monitor dth-ov-steps">' +
+            steps.map(([num, tk, dk, actName]) =>
+                '<button type="button" class="dth-mon-row" data-lf-action="' + actName + '">' +
+                '<span class="dth-step-num">' + num + '</span>' +
+                '<span class="dth-mon-copy"><span class="dth-mon-title">' + e(t(tk)) + '</span>' +
+                '<small class="dth-mon-sub is-wrap">' + e(t(dk)) + '</small></span>' +
+                '<span class="dth-mon-end">' + icon('chev') + '</span></button>'
+            ).join('') +
+            '</div></section>' +
             renderExtensions(project, false);
     }
 
+    /* Tier 1 — Conditional compact Action Required card (0px when calm) */
     function attentionCard(events) {
         if (!events.length) return '';
-        const [lead, ...rest] = events;
-        return '<section class="dth-card is-roomy is-warn dth-attention" aria-label="' + e(t('dthAttentionN', {n: events.length})) + '">' +
-            '<div class="dth-card-head is-top"><div><span class="dth-event-kicker is-warn">' + e(t('dthAttentionN', {n: events.length})) + '</span>' +
-            '<h2 class="dth-h2">' + e(lead.title) + '</h2></div>' + icon('bell') + '</div>' +
-            '<p class="dth-body">' + e(lead.body) + '</p>' +
-            (rest.length ? '<div class="dth-well dth-list">' + rest.map(ev => item({
-                action: ev.action, title: ev.title, sub: ev.body, small: true, wrap: true, warn: ev.tone === 'error',
-                value: ev.cta, text: true, accent: true
-            })).join('') + '</div>' : '') +
-            '<button type="button" class="dth-primary dth-block" data-lf-action="' + lead.action + '">' + e(lead.cta) + icon('arrow') + '</button>' +
-            '</section>';
+        return '<section class="dth-ov-attention" aria-label="' + e(t('dthAttentionN', {n: events.length})) + '">' +
+            '<div class="dth-ov-att-head">' +
+            '<span class="dth-ov-att-kicker"><i class="dth-att-dot" aria-hidden="true"></i>' + e(t('ovAttentionTitle')) + '</span>' +
+            '<span class="dth-ov-att-count">' + e(String(events.length)) + '</span>' +
+            '</div>' +
+            '<div class="dth-ov-att-list">' +
+            events.map(ev =>
+                '<button type="button" class="dth-ov-att-row is-' + ev.tone + '" data-lf-action="' + ev.action + '">' +
+                '<span class="dth-ov-att-ico">' + icon(ev.glyph) + '</span>' +
+                '<span class="dth-ov-att-copy"><strong>' + e(ev.title) + '</strong><small>' + e(ev.body) + '</small></span>' +
+                '<span class="dth-ov-att-cta">' + e(ev.cta) + icon('chev') + '</span></button>'
+            ).join('') +
+            '</div></section>';
     }
 
     function render(project, ctx) {
@@ -358,57 +437,60 @@
         const ready = dataReady(project);
         const configured = cooperationReady(project);
         const first = ctx.first || '';
-        const title = '<div class="dth-section-head lf-overview-title"><h2 class="dth-group-title">' + e(t('lfMyOverview')) +
-            '</h2><button type="button" class="dth-link" data-lf-action="widgets" aria-expanded="' + !!ctx.editing + '">' +
-            icon('sliders') + e(t(ctx.editing ? 'lfDone' : 'lfWidgets')) + '</button></div>' +
+
+        const statusLabel = !ready
+            ? '<span class="dth-ov-status-warn">' + icon('hourglass') + e(t('dthStatusUnknown')) + '</span>'
+            : '<span class="dth-ov-kicker">' + e(t('ovMonitorLabel')) + '</span>';
+        const toolbar = '<div class="dth-ov-bar lf-overview-title">' + statusLabel +
+            '<button type="button" class="dth-ov-customize" data-lf-action="widgets" aria-expanded="' + !!ctx.editing + '">' +
+            icon('sliders') + '<span>' + e(t(ctx.editing ? 'lfDone' : 'lfWidgets')) + '</span></button></div>' +
             (ctx.editing ? ctx.widgetSettings : '');
 
         const campaignsKnown = Array.isArray(project.live_campaign_rows);
         if (campaignsKnown && !configured && !(project.testers || []).length) {
-            return first + '<div class="dth-workspace">' + title + newProject(project) + '</div>';
-        }
-
-        let status = '';
-        if (!ready) {
-            status = '<div class="dth-unknown"><span>' + icon('hourglass') + e(t('dthStatusUnknown')) + '</span></div>';
-        } else if (!events.length) {
-            status = '<div class="dth-calm"><span>' + icon('check') + e(t('dthCalm')) + '</span></div>';
+            return first + '<div class="dth-workspace dth-ov-home">' + toolbar + newProject(project) + '</div>';
         }
 
         const blocks = {
             attention: () => attentionCard(events),
             pulse: () => dynamics(project),
-            cooperation: () => {
-                const main = mainRoute(project);
-                const bridge = (project.live_campaign_rows || []).find(r => r.kind === 'closed_bridge');
-                const brActive = !!(bridge && bridge.status === 'active');
-                const mutualOn = !!(main && main.status === 'active');
-                const contractsOn = !!(main && main.contracts_enabled);
-                return section(t('ovCooperation'), '<div class="dth-list">' +
-                    item({icon: 'link', title: 'Bridge', value: bridge ? (brActive ? t('mgStatusBridgeOn') : t('mgStatusBridgeOff')) : '—', text: true, accent: brActive}) +
-                    item({icon: 'users', title: t('mgMutualFormat'), value: t(!main ? 'mgStatusDraft' : (mutualOn ? 'mgStatusOn' : 'mgStatusOff')), text: true, accent: mutualOn}) +
-                    item({icon: 'star', title: t('mgContractsFormat'), value: t(contractsOn ? 'mgStatusOn' : 'mgStatusOff'), text: true, accent: contractsOn}) +
-                    (intakeStopped(project) ? item({icon: 'lock', title: t('dthIntake'), value: t('dthIntakeStopped'), text: true, cls: 'is-warn'}) : '') +
-                    '</div>',
-                    '<button type="button" class="dth-link lf-widget-heading" data-lf-action="open-manage">' + e(t('dthMore')) + icon('chev') + '</button>');
-            },
-            kpis: () => {
-                const avgRet = project.live_metrics?.avg_retention_days;
-                const pool = project.live_project_control?.pool_available;
-                return '<div class="dth-list">' +
-                    item({action: 'pulse', icon: 'clock', title: t('ovAvgRetention'), value: avgRet == null ? '—' : String(avgRet), mono: true}) +
-                    item({action: 'open-contracts', icon: 'wallet', title: t('lfPool'), value: number(pool) + ' $BUST', mono: true}) +
-                    '</div>';
-            },
-            topic: () => renderTopic(project, selectedId),
-            search: () => renderSearch(selectedId),
+            cooperation: () => renderCoopRow(project),
+            kpis: () => renderKpisRow(project),
+            topic: () => renderTopicRow(selectedId),
+            search: () => renderSearchRow(selectedId),
             extensions: () => renderExtensions(project, !!ctx.compactExtensions)
         };
 
-        const attentionFirst = widgets.includes('attention') ? blocks.attention() : '';
-        const rest = widgets.filter(key => key !== 'attention').map(key => blocks[key]?.() || '').join('');
-        return first + '<div class="dth-workspace">' + title + status + attentionFirst +
-            '<div class="lf-ov-stack">' + rest + '</div></div>';
+        const attentionHtml = widgets.includes('attention') ? blocks.attention() : '';
+        const ordered = widgets.filter(key => key !== 'attention');
+        const out = [];
+        let monitorBuf = [];
+        let monitorLabeled = false;
+        const flushMonitor = () => {
+            if (!monitorBuf.length) return;
+            const head = !monitorLabeled
+                ? '<div class="dth-ov-sec-head"><span>' + e(t('ovMonitorHeading')) + '</span></div>'
+                : '';
+            monitorLabeled = true;
+            out.push('<section class="dth-ov-monitor-sec">' + head +
+                '<div class="dth-ov-monitor">' + monitorBuf.join('') + '</div></section>');
+            monitorBuf = [];
+        };
+
+        ordered.forEach(key => {
+            if (MONITOR_KEYS.has(key)) {
+                const html = blocks[key]?.() || '';
+                if (html) monitorBuf.push(html);
+            } else {
+                flushMonitor();
+                const html = blocks[key]?.() || '';
+                if (html) out.push(html);
+            }
+        });
+        flushMonitor();
+
+        return first + '<div class="dth-workspace dth-ov-home">' + toolbar + attentionHtml +
+            '<div class="lf-ov-stack">' + out.join('') + '</div></div>';
     }
 
     function act(action, appId) {

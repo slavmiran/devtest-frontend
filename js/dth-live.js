@@ -45,10 +45,14 @@
             return x.toFixed(1) + ',' + y.toFixed(1);
         });
         const last = points[points.length - 1].split(',');
+        const firstX = points[0].split(',')[0];
+        const base = h - 8;
+        const area = firstX + ',' + base + ' ' + points.join(' ') + ' ' + last[0] + ',' + base;
         return '<svg class="lf-graph dth-chart' + (alt ? ' is-alt' : '') + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="' +
-            e(label || '') + '"><line x1="0" y1="' + (h - 8) + '" x2="' + w + '" y2="' + (h - 8) + '"></line>' +
+            e(label || '') + '"><line x1="0" y1="' + base + '" x2="' + w + '" y2="' + base + '"></line>' +
+            '<polygon class="dth-chart-area" points="' + area + '"></polygon>' +
             '<polyline points="' + points.join(' ') + '"></polyline>' +
-            '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="4"></circle></svg>';
+            '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3.5"></circle></svg>';
     }
 
     function checkpointState(day, currentDay, timelineDay) {

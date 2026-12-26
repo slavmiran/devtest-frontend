@@ -57,7 +57,7 @@
         alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>'
     });
     const tabs = [
-        ['overview', 'lfOverview', 'grid'],
+        ['overview', 'lfOverview', 'house'],
         ['manage', 'lfManage', 'sliders'],
         ['people', 'lfPeople', 'users'],
         ['results', 'lfResults', 'inbox'],
@@ -433,19 +433,82 @@
             '<button class="lf-icon-button" type="button" data-lf-action="settings" aria-label="' + e(t('lfSettings')) + '">' + icon('settings') + (pinned ? '<span class="lf-header-pin" role="img" aria-label="' + e(t('ppUnpin')) + '">' +
                 icon('pin') + '</span>' : '') + '</button></header>';
     }
+    function navMeta(project) {
+        const rows = project.live_campaign_rows || [];
+        const routes = rows.filter(r => r.definition && !r.parent_campaign_id && !r.scenario_deleted_at);
+        const main = routes.find(r => r.route_priority) || routes.find(r => r.status === 'active' || r.contracts_enabled) || routes[0];
+        const bridge = rows.find(r => r.kind === 'closed_bridge');
+        const brActive = !!(bridge && bridge.status === 'active');
+        const mutualOn = !!(main && main.status === 'active');
+        const contractsOn = !!(main && main.contracts_enabled);
+        const activeFormats = [brActive && 'Bridge', mutualOn && t('ovShortMutual'), contractsOn && t('ovShortContracts')].filter(Boolean);
+
+        const attEvents = window.LFOverview?.attentionEvents ? window.LFOverview.attentionEvents(project) : null;
+        const attCount = attEvents ? attEvents.length : (Number(project.feedback_new_count || 0) > 0 ? 1 : 0);
+        const isNew = Array.isArray(project.live_campaign_rows) &&
+            !(window.LFOverview?.cooperationReady ? window.LFOverview.cooperationReady(project) : (brActive || mutualOn || contractsOn)) &&
+            !(project.testers || []).length;
+
+        let home;
+        if (attCount > 0) home = {text: t('ovNavAttention', {n: number(attCount)}), tone: 'warn'};
+        else if (isNew) home = {text: t('ovNavStart'), tone: 'muted'};
+        else if (!project.live_metrics) home = {text: t('ovNavSync'), tone: 'muted'};
+        else home = {text: t('ovNavCalm'), tone: 'ok'};
+
+        const overdue = (project.testers || []).filter(x => !x.is_left_soft && !x.is_guest_tester && Number(x.consecutive_skips || 0) >= 3).length;
+        const queue = Number(project.live_project_control?.queue_count || 0);
+        const peopleAlert = overdue + queue;
+        const activeUsers = Number(project.live_metrics?.active_users || 0);
+        const newRes = Number(project.feedback_new_count || 0);
+
+        return {
+            home,
+            manage: {
+                sub: activeFormats.length ? activeFormats.join(' · ') : t('ovNavManageSub'),
+                badge: '',
+                badgeTone: ''
+            },
+            people: {
+                sub: t('ovNavPeopleSub'),
+                badge: peopleAlert > 0 ? number(peopleAlert) : (activeUsers > 0 ? number(activeUsers) : ''),
+                badgeTone: peopleAlert > 0 ? 'warn' : 'muted'
+            },
+            results: {
+                sub: t('ovNavResultsSub'),
+                badge: newRes > 0 ? '+' + number(newRes) : '',
+                badgeTone: newRes > 0 ? 'warn' : ''
+            },
+            growth: {
+                sub: t('ovNavGrowthSub'),
+                badge: '',
+                badgeTone: ''
+            }
+        };
+    }
     function projectNav(project) {
         const metrics = project.live_metrics || {};
         const score = project.live_market_score?.market_score ?? metrics.market?.market_score;
+        const meta = navMeta(project);
+        const [homeTab, ...sectionTabs] = tabs;
+        const homeBtn = '<button type="button" class="dth-nav-home" data-lf-tab="' + homeTab[0] + '" aria-pressed="' + (selected.tab === homeTab[0]) + '">' +
+            '<span class="dth-nav-home-main">' + icon(homeTab[2]) + '<span class="dth-nav-title">' + e(t(homeTab[1])) + '</span></span>' +
+            '<span class="dth-nav-state is-' + meta.home.tone + '"><i aria-hidden="true"></i>' + e(meta.home.text) + '</span></button>';
+        const tilesHtml = sectionTabs.map(([tab, label, glyph]) => {
+            const tm = meta[tab] || {sub: '', badge: '', badgeTone: ''};
+            return '<button type="button" class="dth-nav-tile" data-lf-tab="' + tab + '" aria-pressed="' + (selected.tab === tab) + '">' +
+                '<span class="dth-nav-ico">' + icon(glyph) + '</span>' +
+                '<span class="dth-nav-copy"><span class="dth-nav-title">' + e(t(label)) + '</span>' +
+                '<small class="dth-nav-sub">' + e(tm.sub) + '</small></span>' +
+                (tm.badge ? '<em class="dth-nav-badge is-' + tm.badgeTone + '">' + e(tm.badge) + '</em>' : '') +
+                '</button>';
+        }).join('');
         return '<section class="dth-shell">' +
             projectHeader(project) +
             '<div class="lf-kpis"><div><small>Health Index</small><strong>' + number(metrics.health_score) +
             (metrics.health_score == null ? '' : '<small>/100</small>') + '</strong></div><div><small>MarketScore</small><strong>' + number(score) +
             '</strong></div><div><small>' + e(t('lfPeople')) +
             '</small><strong>' + number(metrics.active_users) + '</strong></div></div>' +
-            '<nav class="lf-project-nav" aria-label="LIVE">' +
-            tabs.map(([tab, label]) =>
-                '<button type="button" data-lf-tab="' + tab + '" aria-pressed="' + (selected.tab === tab) + '">' +
-                e(t(label)) + '</button>').join('') + '</nav></section>';
+            '<nav class="lf-project-nav" aria-label="LIVE">' + homeBtn + tilesHtml + '</nav></section>';
     }
     function workspaceModule(tab) {
         if (window.LFExtensions?.hasNested(selected.id)) return window.LFExtensions;
